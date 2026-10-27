@@ -1,15 +1,22 @@
 /*
- * Created with @iobroker/create-adapter v3.1.5
+ * ioBroker.nspanel-ui
+ * Durchstich: one page with up to six toggle tiles, connected to the panel over MQTT.
  */
-
-// The adapter-core module gives you access to the core ioBroker functions
-// you need to create an adapter
 import * as utils from '@iobroker/adapter-core';
+import { connect, type MqttClient } from 'mqtt';
+import { MAX_TILES, Panel } from './lib/panel';
+import type { TileView } from './lib/protocol';
 
-// Load your modules here, e.g.:
-// import * as fs from 'fs';
+const HEARTBEAT_MS = 30_000;
+const DEMO_STATES = ['licht', 'steckdose'];
 
 class NspanelUi extends utils.Adapter {
+	private mqtt: MqttClient | undefined;
+	private panel: Panel | undefined;
+	private heartbeat: ioBroker.Interval | undefined;
+	private tiles: ioBroker.TileConfig[] = [];
+	private readonly values = new Map<string, ioBroker.StateValue>();
+
 	public constructor(options: Partial<utils.AdapterOptions> = {}) {
 		super({
 			...options,
@@ -17,8 +24,6 @@ class NspanelUi extends utils.Adapter {
 		});
 		this.on('ready', this.onReady.bind(this));
 		this.on('stateChange', this.onStateChange.bind(this));
-		// this.on('objectChange', this.onObjectChange.bind(this));
-		// this.on('message', this.onMessage.bind(this));
 		this.on('unload', this.onUnload.bind(this));
 	}
 
@@ -26,64 +31,97 @@ class NspanelUi extends utils.Adapter {
 	 * Is called when databases are connected and adapter received configuration.
 	 */
 	private async onReady(): Promise<void> {
-		// Initialize your adapter here
-
-		// Reset the connection indicator during startup
 		await this.setState('info.connection', false, true);
+		await this.createDemoStates();
 
-		// The adapters config (in the instance object everything under the attribute "native") is accessible via
-		// this.config:
-		this.log.debug('config option1: ${this.config.option1}');
-		this.log.debug('config option2: ${this.config.option2}');
+		this.tiles = (this.config.tiles ?? []).filter(t => t.label && t.stateId).slice(0, MAX_TILES);
+		if (this.config.tiles?.length > MAX_TILES) {
+			this.log.warn(`Only the first ${MAX_TILES} tiles are shown`);
+		}
 
-		/*
-		For every state in the system there has to be also an object of type state
-		Here a simple template for a boolean variable named "testVariable"
-		Because every adapter instance uses its own unique namespace variable names can't collide with other adapters variables
+		for (const tile of this.tiles) {
+			const state = await this.getForeignStateAsync(tile.stateId);
+			if (!state) {
+				this.log.warn(`Datapoint ${tile.stateId} does not exist`);
+			}
+			this.values.set(tile.stateId, state?.val ?? null);
+			await this.subscribeForeignStatesAsync(tile.stateId);
+		}
 
-		IMPORTANT: State roles should be chosen carefully based on the state's purpose.
-		           Please refer to the state roles documentation for guidance:
-		           https://www.iobroker.net/#en/documentation/dev/stateroles.md
-		*/
-		await this.setObjectNotExistsAsync('testVariable', {
-			type: 'state',
-			common: {
-				name: 'testVariable',
-				type: 'boolean',
-				role: 'indicator',
-				read: true,
-				write: true,
+		this.panel = new Panel({
+			topic: this.config.panelTopic,
+			title: 'NSPANEL UI',
+			publish: async (topic, payload) => {
+				await this.mqtt?.publishAsync(topic, payload);
 			},
-			native: {},
+			getTiles: () => this.tiles.map(tile => this.viewOf(tile)),
+			onTap: slot => void this.onTap(slot),
+			log: this.log,
+		});
+		this.startMqtt(this.panel);
+	}
+
+	private startMqtt(panel: Panel): void {
+		const client = connect(this.config.mqttUrl, {
+			username: this.config.mqttUser || undefined,
+			password: this.config.mqttPassword || undefined,
+			reconnectPeriod: 5000,
+			clientId: `iobroker-${this.namespace}`,
+		});
+		this.mqtt = client;
+
+		client.on('connect', () => {
+			this.log.info(`Connected to MQTT broker ${this.config.mqttUrl}, panel "${this.config.panelTopic}"`);
+			void this.setState('info.connection', true, true);
+			client.subscribe(panel.subscriptions, error => {
+				if (error) {
+					this.log.error(`Subscribe failed: ${error.message}`);
+				}
+			});
+			// the panel may already be running, do not wait for its hello
+			void panel.sendPage();
+		});
+		client.on('close', () => void this.setState('info.connection', false, true));
+		client.on('error', error => this.log.warn(`MQTT: ${error.message}`));
+		client.on('message', (topic, payload) => {
+			panel.handleMqtt(topic, payload.toString()).catch((error: Error) => {
+				this.log.error(`Panel message failed: ${error.message}`);
+			});
 		});
 
-		// In order to get state updates, you need to subscribe to them. The following line adds a subscription for our variable we have created above.
-		this.subscribeStates('testVariable');
-		// You can also add a subscription for multiple states. The following line watches all states starting with "lights."
-		// this.subscribeStates('lights.*');
-		// Or, if you really must, you can also watch all states. Don't do this if you don't need to. Otherwise this will cause a lot of unnecessary load on the system:
-		// this.subscribeStates('*');
+		this.heartbeat = this.setInterval(() => void panel.sendTime(), HEARTBEAT_MS);
+	}
 
-		/*
-			setState examples
-			you will notice that each setState will cause the stateChange event to fire (because of above subscribeStates cmd)
-		*/
-		// the variable testVariable is set to true as command (ack=false)
-		await this.setState('testVariable', true);
+	private viewOf(tile: ioBroker.TileConfig): TileView {
+		const value = this.values.get(tile.stateId);
+		if (typeof value === 'boolean') {
+			return { label: tile.label, value: value ? 'AN' : 'AUS', active: value };
+		}
+		return { label: tile.label, value: value === null || value === undefined ? '-' : String(value), active: false };
+	}
 
-		// same thing, but the value is flagged "ack"
-		// ack should be always set to true if the value is received from or acknowledged from the target system
-		await this.setState('testVariable', { val: true, ack: true });
+	private async onTap(slot: number): Promise<void> {
+		const tile = this.tiles[slot];
+		if (!tile) {
+			return;
+		}
+		const value = this.values.get(tile.stateId);
+		if (typeof value !== 'boolean') {
+			this.log.warn(`Tile "${tile.label}": only boolean datapoints can be toggled in this version`);
+			return;
+		}
+		this.log.debug(`Tap on "${tile.label}" -> ${tile.stateId} = ${!value}`);
+		await this.setForeignStateAsync(tile.stateId, !value);
+	}
 
-		// same thing, but the state is deleted after 30s (getState will return null afterwards)
-		await this.setState('testVariable', { val: true, ack: true, expire: 30 });
-
-		// examples for the checkPassword/checkGroup functions
-		const pwdResult = await this.checkPasswordAsync('admin', 'iobroker');
-		this.log.info(`check user admin pw iobroker: ${JSON.stringify(pwdResult)}`);
-
-		const groupResult = await this.checkGroupAsync('admin', 'admin');
-		this.log.info(`check group user admin group admin: ${JSON.stringify(groupResult)}`);
+	private async createDemoStates(): Promise<void> {
+		for (const name of DEMO_STATES) {
+			await this.setObjectNotExistsAsync(`demo.${name}`, {
+				type: 'state',
+				common: { name, type: 'boolean', role: 'switch', read: true, write: true, def: false },
+				native: {},
+			});
+		}
 	}
 
 	/**
@@ -93,33 +131,16 @@ class NspanelUi extends utils.Adapter {
 	 */
 	private onUnload(callback: () => void): void {
 		try {
-			// Here you must clear all timeouts or intervals that may still be active
-			// clearTimeout(timeout1);
-			// clearTimeout(timeout2);
-			// ...
-			// clearInterval(interval1);
-
+			if (this.heartbeat) {
+				this.clearInterval(this.heartbeat);
+			}
+			this.mqtt?.end(true);
 			callback();
 		} catch (error) {
 			this.log.error(`Error during unloading: ${(error as Error).message}`);
 			callback();
 		}
 	}
-
-	// If you need to react to object changes, uncomment the following block and the corresponding line in the constructor.
-	// You also need to subscribe to the objects with `this.subscribeObjects`, similar to `this.subscribeStates`.
-	// /**
-	//  * Is called if a subscribed object changes
-	//  */
-	// private onObjectChange(id: string, obj: ioBroker.Object | null | undefined): void {
-	// 	if (obj) {
-	// 		// The object was changed
-	// 		this.log.info(`object ${id} changed: ${JSON.stringify(obj)}`);
-	// 	} else {
-	// 		// The object was deleted
-	// 		this.log.info(`object ${id} deleted`);
-	// 	}
-	// }
 
 	/**
 	 * Is called if a subscribed state changes
@@ -128,38 +149,13 @@ class NspanelUi extends utils.Adapter {
 	 * @param state - State object
 	 */
 	private onStateChange(id: string, state: ioBroker.State | null | undefined): void {
-		if (state) {
-			// The state was changed
-			this.log.info(`state ${id} changed: ${state.val} (ack = ${state.ack})`);
-
-			if (state.ack === false) {
-				// This is a command from the user (e.g., from the UI or other adapter)
-				// and should be processed by the adapter
-				this.log.info(`User command received for ${id}: ${state.val}`);
-
-				// TODO: Add your control logic here
-			}
-		} else {
-			// The object was deleted or the state value has expired
-			this.log.info(`state ${id} deleted`);
+		const slot = this.tiles.findIndex(tile => tile.stateId === id);
+		if (slot < 0) {
+			return;
 		}
+		this.values.set(id, state ? state.val : null);
+		void this.panel?.sendTile(slot);
 	}
-	// If you need to accept messages in your adapter, uncomment the following block and the corresponding line in the constructor.
-	// /**
-	//  * Some message was sent to this instance over message box. Used by email, pushover, text2speech, ...
-	//  * Using this method requires "common.messagebox" property to be set to true in io-package.json
-	//  */
-	//
-	// private onMessage(obj: ioBroker.Message): void {
-	// 	if (typeof obj === 'object' && obj.message) {
-	// 		if (obj.command === 'send') {
-	// 			// e.g. send email or pushover or whatever
-	// 			this.log.info('send command');
-	// 			// Send response in callback if required
-	// 			if (obj.callback) this.sendTo(obj.from, obj.command, 'Message received', obj.callback);
-	// 		}
-	// 	}
-	// }
 }
 if (require.main !== module) {
 	// Export the constructor in compact mode

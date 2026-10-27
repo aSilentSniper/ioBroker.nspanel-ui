@@ -3,9 +3,17 @@
 // Augment the globally declared type ioBroker.AdapterConfig
 declare global {
 	namespace ioBroker {
+		interface TileConfig {
+			label: string;
+			stateId: string;
+		}
+
 		interface AdapterConfig {
-			option1: boolean;
-			option2: string;
+			mqttUrl: string;
+			mqttUser: string;
+			mqttPassword: string;
+			panelTopic: string;
+			tiles: TileConfig[];
 		}
 	}
 }

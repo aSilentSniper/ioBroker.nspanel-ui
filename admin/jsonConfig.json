@@ -1,0 +1,44 @@
+{
+	"type": "panel",
+	"i18n": false,
+	"items": {
+		"mqttUrl": {
+			"type": "text",
+			"label": "MQTT-Broker (URL)",
+			"help": "z. B. mqtt://192.168.1.10:1883",
+			"xs": 12,
+			"sm": 6,
+			"newLine": true
+		},
+		"panelTopic": {
+			"type": "text",
+			"label": "Panel-Topic",
+			"help": "Tasmota-Topic des Panels, im Simulator nspanel_dev",
+			"xs": 12,
+			"sm": 6
+		},
+		"mqttUser": {
+			"type": "text",
+			"label": "Benutzer",
+			"xs": 12,
+			"sm": 6,
+			"newLine": true
+		},
+		"mqttPassword": {
+			"type": "password",
+			"label": "Passwort",
+			"xs": 12,
+			"sm": 6
+		},
+		"tiles": {
+			"type": "table",
+			"label": "Kacheln (maximal 6)",
+			"newLine": true,
+			"xs": 12,
+			"items": [
+				{ "type": "text", "attr": "label", "title": "Beschriftung", "width": "30%" },
+				{ "type": "objectId", "attr": "stateId", "title": "Datenpunkt (boolean)", "width": "70%" }
+			]
+		}
+	}
+}

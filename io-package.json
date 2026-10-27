@@ -62,7 +62,7 @@
 		"connectionType": "local",
 		"dataSource": "push",
 		"adminUI": {
-			"config": "materialize"
+			"config": "json"
 		},
 		"eraseOnUpload": true,
 		"dependencies": [
@@ -77,9 +77,17 @@
 		]
 	},
 	"native": {
-		"option1": true,
-		"option2": "42"
+		"mqttUrl": "mqtt://127.0.0.1:1883",
+		"mqttUser": "",
+		"mqttPassword": "",
+		"panelTopic": "nspanel_dev",
+		"tiles": [
+			{ "label": "LICHT", "stateId": "nspanel-ui.0.demo.licht" },
+			{ "label": "STECKDOSE", "stateId": "nspanel-ui.0.demo.steckdose" }
+		]
 	},
+	"protectedNative": ["mqttPassword"],
+	"encryptedNative": ["mqttPassword"],
 	"objects": [],
 	"instanceObjects": [
 		{
