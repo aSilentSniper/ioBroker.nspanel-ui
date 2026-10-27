@@ -1,148 +1,167 @@
-import React from 'react';
-import { withStyles } from '@material-ui/core/styles';
-import type { CreateCSSProperties } from '@material-ui/core/styles/withStyles';
+import React, { useState } from 'react';
+import Button from '@material-ui/core/Button';
 import TextField from '@material-ui/core/TextField';
-import Input from '@material-ui/core/Input';
-import FormHelperText from '@material-ui/core/FormHelperText';
-import FormControl from '@material-ui/core/FormControl';
-import Select from '@material-ui/core/Select';
-import MenuItem from '@material-ui/core/MenuItem';
-import FormControlLabel from '@material-ui/core/FormControlLabel';
-import Checkbox from '@material-ui/core/Checkbox';
-import I18n from '@iobroker/adapter-react/i18n';
+import Typography from '@material-ui/core/Typography';
+import SelectID from '@iobroker/adapter-react/Dialogs/SelectID';
+import type Connection from '@iobroker/adapter-react/Connection';
+import { MAX_TILES } from '../../../src/lib/panel';
+import { parseRooms } from '../../../src/lib/floorplan';
+import { serializeRooms } from '../../../src/lib/editor-model';
+import FloorplanEditor from './floorplan-editor';
 
-const styles = (): Record<string, CreateCSSProperties> => ({
-	input: {
-		marginTop: 0,
-		minWidth: 400,
-	},
-	button: {
-		marginRight: 20,
-	},
-	card: {
-		maxWidth: 345,
-		textAlign: 'center',
-	},
-	media: {
-		height: 180,
-	},
-	column: {
-		display: 'inline-block',
-		verticalAlign: 'top',
-		marginRight: 20,
-	},
-	columnLogo: {
-		width: 350,
-		marginRight: 0,
-	},
-	columnSettings: {
-		width: 'calc(100% - 370px)',
-	},
-	controlElement: {
-		//background: "#d2d2d2",
-		marginBottom: 5,
-	},
-});
+interface Tile {
+	label: string;
+	stateId: string;
+}
 
 interface SettingsProps {
-	classes: Record<string, string>;
 	native: Record<string, any>;
-
 	onChange: (attr: string, value: any) => void;
+	socket: Connection;
+	themeName: string;
+	themeType: string;
 }
 
-interface SettingsState {
-	// add your state properties here
-	dummy?: undefined;
-}
+const section: React.CSSProperties = { margin: '24px 0 8px' };
 
-class Settings extends React.Component<SettingsProps, SettingsState> {
-	constructor(props: SettingsProps) {
-		super(props);
-		this.state = {};
-	}
+/**
+ * The adapter settings page: connection, tiles and the floor plan editor.
+ *
+ * @param props native config and change handler
+ */
+export default function Settings(props: SettingsProps): React.JSX.Element {
+	const { native, onChange } = props;
+	const [pickTile, setPickTile] = useState<number | null>(null);
 
-	renderInput(title: AdminWord, attr: string, type: string): React.JSX.Element {
-		return (
-			<TextField
-				label={I18n.t(title)}
-				className={`${this.props.classes.input} ${this.props.classes.controlElement}`}
-				value={this.props.native[attr]}
-				type={type || 'text'}
-				onChange={e => this.props.onChange(attr, e.target.value)}
-				margin="normal"
-			/>
-		);
-	}
+	const tiles: Tile[] = native.tiles ?? [];
+	const setTiles = (next: Tile[]): void => onChange('tiles', next);
+	const rooms = parseRooms(native.rooms ?? '');
 
-	renderSelect(
-		title: AdminWord,
-		attr: string,
-		options: { value: string; title: AdminWord }[],
-		style?: React.CSSProperties,
-	): React.JSX.Element {
-		return (
-			<FormControl
-				className={`${this.props.classes.input} ${this.props.classes.controlElement}`}
-				style={{
-					paddingTop: 5,
-					...style,
-				}}
+	const text = (attr: string, label: string, help?: string, type?: string): React.JSX.Element => (
+		<TextField
+			label={label}
+			helperText={help}
+			type={type}
+			value={native[attr] ?? ''}
+			style={{ marginRight: 16, marginBottom: 8, minWidth: 280 }}
+			onChange={e => onChange(attr, e.target.value)}
+		/>
+	);
+
+	return (
+		<div style={{ padding: 16, maxWidth: 1000 }}>
+			<Typography
+				variant="h6"
+				style={section}
 			>
-				<Select
-					value={this.props.native[attr] || '_'}
-					onChange={e => this.props.onChange(attr, e.target.value === '_' ? '' : e.target.value)}
-					input={
-						<Input
-							name={attr}
-							id={`${attr}-helper`}
-						/>
-					}
+				Verbindung
+			</Typography>
+			{text('mqttUrl', 'MQTT-Broker (URL)', 'z. B. mqtt://192.168.1.10:1883')}
+			{text('panelTopic', 'Panel-Topic', 'Tasmota-Topic des Panels, im Simulator nspanel_dev')}
+			<br />
+			{text('mqttUser', 'Benutzer')}
+			{text('mqttPassword', 'Passwort', undefined, 'password')}
+
+			<Typography
+				variant="h6"
+				style={section}
+			>
+				Kacheln (maximal {MAX_TILES})
+			</Typography>
+			{tiles.map((tile, i) => (
+				<div
+					key={i}
+					style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}
 				>
-					{options.map(item => (
-						<MenuItem
-							key={`key-${item.value}`}
-							value={item.value || '_'}
-						>
-							{I18n.t(item.title)}
-						</MenuItem>
-					))}
-				</Select>
-				<FormHelperText>{I18n.t(title)}</FormHelperText>
-			</FormControl>
-		);
-	}
-
-	renderCheckbox(title: AdminWord, attr: string, style?: React.CSSProperties): React.JSX.Element {
-		return (
-			<FormControlLabel
-				key={attr}
-				style={{
-					paddingTop: 5,
-					...style,
-				}}
-				className={this.props.classes.controlElement}
-				control={
-					<Checkbox
-						checked={this.props.native[attr]}
-						onChange={() => this.props.onChange(attr, !this.props.native[attr])}
-						color="primary"
+					<TextField
+						label="Beschriftung"
+						value={tile.label}
+						style={{ width: 180 }}
+						onChange={e => setTiles(tiles.map((t, j) => (j === i ? { ...t, label: e.target.value } : t)))}
 					/>
-				}
-				label={I18n.t(title)}
+					<TextField
+						label="Datenpunkt (boolean)"
+						value={tile.stateId}
+						style={{ flex: 1, minWidth: 260 }}
+						onChange={e => setTiles(tiles.map((t, j) => (j === i ? { ...t, stateId: e.target.value } : t)))}
+					/>
+					<Button
+						size="small"
+						variant="outlined"
+						onClick={() => setPickTile(i)}
+					>
+						Wählen…
+					</Button>
+					<Button
+						size="small"
+						title="Kachel löschen"
+						onClick={() => setTiles(tiles.filter((_, j) => j !== i))}
+					>
+						✕
+					</Button>
+				</div>
+			))}
+			<Button
+				size="small"
+				variant="outlined"
+				disabled={tiles.length >= MAX_TILES}
+				onClick={() => setTiles([...tiles, { label: '', stateId: '' }])}
+			>
+				Kachel hinzufügen
+			</Button>
+			{pickTile !== null && (
+				<SelectID
+					key="select-tile-state"
+					socket={props.socket}
+					themeName={props.themeName}
+					themeType={props.themeType}
+					title="Datenpunkt wählen"
+					selected={tiles[pickTile]?.stateId ?? ''}
+					onClose={() => setPickTile(null)}
+					onOk={selectedId => {
+						const id = Array.isArray(selectedId) ? selectedId[0] : selectedId;
+						setTiles(tiles.map((t, j) => (j === pickTile ? { ...t, stateId: id ?? '' } : t)));
+						setPickTile(null);
+					}}
+				/>
+			)}
+
+			<Typography
+				variant="h6"
+				style={section}
+			>
+				Grundriss
+			</Typography>
+			{rooms.error && (
+				<Typography
+					color="error"
+					variant="body2"
+				>
+					Der gespeicherte Grundriss ist ungültig ({rooms.error}). Es wird der Beispiel-Grundriss gezeigt;
+					sobald du etwas änderst, wird er überschrieben.
+				</Typography>
+			)}
+			<FloorplanEditor
+				rooms={rooms.rooms}
+				onChange={next => onChange('rooms', serializeRooms(next))}
+				socket={props.socket}
+				themeName={props.themeName}
+				themeType={props.themeType}
 			/>
-		);
-	}
 
-	render(): React.JSX.Element {
-		return (
-			<form className={this.props.classes.tab}>
-				{this.renderCheckbox('option1', 'option1')}
-				<br />
-				{this.renderInput('option2', 'option2', 'text')}
-			</form>
-		);
-	}
+			<details style={{ marginTop: 16 }}>
+				<summary>Grundriss als JSON (für Fortgeschrittene, Sichern und Teilen)</summary>
+				<TextField
+					multiline
+					minRows={8}
+					fullWidth
+					variant="outlined"
+					value={native.rooms ?? ''}
+					helperText="Leer = Beispiel-Grundriss. Räume: {id, name, rects: [[x, y, b, h]], stateId}; Fläche 448 × 244 Pixel."
+					inputProps={{ style: { fontFamily: 'monospace', fontSize: 12 } }}
+					onChange={e => onChange('rooms', e.target.value)}
+				/>
+			</details>
+		</div>
+	);
 }
-
-export default withStyles(styles)(Settings);

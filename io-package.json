@@ -62,7 +62,7 @@
 		"connectionType": "local",
 		"dataSource": "push",
 		"adminUI": {
-			"config": "json"
+			"config": "materialize"
 		},
 		"eraseOnUpload": true,
 		"dependencies": [
@@ -81,6 +81,7 @@
 		"mqttUser": "",
 		"mqttPassword": "",
 		"panelTopic": "nspanel_dev",
+		"rooms": "",
 		"tiles": [
 			{ "label": "LICHT", "stateId": "nspanel-ui.0.demo.licht" },
 			{ "label": "STECKDOSE", "stateId": "nspanel-ui.0.demo.steckdose" }

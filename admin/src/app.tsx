@@ -14,7 +14,7 @@ class App extends GenericApp {
 	constructor(props: GenericAppProps) {
 		const extendedProps: GenericAppSettings = {
 			...props,
-			encryptedFields: [],
+			encryptedFields: ['mqttPassword'],
 			translations: {
 				en: require('./i18n/en.json'),
 				de: require('./i18n/de.json'),
@@ -46,6 +46,9 @@ class App extends GenericApp {
 				<Settings
 					native={this.state.native}
 					onChange={(attr, value) => this.updateNativeValue(attr, value)}
+					socket={this.socket}
+					themeName={this.state.themeName}
+					themeType={this.state.themeType}
 				/>
 				{this.renderError()}
 				{this.renderToast()}

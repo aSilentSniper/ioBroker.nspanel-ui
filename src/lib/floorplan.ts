@@ -59,7 +59,11 @@ export function parseRooms(json: string): { rooms: RoomConfig[]; error?: string 
 				}
 				return [r[0], r[1], r[2], r[3]];
 			});
-			return { id: room.id ?? String(index), name: room.name, rects, stateId: room.stateId || undefined };
+			const parsedRoom: RoomConfig = { id: room.id ?? String(index), name: room.name, rects };
+			if (room.stateId) {
+				parsedRoom.stateId = room.stateId;
+			}
+			return parsedRoom;
 		});
 		return { rooms };
 	} catch (error) {
