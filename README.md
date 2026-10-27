@@ -23,7 +23,7 @@ Freely configurable user interface for the Sonoff NSPanel with floor plan, room 
 | `docs/protocol.md` | Protokoll zwischen Adapter und Panel |
 | `hmi/` | Display-Projekt (TFT) |
 | `berry/` | Tasmota-Berry-Treiber |
-| `tools/mqtt-sim/` | Panel-Simulator für die Entwicklung ohne Hardware |
+| `tools/serial-bridge/` | Brücke Nextion-Simulator ⇄ MQTT, Entwicklung ohne Panel |
 
 ## Entwicklung unter Windows
 

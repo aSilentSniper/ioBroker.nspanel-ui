@@ -34,6 +34,8 @@ Jede Nachricht ist eine Textzeile `befehl~feld1~feld2~…`, eingepackt in MQTT-J
 | Adapter → Panel | `cmnd/<panel>/NspSend` | `{"m":["pg~grid6~WOHNZIMMER~21,5°~p17","tile~0~…"]}` |
 | Panel → Adapter | `tele/<panel>/RESULT` | `{"NspRecv":"btn~p17~3~tap"}` |
 | Treiber-Status | `tele/<panel>/RESULT` | `{"NspDrv":{"ver":"0.1.0","tft":"0.1.0"}}` |
+| Roher Nextion-Befehl | `cmnd/<panel>/Nextion` | `page 0` |
+| Erreichbarkeit | `tele/<panel>/LWT` | `Online` / `Offline` |
 
 - **Trennzeichen:** `~` zwischen Feldern, `|` zwischen Listeneinträgen innerhalb eines Feldes.
 - **Escaping:** Der Adapter ersetzt `~` und `|` in Nutzertexten durch `-`.
@@ -41,6 +43,17 @@ Jede Nachricht ist eine Textzeile `befehl~feld1~feld2~…`, eingepackt in MQTT-J
 - **Länge:** Eine Einzelnachricht bleibt unter 512 Bytes (im Prototyp zu messen).
 - **Zeichensatz:** UTF-8 im Adapter, Umwandlung in den Zeichensatz der TFT-Schriften.
 - **Farben:** RGB565 als Dezimalzahl; der Adapter rechnet aus Hex um.
+
+## UART-Rahmen (Treiber ↔ Display)
+
+Auf der seriellen Leitung (115200 Baud, 8N1) ist jede Nachricht der reine Text, gefolgt von drei Bytes `0xFF 0xFF 0xFF`. Das ist dasselbe Ende wie bei normalen Nextion-Befehlen, deshalb kann der Treiber beides über einen Weg schicken.
+
+- **Treiber → Display:** `pg~grid6~WOHNZIMMER~21,5°~p17` + `FF FF FF`. Das HMI läuft im Protocol-Reparse-Modus (`recmod=1`), liest den Puffer `u[]` bis zum Ende-Marker, wertet die Nachricht aus und löscht sie mit `udelete`.
+- **Display → Treiber:** Das HMI sendet `prints "btn~p17~3~tap",0` und danach `printh ff ff ff`.
+- **Warum das sicher ist:** UTF-8-Text enthält nie das Byte `0xFF`, also kann der Ende-Marker nicht mitten in einer Nachricht vorkommen.
+- **Eigene Rückmeldungen des Displays** (z. B. `88 FF FF FF` nach dem Start, Fehlercodes) enden ebenfalls mit `FF FF FF`. Der Treiber leitet alles, was kein lesbarer Text ist, als `{"NspRaw":"88"}` weiter, damit man es beim Debuggen sieht.
+- **Rohe Nextion-Befehle** (z. B. `page 0`, `recmod=1`, `dim=80`) schickt der Adapter über `cmnd/<panel>/Nextion`. Der Treiber hängt den Ende-Marker an.
+- **Zeichensatz:** Die Schriften im HMI werden mit UTF-8-Kodierung erzeugt; falls das auf dem TJC-Display nicht klappt, stellt der Treiber auf ISO-8859-1 um (offener Punkt).
 
 ## Verbindungsaufbau
 

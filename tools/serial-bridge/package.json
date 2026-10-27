@@ -1,0 +1,25 @@
+{
+  "name": "nspanel-ui-serial-bridge",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Connects the Nextion Editor simulator (virtual COM port) with MQTT like the NSPanel UI Berry driver",
+  "type": "module",
+  "main": "bridge.mjs",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node bridge.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "mqtt": "^5.16.1",
+    "serialport": "^13.0.0"
+  },
+  "devDependencies": {
+    "@serialport/binding-mock": "^10.2.2",
+    "@serialport/stream": "^13.0.0",
+    "aedes": "^1.2.0"
+  }
+}
