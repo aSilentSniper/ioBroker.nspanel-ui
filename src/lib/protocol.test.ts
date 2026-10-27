@@ -50,6 +50,8 @@ describe('protocol', () => {
 			model: 'eu',
 		});
 		expect(parseEvent('btn~p1~3~tap')).to.deep.equal({ type: 'btn', page: 'p1', slot: 3, action: 'tap' });
+		expect(parseEvent('xy~p2~120~44')).to.deep.equal({ type: 'xy', page: 'p2', x: 120, y: 44 });
+		expect(parseEvent('nav~next')).to.deep.equal({ type: 'nav', direction: 'next' });
 		expect(parseEvent('btn~p1~x~tap').type).to.equal('unknown');
 		expect(parseEvent('ss~wake').type).to.equal('unknown');
 	});

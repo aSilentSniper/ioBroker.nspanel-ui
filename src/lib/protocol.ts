@@ -20,10 +20,9 @@ export type PanelEvent =
 			slot: number;
 			action: string;
 	  }
-	| {
-			type: 'unknown';
-			text: string;
-	  };
+	| { type: 'xy'; page: string; x: number; y: number }
+	| { type: 'nav'; direction: string }
+	| { type: 'unknown'; text: string };
 
 export const THEME_ORDER = ['bg', 'tile', 'tileAlt', 'text', 'muted', 'accent', 'ok', 'warn', 'info'] as const;
 export type ThemeRole = (typeof THEME_ORDER)[number];
@@ -127,6 +126,16 @@ export function parseEvent(text: string): PanelEvent {
 		if (Number.isInteger(slot) && slot >= 0) {
 			return { type: 'btn', page: fields[1], slot, action: fields[3] };
 		}
+	}
+	if (fields[0] === 'xy' && fields.length >= 4) {
+		const x = Number(fields[2]);
+		const y = Number(fields[3]);
+		if (Number.isInteger(x) && Number.isInteger(y)) {
+			return { type: 'xy', page: fields[1], x, y };
+		}
+	}
+	if (fields[0] === 'nav' && fields.length >= 2) {
+		return { type: 'nav', direction: fields[1] };
 	}
 	return { type: 'unknown', text };
 }

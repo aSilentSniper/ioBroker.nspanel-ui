@@ -14,6 +14,7 @@ declare global {
 			mqttPassword: string;
 			panelTopic: string;
 			tiles: TileConfig[];
+			rooms: string;
 		}
 	}
 }

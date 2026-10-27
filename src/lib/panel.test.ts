@@ -1,10 +1,30 @@
 import { expect } from 'chai';
+import { hitTest, type RoomView } from './floorplan';
 import { Panel } from './panel';
 import type { TileView } from './protocol';
 
-function setup(tiles: TileView[]): { panel: Panel; sent: { topic: string; messages: string[] }[]; taps: number[] } {
+const ROOMS: RoomView[] = [
+	{ name: 'WOHNEN', rects: [[8, 8, 200, 130]], active: true, value: 'AN' },
+	{
+		name: 'L',
+		rects: [
+			[0, 150, 50, 50],
+			[50, 170, 50, 30],
+		],
+		active: false,
+		value: '',
+	},
+];
+
+function setup(tiles: TileView[]): {
+	panel: Panel;
+	sent: { topic: string; messages: string[] }[];
+	taps: number[];
+	roomTaps: number[];
+} {
 	const sent: { topic: string; messages: string[] }[] = [];
 	const taps: number[] = [];
+	const roomTaps: number[] = [];
 	const panel = new Panel({
 		topic: 'nspanel_dev',
 		title: 'TEST',
@@ -13,9 +33,12 @@ function setup(tiles: TileView[]): { panel: Panel; sent: { topic: string; messag
 			return Promise.resolve();
 		},
 		getTiles: () => tiles,
+		getRooms: () => ROOMS,
 		onTap: slot => taps.push(slot),
+		onRoomTap: index => roomTaps.push(index),
+		hitTest: (x, y) => hitTest(ROOMS, x, y),
 	});
-	return { panel, sent, taps };
+	return { panel, sent, taps, roomTaps };
 }
 
 const TILES: TileView[] = [
@@ -36,7 +59,7 @@ describe('Panel', () => {
 		const m = sent[0].messages;
 		expect(m[0]).to.match(/^theme~bg=2178/);
 		expect(m[1]).to.match(/^time~\d\d:\d\d~/);
-		expect(m[2]).to.equal('pg~grid6~TEST~~p1');
+		expect(m[2]).to.equal('pg~grid6~TEST~GRUNDRISS >~p1');
 		expect(m[3]).to.equal('tile~0~toggle~accent~0~LICHT~AN~');
 		expect(m[4]).to.equal('tile~1~toggle~tile~0~STECKDOSE~AUS~');
 	});
@@ -73,8 +96,44 @@ describe('Panel', () => {
 			title: 'T',
 			publish: () => Promise.reject(new Error('offline')),
 			getTiles: () => TILES,
+			getRooms: () => ROOMS,
 			onTap: () => undefined,
+			onRoomTap: () => undefined,
+			hitTest: () => -1,
 		});
 		await panel.sendPage();
+	});
+
+	it('switches to the floor plan and draws it', async () => {
+		const { panel, sent } = setup(TILES);
+		await panel.handleMqtt('tele/nspanel_dev/RESULT', '{"NspRecv":"nav~next"}');
+		expect(panel.currentPage).to.equal('plan');
+		const m = sent[0].messages;
+		expect(m[2]).to.equal('pg~fp~GRUNDRISS~< KACHELN~p2');
+		expect(m[3]).to.equal('fp~clr');
+		expect(m[4]).to.match(/^fp~r~8~8~200~130~64325~8518~WOHNEN~AN~$/);
+		expect(m[5]).to.match(/^fp~r~0~150~50~50~6372~8518~L~~$/);
+		expect(m[6]).to.match(/^fp~r~50~170~50~30~6372~8518~~~$/);
+		expect(m[7]).to.equal('fp~done');
+		await panel.handleMqtt('tele/nspanel_dev/RESULT', '{"NspRecv":"nav~home"}');
+		expect(panel.currentPage).to.equal('tiles');
+	});
+
+	it('maps floor plan taps to rooms and ignores tiles updates on the plan page', async () => {
+		const { panel, sent, taps, roomTaps } = setup(TILES);
+		await panel.handleMqtt('tele/nspanel_dev/RESULT', '{"NspRecv":"xy~p2~10~10"}');
+		expect(roomTaps).to.deep.equal([]);
+		await panel.navigate('next');
+		sent.length = 0;
+		await panel.handleMqtt('tele/nspanel_dev/RESULT', '{"NspRecv":"xy~p2~10~10"}');
+		await panel.handleMqtt('tele/nspanel_dev/RESULT', '{"NspRecv":"xy~p2~70~180"}');
+		await panel.handleMqtt('tele/nspanel_dev/RESULT', '{"NspRecv":"xy~p2~300~300"}');
+		await panel.handleMqtt('tele/nspanel_dev/RESULT', '{"NspRecv":"btn~p1~0~tap"}');
+		await panel.sendTile(0);
+		expect(roomTaps).to.deep.equal([0, 1]);
+		expect(taps).to.deep.equal([]);
+		expect(sent).to.have.length(0);
+		await panel.sendRooms();
+		expect(sent).to.have.length(1);
 	});
 });

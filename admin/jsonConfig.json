@@ -36,9 +36,27 @@
 			"newLine": true,
 			"xs": 12,
 			"items": [
-				{ "type": "text", "attr": "label", "title": "Beschriftung", "width": "30%" },
-				{ "type": "objectId", "attr": "stateId", "title": "Datenpunkt (boolean)", "width": "70%" }
+				{
+					"type": "text",
+					"attr": "label",
+					"title": "Beschriftung",
+					"width": "30%"
+				},
+				{
+					"type": "objectId",
+					"attr": "stateId",
+					"title": "Datenpunkt (boolean)",
+					"width": "70%"
+				}
 			]
+		},
+		"rooms": {
+			"type": "text",
+			"label": "Grundriss (JSON)",
+			"help": "Liste von Räumen: {\"id\",\"name\",\"rects\":[[x,y,b,h]],\"stateId\"}; Fläche 448 x 244 Pixel; leer = Beispiel-Grundriss",
+			"minRows": 12,
+			"newLine": true,
+			"xs": 12
 		}
 	}
 }

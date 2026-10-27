@@ -4,6 +4,7 @@
  */
 import * as utils from '@iobroker/adapter-core';
 import { connect, type MqttClient } from 'mqtt';
+import { hitTest, parseRooms, type RoomConfig, type RoomView } from './lib/floorplan';
 import { MAX_TILES, Panel } from './lib/panel';
 import type { TileView } from './lib/protocol';
 
@@ -15,6 +16,7 @@ class NspanelUi extends utils.Adapter {
 	private panel: Panel | undefined;
 	private heartbeat: ioBroker.Interval | undefined;
 	private tiles: ioBroker.TileConfig[] = [];
+	private rooms: RoomConfig[] = [];
 	private readonly values = new Map<string, ioBroker.StateValue>();
 
 	public constructor(options: Partial<utils.AdapterOptions> = {}) {
@@ -39,13 +41,23 @@ class NspanelUi extends utils.Adapter {
 			this.log.warn(`Only the first ${MAX_TILES} tiles are shown`);
 		}
 
-		for (const tile of this.tiles) {
-			const state = await this.getForeignStateAsync(tile.stateId);
+		const parsed = parseRooms(this.config.rooms ?? '');
+		if (parsed.error) {
+			this.log.warn(`Floor plan settings invalid, using the default plan: ${parsed.error}`);
+		}
+		this.rooms = parsed.rooms;
+
+		const stateIds = new Set([
+			...this.tiles.map(tile => tile.stateId),
+			...this.rooms.flatMap(room => (room.stateId ? [room.stateId] : [])),
+		]);
+		for (const stateId of stateIds) {
+			const state = await this.getForeignStateAsync(stateId);
 			if (!state) {
-				this.log.warn(`Datapoint ${tile.stateId} does not exist`);
+				this.log.warn(`Datapoint ${stateId} does not exist`);
 			}
-			this.values.set(tile.stateId, state?.val ?? null);
-			await this.subscribeForeignStatesAsync(tile.stateId);
+			this.values.set(stateId, state?.val ?? null);
+			await this.subscribeForeignStatesAsync(stateId);
 		}
 
 		this.panel = new Panel({
@@ -55,7 +67,10 @@ class NspanelUi extends utils.Adapter {
 				await this.mqtt?.publishAsync(topic, payload);
 			},
 			getTiles: () => this.tiles.map(tile => this.viewOf(tile)),
-			onTap: slot => void this.onTap(slot),
+			getRooms: () => this.rooms.map(room => this.roomViewOf(room)),
+			onTap: slot => void this.toggle(this.tiles[slot]?.stateId, this.tiles[slot]?.label),
+			onRoomTap: index => void this.toggle(this.rooms[index]?.stateId, this.rooms[index]?.name),
+			hitTest: (x, y) => hitTest(this.rooms, x, y),
 			log: this.log,
 		});
 		this.startMqtt(this.panel);
@@ -100,18 +115,25 @@ class NspanelUi extends utils.Adapter {
 		return { label: tile.label, value: value === null || value === undefined ? '-' : String(value), active: false };
 	}
 
-	private async onTap(slot: number): Promise<void> {
-		const tile = this.tiles[slot];
-		if (!tile) {
+	private roomViewOf(room: RoomConfig): RoomView {
+		const value = room.stateId ? this.values.get(room.stateId) : undefined;
+		if (typeof value === 'boolean') {
+			return { name: room.name, rects: room.rects, active: value, value: value ? 'AN' : 'AUS' };
+		}
+		return { name: room.name, rects: room.rects, active: false, value: '' };
+	}
+
+	private async toggle(stateId: string | undefined, label: string | undefined): Promise<void> {
+		if (!stateId) {
 			return;
 		}
-		const value = this.values.get(tile.stateId);
+		const value = this.values.get(stateId);
 		if (typeof value !== 'boolean') {
-			this.log.warn(`Tile "${tile.label}": only boolean datapoints can be toggled in this version`);
+			this.log.warn(`"${label}": only boolean datapoints can be toggled in this version`);
 			return;
 		}
-		this.log.debug(`Tap on "${tile.label}" -> ${tile.stateId} = ${!value}`);
-		await this.setForeignStateAsync(tile.stateId, !value);
+		this.log.debug(`Tap on "${label}" -> ${stateId} = ${!value}`);
+		await this.setForeignStateAsync(stateId, !value);
 	}
 
 	private async createDemoStates(): Promise<void> {
@@ -149,12 +171,18 @@ class NspanelUi extends utils.Adapter {
 	 * @param state - State object
 	 */
 	private onStateChange(id: string, state: ioBroker.State | null | undefined): void {
-		const slot = this.tiles.findIndex(tile => tile.stateId === id);
-		if (slot < 0) {
+		if (!this.values.has(id)) {
 			return;
 		}
 		this.values.set(id, state ? state.val : null);
-		void this.panel?.sendTile(slot);
+		this.tiles.forEach((tile, slot) => {
+			if (tile.stateId === id) {
+				void this.panel?.sendTile(slot);
+			}
+		});
+		if (this.rooms.some(room => room.stateId === id)) {
+			void this.panel?.sendRooms();
+		}
 	}
 }
 if (require.main !== module) {
