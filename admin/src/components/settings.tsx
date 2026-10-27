@@ -23,8 +23,6 @@ interface SettingsProps {
 	themeType: string;
 }
 
-const section: React.CSSProperties = { margin: '24px 0 8px' };
-
 /**
  * The adapter settings page: connection, tiles and the floor plan editor.
  *
@@ -33,6 +31,7 @@ const section: React.CSSProperties = { margin: '24px 0 8px' };
 export default function Settings(props: SettingsProps): React.JSX.Element {
 	const { native, onChange } = props;
 	const textColor = useTheme().palette.text.primary;
+	const section: React.CSSProperties = { margin: '28px 0 8px', color: textColor, fontWeight: 600 };
 	const [pickTile, setPickTile] = useState<number | null>(null);
 
 	const tiles: Tile[] = native.tiles ?? [];

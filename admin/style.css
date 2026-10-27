@@ -30,3 +30,12 @@ label > i[title] {
 }
 
 /* Add your styles here */
+
+/* Keep the save bar at the bottom of the visible area instead of the end of the first screen */
+.m.adapter-container > div.App > .MuiToolbar-root {
+	position: fixed !important;
+	left: 0 !important;
+	right: 0 !important;
+	bottom: 0 !important;
+	z-index: 1000;
+}

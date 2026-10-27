@@ -38,11 +38,12 @@ interface Props {
 	themeType: string;
 }
 
+// Editor view: same layout as on the panel, but with more contrast so rooms stay visible in dark and light admin themes
 const COLORS = {
 	bg: DEFAULT_THEME.bg,
 	on: DEFAULT_THEME.accent,
-	off: DEFAULT_THEME.tile,
-	border: DEFAULT_THEME.tileAlt,
+	off: '#2B303A',
+	border: '#5B6577',
 	text: DEFAULT_THEME.text,
 	muted: DEFAULT_THEME.muted,
 	select: DEFAULT_THEME.info,
@@ -173,6 +174,7 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 					style={{
 						width: '100%',
 						background: COLORS.bg,
+						border: '1px solid #5B6577',
 						borderRadius: 8,
 						touchAction: 'none',
 						fontFamily: 'Manrope, Arial, sans-serif',
