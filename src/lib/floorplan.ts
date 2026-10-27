@@ -4,6 +4,8 @@ import { clean, DEFAULT_THEME, hexToRgb565 } from './protocol';
 /** area on the panel in pixels, see docs/protocol.md */
 export const PLAN_WIDTH = 448;
 export const PLAN_HEIGHT = 244;
+/** width of the room border in pixels, drawn inside each rectangle */
+export const BORDER = 2;
 
 /** x, y, width, height relative to the top left corner of the drawing area */
 export type Rect = [number, number, number, number];
@@ -72,6 +74,36 @@ export function parseRooms(json: string): { rooms: RoomConfig[]; error?: string 
 }
 
 /**
+ * Strips that cover the border between two touching rectangles of one room,
+ * so an L-shaped room looks like one room without a seam.
+ *
+ * @param rects rectangles of one room
+ * @returns rectangles to fill with the room color
+ */
+export function seamBridges(rects: Rect[]): Rect[] {
+	const bridges: Rect[] = [];
+	for (let i = 0; i < rects.length; i++) {
+		for (let j = i + 1; j < rects.length; j++) {
+			const [ax, ay, aw, ah] = rects[i];
+			const [bx, by, bw, bh] = rects[j];
+			const top = Math.max(ay, by);
+			const bottom = Math.min(ay + ah, by + bh);
+			const left = Math.max(ax, bx);
+			const right = Math.min(ax + aw, bx + bw);
+			if ((ax + aw === bx || bx + bw === ax) && bottom - top > 2 * BORDER) {
+				const seam = ax + aw === bx ? bx : ax;
+				bridges.push([seam - BORDER, top + BORDER, 2 * BORDER, bottom - top - 2 * BORDER]);
+			}
+			if ((ay + ah === by || by + bh === ay) && right - left > 2 * BORDER) {
+				const seam = ay + ah === by ? by : ay;
+				bridges.push([left + BORDER, seam - BORDER, right - left - 2 * BORDER, 2 * BORDER]);
+			}
+		}
+	}
+	return bridges;
+}
+
+/**
  * Builds the messages that draw the whole floor plan.
  *
  * @param rooms rooms with their current state
@@ -87,6 +119,9 @@ export function floorplanMessages(rooms: RoomView[]): string[] {
 			const value = index === 0 ? clean(room.value) : '';
 			messages.push(`fp~r~${x}~${y}~${w}~${h}~${fill}~${border}~${name}~${value}~`);
 		});
+		for (const [x, y, w, h] of seamBridges(room.rects)) {
+			messages.push(`fp~b~${x}~${y}~${w}~${h}~${fill}`);
+		}
 	}
 	messages.push('fp~done');
 	return messages;

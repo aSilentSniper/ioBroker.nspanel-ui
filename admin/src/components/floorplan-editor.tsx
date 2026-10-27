@@ -6,12 +6,13 @@ import { useTheme } from '@material-ui/core/styles';
 import SelectID from '@iobroker/adapter-react/Dialogs/SelectID';
 import type Connection from '@iobroker/adapter-react/Connection';
 import { DEFAULT_THEME } from '../../../src/lib/protocol';
-import { PLAN_HEIGHT, PLAN_WIDTH, type Rect, type RoomConfig } from '../../../src/lib/floorplan';
+import { BORDER, PLAN_HEIGHT, PLAN_WIDTH, seamBridges, type Rect, type RoomConfig } from '../../../src/lib/floorplan';
 import {
 	addRect,
 	addRoom,
 	deleteRect,
 	findRectAt,
+	handleEdges,
 	GRID,
 	handlePositions,
 	type Handle,
@@ -23,6 +24,8 @@ import {
 	reorderRoom,
 	resizeRect,
 	setRect,
+	snapEdges,
+	snapMove,
 } from '../../../src/lib/editor-model';
 
 type Drag =
@@ -99,6 +102,13 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 		setDraft(rectFromDrag(x, y, x, y));
 	};
 
+	/**
+	 * other rectangles of the same room, the magnet targets
+	 *
+	 * @param ref
+	 */
+	const others = (ref: RectRef): Rect[] => rooms[ref.room].rects.filter((_, j) => j !== ref.rect);
+
 	const onPointerMove = (event: React.PointerEvent<SVGSVGElement>): void => {
 		const current = drag.current;
 		if (!current) {
@@ -106,13 +116,22 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 		}
 		const { x, y } = point(event);
 		if (current.kind === 'create') {
-			setDraft(rectFromDrag(current.x0, current.y0, x, y));
+			let next = rectFromDrag(current.x0, current.y0, x, y);
+			if (addMode && selected) {
+				next = snapEdges(next, rooms[selected.room].rects, {
+					left: true,
+					right: true,
+					top: true,
+					bottom: true,
+				});
+			}
+			setDraft(next);
 		} else if (current.kind === 'move') {
-			onChange(setRect(rooms, current.ref, moveRect(current.orig, x - current.x0, y - current.y0)));
+			const moved = moveRect(current.orig, x - current.x0, y - current.y0);
+			onChange(setRect(rooms, current.ref, snapMove(moved, others(current.ref))));
 		} else {
-			onChange(
-				setRect(rooms, current.ref, resizeRect(current.orig, current.handle, x - current.x0, y - current.y0)),
-			);
+			const resized = resizeRect(current.orig, current.handle, x - current.x0, y - current.y0);
+			onChange(setRect(rooms, current.ref, snapEdges(resized, others(current.ref), handleEdges(current.handle))));
 		}
 	};
 
@@ -170,6 +189,7 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 				<svg
 					ref={svgRef}
 					data-testid="plan"
+					shapeRendering="crispEdges"
 					viewBox={`0 0 ${PLAN_WIDTH} ${PLAN_HEIGHT}`}
 					style={{
 						width: '100%',
@@ -194,16 +214,33 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 							<g key={r.id + i}>
 								{r.rects.map(([x, y, w, h], j) => (
 									<rect
-										key={j}
+										key={`b${j}`}
 										data-testid={`rect-${i}-${j}`}
-										x={x + 1}
-										y={y + 1}
-										width={w - 2}
-										height={h - 2}
-										rx={4}
+										x={x}
+										y={y}
+										width={w}
+										height={h}
+										fill={COLORS.border}
+									/>
+								))}
+								{r.rects.map(([x, y, w, h], j) => (
+									<rect
+										key={`f${j}`}
+										x={x + BORDER}
+										y={y + BORDER}
+										width={w - 2 * BORDER}
+										height={h - 2 * BORDER}
 										fill={on ? COLORS.on : COLORS.off}
-										stroke={COLORS.border}
-										strokeWidth={2}
+									/>
+								))}
+								{seamBridges(r.rects).map(([x, y, w, h], j) => (
+									<rect
+										key={`s${j}`}
+										x={x}
+										y={y}
+										width={w}
+										height={h}
+										fill={on ? COLORS.on : COLORS.off}
 									/>
 								))}
 								<text

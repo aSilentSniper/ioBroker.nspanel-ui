@@ -13,6 +13,9 @@ import {
 	rectFromDrag,
 	reorderRoom,
 	resizeRect,
+	handleEdges,
+	snapEdges,
+	snapMove,
 	serializeRooms,
 	setRect,
 	snap,
@@ -107,5 +110,31 @@ describe('editor-model', () => {
 		expect(text.split('\n')).to.have.length(4);
 		expect(parseRooms(text).rooms).to.deep.equal(ROOMS);
 		expect(serializeRooms([])).to.equal('[]');
+	});
+
+	it('snaps edges of a new rectangle to the other parts of the room', () => {
+		const others: [number, number, number, number][] = [[0, 0, 100, 100]];
+		// dragged next to the room with a small gap
+		expect(
+			snapEdges([104, 48, 60, 52], others, { left: true, right: true, top: true, bottom: true }),
+		).to.deep.equal([100, 48, 64, 52]);
+		// aligned at the bottom
+		expect(snapEdges([100, 50, 60, 46], others, { bottom: true })).to.deep.equal([100, 50, 60, 50]);
+		// too far away, nothing happens
+		expect(snapEdges([140, 50, 60, 40], others, { left: true })).to.deep.equal([140, 50, 60, 40]);
+		// never smaller than the minimum
+		expect(snapEdges([20, 20, 20, 20], [[0, 0, 30, 30]], { right: true })).to.deep.equal([20, 20, 20, 20]);
+	});
+
+	it('reports which edges a handle moves', () => {
+		expect(handleEdges('nw')).to.deep.equal({ left: true, right: false, top: true, bottom: false });
+		expect(handleEdges('s')).to.deep.equal({ left: false, right: false, top: false, bottom: true });
+	});
+
+	it('shifts a moved rectangle so its sides line up', () => {
+		const others: [number, number, number, number][] = [[0, 0, 100, 100]];
+		expect(snapMove([104, 52, 60, 30], others)).to.deep.equal([100, 52, 60, 30]);
+		expect(snapMove([104, 96, 60, 40], others)).to.deep.equal([100, 100, 60, 40]);
+		expect(snapMove([200, 200, 60, 40], others)).to.deep.equal([200, 200, 60, 40]);
 	});
 });

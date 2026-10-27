@@ -255,3 +255,115 @@ export function serializeRooms(rooms: RoomConfig[]): string {
 	}
 	return `[\n${rooms.map(room => `  ${JSON.stringify(room)}`).join(',\n')}\n]`;
 }
+
+/** distance in pixels within which edges jump to the edges of other rectangles of the same room */
+export const MAGNET = 8;
+
+export interface Edges {
+	left?: boolean;
+	right?: boolean;
+	top?: boolean;
+	bottom?: boolean;
+}
+
+/**
+ * Value of the candidate closest to `value`, if it is within the threshold.
+ *
+ * @param value own edge position
+ * @param candidates edge positions of the other rectangles
+ * @param threshold largest allowed distance
+ */
+function nearest(value: number, candidates: number[], threshold: number): number | undefined {
+	let best: number | undefined;
+	for (const c of candidates) {
+		if (Math.abs(c - value) <= threshold && (best === undefined || Math.abs(c - value) < Math.abs(best - value))) {
+			best = c;
+		}
+	}
+	return best;
+}
+
+/**
+ * Lets the chosen edges of a rectangle jump to edges of other rectangles of the same room,
+ * so parts of an L shape touch exactly.
+ *
+ * @param rect rectangle after snapping to the grid
+ * @param others other rectangles of the room
+ * @param edges which edges may move
+ * @param threshold magnet distance
+ */
+export function snapEdges(rect: Rect, others: Rect[], edges: Edges, threshold = MAGNET): Rect {
+	const xs = others.flatMap(r => [r[0], r[0] + r[2]]);
+	const ys = others.flatMap(r => [r[1], r[1] + r[3]]);
+	let left = rect[0];
+	let right = rect[0] + rect[2];
+	let top = rect[1];
+	let bottom = rect[1] + rect[3];
+	if (edges.left) {
+		const x = nearest(left, xs, threshold);
+		if (x !== undefined && right - x >= MIN_SIZE) {
+			left = x;
+		}
+	}
+	if (edges.right) {
+		const x = nearest(right, xs, threshold);
+		if (x !== undefined && x - left >= MIN_SIZE) {
+			right = x;
+		}
+	}
+	if (edges.top) {
+		const y = nearest(top, ys, threshold);
+		if (y !== undefined && bottom - y >= MIN_SIZE) {
+			top = y;
+		}
+	}
+	if (edges.bottom) {
+		const y = nearest(bottom, ys, threshold);
+		if (y !== undefined && y - top >= MIN_SIZE) {
+			bottom = y;
+		}
+	}
+	return [left, top, right - left, bottom - top];
+}
+
+/**
+ * Edges a resize handle moves.
+ *
+ * @param handle dragged handle
+ */
+export function handleEdges(handle: Handle): Edges {
+	return {
+		left: handle.includes('w'),
+		right: handle.includes('e'),
+		top: handle.includes('n'),
+		bottom: handle.includes('s'),
+	};
+}
+
+/**
+ * Shifts a rectangle so one of its sides lines up with a side of another rectangle of the room.
+ *
+ * @param rect moved rectangle
+ * @param others other rectangles of the room
+ * @param threshold magnet distance
+ */
+export function snapMove(rect: Rect, others: Rect[], threshold = MAGNET): Rect {
+	const xs = others.flatMap(r => [r[0], r[0] + r[2]]);
+	const ys = others.flatMap(r => [r[1], r[1] + r[3]]);
+	const shift = (start: number, end: number, candidates: number[]): number => {
+		const a = nearest(start, candidates, threshold);
+		const b = nearest(end, candidates, threshold);
+		const da = a === undefined ? Infinity : a - start;
+		const db = b === undefined ? Infinity : b - end;
+		if (da === Infinity && db === Infinity) {
+			return 0;
+		}
+		return Math.abs(da) <= Math.abs(db) ? da : db;
+	};
+	return clampRect([
+		rect[0] + shift(rect[0], rect[0] + rect[2], xs),
+		rect[1] + shift(rect[1], rect[1] + rect[3], ys),
+		rect[2],
+		rect[3],
+	]);
+}

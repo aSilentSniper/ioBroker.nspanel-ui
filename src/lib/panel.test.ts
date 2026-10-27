@@ -114,7 +114,8 @@ describe('Panel', () => {
 		expect(m[4]).to.match(/^fp~r~8~8~200~130~64325~8518~WOHNEN~AN~$/);
 		expect(m[5]).to.match(/^fp~r~0~150~50~50~6372~8518~L~~$/);
 		expect(m[6]).to.match(/^fp~r~50~170~50~30~6372~8518~~~$/);
-		expect(m[7]).to.equal('fp~done');
+		expect(m[7]).to.equal('fp~b~48~172~4~26~6372');
+		expect(m[8]).to.equal('fp~done');
 		await panel.handleMqtt('tele/nspanel_dev/RESULT', '{"NspRecv":"nav~home"}');
 		expect(panel.currentPage).to.equal('tiles');
 	});

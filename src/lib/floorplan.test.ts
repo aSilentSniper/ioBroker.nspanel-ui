@@ -1,5 +1,5 @@
 import { expect } from 'chai';
-import { DEFAULT_ROOMS, floorplanMessages, hitTest, parseRooms } from './floorplan';
+import { DEFAULT_ROOMS, floorplanMessages, hitTest, parseRooms, seamBridges } from './floorplan';
 
 describe('floorplan', () => {
 	it('uses the default plan for empty settings', () => {
@@ -46,5 +46,56 @@ describe('floorplan', () => {
 			expect(Buffer.byteLength(m)).to.be.lessThan(512);
 		}
 		expect(messages[1]).to.contain('WOHNEN--');
+	});
+
+	it('bridges the seam between touching rectangles of one room', () => {
+		// L shape: tall part on the left, short part right of its lower half
+		expect(
+			seamBridges([
+				[0, 0, 100, 100],
+				[100, 50, 100, 50],
+			]),
+		).to.deep.equal([[98, 52, 4, 46]]);
+		// stacked: wide part on top, narrow part below
+		expect(
+			seamBridges([
+				[0, 0, 100, 40],
+				[20, 40, 60, 40],
+			]),
+		).to.deep.equal([[22, 38, 56, 4]]);
+		// not touching, or touching in one corner only
+		expect(
+			seamBridges([
+				[0, 0, 50, 50],
+				[54, 0, 50, 50],
+			]),
+		).to.deep.equal([]);
+		expect(
+			seamBridges([
+				[0, 0, 50, 50],
+				[50, 50, 50, 50],
+			]),
+		).to.deep.equal([]);
+	});
+
+	it('sends the bridges after the rectangles of the room', () => {
+		const messages = floorplanMessages([
+			{
+				name: 'L',
+				rects: [
+					[0, 0, 100, 100],
+					[100, 50, 100, 50],
+				],
+				active: false,
+				value: '',
+			},
+		]);
+		expect(messages).to.deep.equal([
+			'fp~clr',
+			'fp~r~0~0~100~100~6372~8518~L~~',
+			'fp~r~100~50~100~50~6372~8518~~~',
+			'fp~b~98~52~4~46~6372',
+			'fp~done',
+		]);
 	});
 });
