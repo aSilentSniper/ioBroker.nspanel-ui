@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import Button from '@material-ui/core/Button';
 import TextField from '@material-ui/core/TextField';
 import Typography from '@material-ui/core/Typography';
+import { useTheme } from '@material-ui/core/styles';
 import SelectID from '@iobroker/adapter-react/Dialogs/SelectID';
 import type Connection from '@iobroker/adapter-react/Connection';
 import { DEFAULT_THEME } from '../../../src/lib/protocol';
@@ -54,6 +55,7 @@ const COLORS = {
  */
 export default function FloorplanEditor(props: Props): React.JSX.Element {
 	const { rooms, onChange } = props;
+	const textColor = useTheme().palette.text.primary;
 	const svgRef = useRef<SVGSVGElement>(null);
 	const drag = useRef<Drag | null>(null);
 	const [selected, setSelected] = useState<RectRef | null>(null);
@@ -163,7 +165,7 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 
 	return (
 		<div>
-			<div style={{ maxWidth: PLAN_WIDTH * 2, marginBottom: 8 }}>
+			<div style={{ maxWidth: PLAN_WIDTH * 1.6, marginBottom: 8 }}>
 				<svg
 					ref={svgRef}
 					data-testid="plan"
@@ -273,7 +275,7 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 			<div style={{ marginBottom: 12 }}>
 				<Typography
 					variant="caption"
-					style={{ display: 'block', marginBottom: 8 }}
+					style={{ display: 'block', marginBottom: 8, color: textColor, opacity: 0.9, fontSize: 13 }}
 				>
 					Auf leere Fläche ziehen = neuer Raum · Raum anklicken = verschieben · Punkte ziehen = Größe ·
 					Pfeiltasten schieben · Entf löscht das Rechteck

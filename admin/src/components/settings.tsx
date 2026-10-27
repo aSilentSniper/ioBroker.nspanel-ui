@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import Button from '@material-ui/core/Button';
 import TextField from '@material-ui/core/TextField';
 import Typography from '@material-ui/core/Typography';
+import { useTheme } from '@material-ui/core/styles';
 import SelectID from '@iobroker/adapter-react/Dialogs/SelectID';
 import type Connection from '@iobroker/adapter-react/Connection';
 import { MAX_TILES } from '../../../src/lib/panel';
@@ -31,6 +32,7 @@ const section: React.CSSProperties = { margin: '24px 0 8px' };
  */
 export default function Settings(props: SettingsProps): React.JSX.Element {
 	const { native, onChange } = props;
+	const textColor = useTheme().palette.text.primary;
 	const [pickTile, setPickTile] = useState<number | null>(null);
 
 	const tiles: Tile[] = native.tiles ?? [];
@@ -49,7 +51,7 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 	);
 
 	return (
-		<div style={{ padding: 16, maxWidth: 1000 }}>
+		<div style={{ padding: '16px 16px 120px', maxWidth: 1000 }}>
 			<Typography
 				variant="h6"
 				style={section}
@@ -149,8 +151,10 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 				themeType={props.themeType}
 			/>
 
-			<details style={{ marginTop: 16 }}>
-				<summary>Grundriss als JSON (für Fortgeschrittene, Sichern und Teilen)</summary>
+			<details style={{ marginTop: 16, color: textColor }}>
+				<summary style={{ color: textColor, cursor: 'pointer', padding: '4px 0' }}>
+					Grundriss als JSON (für Fortgeschrittene, Sichern und Teilen)
+				</summary>
 				<TextField
 					multiline
 					minRows={8}
