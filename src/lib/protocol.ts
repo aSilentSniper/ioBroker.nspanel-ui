@@ -41,6 +41,7 @@ export const DEFAULT_THEME: Record<ThemeRole, string> = {
 };
 
 export const WEEKDAYS = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+const WEEKDAYS_LONG = ['SONNTAG', 'MONTAG', 'DIENSTAG', 'MITTWOCH', 'DONNERSTAG', 'FREITAG', 'SAMSTAG'];
 
 /**
  * Field and list separators must not appear in user text.
@@ -86,7 +87,8 @@ export function timeMessage(date: Date): string {
 	const pad = (n: number): string => String(n).padStart(2, '0');
 	const time = `${pad(date.getHours())}:${pad(date.getMinutes())}`;
 	const day = `${WEEKDAYS[date.getDay()]} ${pad(date.getDate())}.${pad(date.getMonth() + 1)}.`;
-	return `time~${time}~${day}`;
+	const longDay = `${WEEKDAYS_LONG[date.getDay()]} ${pad(date.getDate())}.${pad(date.getMonth() + 1)}.`;
+	return `time~${time}~${day}~${longDay}`;
 }
 
 /**

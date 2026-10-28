@@ -66,8 +66,12 @@ describe('weather', () => {
 		};
 		// 2026-10-28 is a Wednesday
 		const view = buildWeatherView(CONFIG, id => values[id], new Date(2026, 9, 28));
-		expect(view.days.map(d => d.label)).to.deep.equal(['Heute', 'Do']);
-		expect(weatherMessages(view)).to.deep.equal(['wx~2~7°~Teils bewölkt', 'fc~0~Heute~5~3/10°', 'fc~1~Do~0~-1/-°']);
+		expect(view.days.map(d => d.label)).to.deep.equal(['HEUTE', 'DO']);
+		expect(weatherMessages(view)).to.deep.equal([
+			'wx~2~7°~Teils bewölkt',
+			'fc~0~HEUTE~5~10° / 3°',
+			'fc~1~DO~0~-° / -1°',
+		]);
 	});
 
 	it('resolves presets and custom datapoints', () => {

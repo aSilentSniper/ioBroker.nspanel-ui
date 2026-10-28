@@ -40,7 +40,7 @@ describe('protocol', () => {
 	});
 
 	it('builds the time message', () => {
-		expect(timeMessage(new Date(2026, 9, 27, 7, 5))).to.equal('time~07:05~Di 27.10.');
+		expect(timeMessage(new Date(2026, 9, 27, 7, 5))).to.equal('time~07:05~Di 27.10.~DIENSTAG 27.10.');
 	});
 
 	it('parses panel events', () => {

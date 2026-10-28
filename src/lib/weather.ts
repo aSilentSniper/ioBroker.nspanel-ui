@@ -146,9 +146,9 @@ export function buildWeatherView(config: WeatherConfig, get: (id: string) => unk
 		const min = degrees(value(day.minId));
 		const max = degrees(value(day.maxId));
 		return {
-			label: index === 0 ? 'Heute' : WEEKDAYS[date.getDay()],
+			label: index === 0 ? 'HEUTE' : WEEKDAYS[date.getDay()].toUpperCase(),
 			symbol: symbolFromIcon(value(day.iconId)),
-			range: `${min}/${max}°`,
+			range: `${max}° / ${min}°`,
 		};
 	});
 	return {
