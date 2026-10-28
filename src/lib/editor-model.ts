@@ -213,7 +213,7 @@ export function deleteRect(rooms: RoomConfig[], ref: RectRef): RoomConfig[] {
 export function patchRoom(
 	rooms: RoomConfig[],
 	room: number,
-	patch: Partial<Pick<RoomConfig, 'name' | 'stateId'>>,
+	patch: Partial<Pick<RoomConfig, 'name' | 'stateId' | 'tempId' | 'windowIds'>>,
 ): RoomConfig[] {
 	return rooms.map((r, i) => {
 		if (i !== room) {
@@ -222,6 +222,12 @@ export function patchRoom(
 		const next = { ...r, ...patch };
 		if (!next.stateId) {
 			delete next.stateId;
+		}
+		if (!next.tempId) {
+			delete next.tempId;
+		}
+		if (!next.windowIds || next.windowIds.length === 0) {
+			delete next.windowIds;
 		}
 		return next;
 	});

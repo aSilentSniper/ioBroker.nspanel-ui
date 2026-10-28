@@ -82,6 +82,8 @@
 		"mqttPassword": "",
 		"panelTopic": "nspanel_dev",
 		"rooms": "",
+		"floors": ["EG", "OG"],
+		"planTitle": "HAUS",
 		"saverTimeout": 60,
 		"dimActive": 100,
 		"dimSaver": 20,

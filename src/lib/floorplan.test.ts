@@ -1,5 +1,15 @@
 import { expect } from 'chai';
-import { DEFAULT_ROOMS, floorplanMessages, hitTest, parseRooms, seamBridges } from './floorplan';
+import {
+	DEFAULT_ROOMS,
+	floorNames,
+	floorOf,
+	floorplanMessages,
+	headerMessage,
+	hitTest,
+	parseRooms,
+	seamBridges,
+	tabAt,
+} from './floorplan';
 
 describe('floorplan', () => {
 	it('uses the default plan for empty settings', () => {
@@ -38,7 +48,14 @@ describe('floorplan', () => {
 
 	it('keeps every message short and strips separators from names', () => {
 		const messages = floorplanMessages(
-			DEFAULT_ROOMS.map(r => ({ name: `${r.name}~|`, rects: r.rects, active: false, value: 'AN' })),
+			DEFAULT_ROOMS.map(r => ({
+				name: `${r.name}~|`,
+				rects: r.rects,
+				floor: 'EG',
+				active: false,
+				temp: '21,5°',
+				window: false,
+			})),
 		);
 		expect(messages[0]).to.equal('fp~clr');
 		expect(messages.at(-1)).to.equal('fp~done');
@@ -106,14 +123,16 @@ describe('floorplan', () => {
 					[0, 0, 100, 100],
 					[100, 50, 100, 50],
 				],
+				floor: 'EG',
 				active: false,
-				value: '',
+				temp: '',
+				window: false,
 			},
 		]);
 		expect(messages).to.deep.equal([
 			'fp~clr',
-			'fp~r~0~0~100~100~6372~8518~L~~',
-			'fp~r~100~50~100~50~6372~8518~~~',
+			'fp~r~0~0~100~100~6372~8518~L~~0~0~',
+			'fp~r~100~50~100~50~6372~8518~~~0~0~',
 			'fp~b~98~52~4~46~6372',
 			'fp~done',
 		]);
@@ -130,5 +149,41 @@ describe('floorplan', () => {
 		];
 		expect(hitTest(rooms, 52, 20)).to.equal(0);
 		expect(hitTest(rooms, 52, 1)).to.equal(-1);
+	});
+
+	it('reads floor, temperature and windows of a room', () => {
+		const { rooms } = parseRooms(
+			'[{"name":"A","rects":[[0,0,10,10]],"floor":"OG","tempId":"t.1","windowIds":["w.1","","w.2"]}]',
+		);
+		expect(rooms[0].floor).to.equal('OG');
+		expect(rooms[0].tempId).to.equal('t.1');
+		expect(rooms[0].windowIds).to.deep.equal(['w.1', 'w.2']);
+	});
+
+	it('works out the floors', () => {
+		expect(floorNames(['EG', ' OG ', ''], [])).to.deep.equal(['EG', 'OG']);
+		expect(floorNames(['EG'], [{ floor: 'DG' }, { floor: 'EG' }, {}])).to.deep.equal(['EG', 'DG']);
+		expect(floorNames([], [])).to.deep.equal(['EG']);
+		expect(floorOf({}, ['EG', 'OG'])).to.equal('EG');
+		expect(floorOf({ floor: 'OG' }, ['EG', 'OG'])).to.equal('OG');
+		expect(floorOf({ floor: 'XX' }, ['EG', 'OG'])).to.equal('EG');
+	});
+
+	it('builds the header and finds its tabs', () => {
+		expect(headerMessage('HAUS', ['EG', 'OG', 'DG', 'X'], 1)).to.equal('fp~hdr~HAUS~EG|OG|DG~1');
+		expect(tabAt(140, 30, 2)).to.equal(0);
+		expect(tabAt(190, 30, 2)).to.equal(1);
+		expect(tabAt(190, 30, 1)).to.equal(-1);
+		expect(tabAt(140, 60, 2)).to.equal(-1);
+		expect(tabAt(300, 30, 2)).to.equal(-1);
+	});
+
+	it('shows temperature only in rooms with enough space and marks lit rooms', () => {
+		const messages = floorplanMessages([
+			{ name: 'A', rects: [[0, 0, 100, 100]], floor: 'EG', active: true, temp: '20,0°', window: true },
+			{ name: 'B', rects: [[0, 0, 100, 40]], floor: 'EG', active: false, temp: '20,0°', window: false },
+		]);
+		expect(messages[1]).to.match(/~A~20,0°~1~1~$/);
+		expect(messages[2]).to.match(/~B~~0~0~$/);
 	});
 });

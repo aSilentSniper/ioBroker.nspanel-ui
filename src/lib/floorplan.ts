@@ -15,16 +15,33 @@ export interface RoomConfig {
 	name: string;
 	/** several rectangles make L-shaped or other rooms */
 	rects: Rect[];
-	/** boolean datapoint the room toggles when tapped (optional) */
+	/** boolean datapoint of the light: shows the room as lit and is toggled by a tap (optional) */
 	stateId?: string;
+	/** floor the room belongs to, the first floor if empty */
+	floor?: string;
+	/** temperature datapoint (optional) */
+	tempId?: string;
+	/** window contacts, true = open (optional) */
+	windowIds?: string[];
 }
 
 export interface RoomView {
 	name: string;
 	rects: Rect[];
+	floor: string;
+	/** light is on */
 	active: boolean;
-	value: string;
+	/** temperature text like "21,5°", empty if unknown */
+	temp: string;
+	/** a window is open */
+	window: boolean;
 }
+
+/** fill of a room with the light on (dark orange) */
+export const ROOM_ON_FILL = '#3A2A14';
+/** smallest room that has space for the temperature */
+const TEMP_MIN_WIDTH = 72;
+const TEMP_MIN_HEIGHT = 64;
 
 export const DEFAULT_ROOMS: RoomConfig[] = [
 	{ id: 'wohnen', name: 'WOHNEN', rects: [[8, 8, 200, 130]], stateId: 'nspanel-ui.0.demo.licht' },
@@ -64,6 +81,18 @@ export function parseRooms(json: string): { rooms: RoomConfig[]; error?: string 
 			const parsedRoom: RoomConfig = { id: room.id ?? String(index), name: room.name, rects };
 			if (room.stateId) {
 				parsedRoom.stateId = room.stateId;
+			}
+			if (room.floor) {
+				parsedRoom.floor = String(room.floor);
+			}
+			if (room.tempId) {
+				parsedRoom.tempId = room.tempId;
+			}
+			if (Array.isArray(room.windowIds)) {
+				const ids = room.windowIds.map(String).filter(id => id !== '');
+				if (ids.length > 0) {
+					parsedRoom.windowIds = ids;
+				}
 			}
 			return parsedRoom;
 		});
@@ -111,20 +140,96 @@ export function seamBridges(rects: Rect[]): Rect[] {
 }
 
 /**
- * Builds the messages that draw the whole floor plan.
+ * Floor names in display order: the configured ones, then any floor only the rooms mention.
  *
- * @param rooms rooms with their current state
+ * @param configured floor names from the settings
+ * @param rooms rooms with their floor
+ */
+export function floorNames(configured: string[], rooms: { floor?: string }[]): string[] {
+	const names = configured.map(name => name.trim()).filter(name => name !== '');
+	for (const room of rooms) {
+		if (room.floor && !names.includes(room.floor)) {
+			names.push(room.floor);
+		}
+	}
+	return names.length > 0 ? names : ['EG'];
+}
+
+/**
+ * Floor of a room; rooms without a floor belong to the first one.
+ *
+ * @param room room
+ * @param room.floor
+ * @param floors floor names
+ */
+export function floorOf(room: { floor?: string }, floors: string[]): string {
+	return room.floor && floors.includes(room.floor) ? room.floor : floors[0];
+}
+
+/** most floor tabs the header can show */
+export const MAX_FLOORS = 3;
+
+/**
+ * Message for the header of the floor plan page: title, floor tabs and the active floor.
+ *
+ * @param title text on the left
+ * @param floors floor names (first MAX_FLOORS are shown)
+ * @param active index of the shown floor
+ */
+export function headerMessage(title: string, floors: string[], active: number): string {
+	return `fp~hdr~${clean(title)}~${floors.slice(0, MAX_FLOORS).map(clean).join('|')}~${active}`;
+}
+
+/** screen position of the floor tabs (see the HMI): x = TAB_X + index * TAB_STEP, width TAB_WIDTH, y 16..48 */
+export const TAB_X = 128;
+export const TAB_STEP = 52;
+export const TAB_WIDTH = 44;
+
+/**
+ * Which floor tab a screen position hits.
+ *
+ * @param x screen x
+ * @param y screen y
+ * @param count number of tabs
+ * @returns tab index or -1
+ */
+export function tabAt(x: number, y: number, count: number): number {
+	if (y < 12 || y > 52) {
+		return -1;
+	}
+	for (let i = 0; i < Math.min(count, MAX_FLOORS); i++) {
+		const left = TAB_X + i * TAB_STEP;
+		if (x >= left - 4 && x < left + TAB_WIDTH + 4) {
+			return i;
+		}
+	}
+	return -1;
+}
+
+/**
+ * Builds the messages that draw the rooms of one floor (the header is sent separately).
+ *
+ * @param rooms rooms of the shown floor with their current state
  */
 export function floorplanMessages(rooms: RoomView[]): string[] {
-	const border = hexToRgb565(DEFAULT_THEME.tileAlt);
+	const idle = hexToRgb565(DEFAULT_THEME.tile);
+	const lit = hexToRgb565(ROOM_ON_FILL);
+	const idleBorder = hexToRgb565(DEFAULT_THEME.tileAlt);
+	const litBorder = hexToRgb565(DEFAULT_THEME.accent);
 	const messages = ['fp~clr'];
 	for (const room of rooms) {
-		const fill = hexToRgb565(room.active ? DEFAULT_THEME.accent : DEFAULT_THEME.tile);
+		const fill = room.active ? lit : idle;
+		const border = room.active ? litBorder : idleBorder;
 		room.rects.forEach(([x, y, w, h], index) => {
-			// name and value only on the first rectangle
-			const name = index === 0 ? clean(room.name) : '';
-			const value = index === 0 ? clean(room.value) : '';
-			messages.push(`fp~r~${x}~${y}~${w}~${h}~${fill}~${border}~${name}~${value}~`);
+			// name, temperature and the dots only on the first rectangle
+			const first = index === 0;
+			const name = first ? clean(room.name) : '';
+			const roomsize = room.rects[0];
+			const temp =
+				first && roomsize[2] >= TEMP_MIN_WIDTH && roomsize[3] >= TEMP_MIN_HEIGHT ? clean(room.temp) : '';
+			const light = first && room.active ? 1 : 0;
+			const window = first && room.window ? 1 : 0;
+			messages.push(`fp~r~${x}~${y}~${w}~${h}~${fill}~${border}~${name}~${temp}~${light}~${window}~`);
 		});
 		for (const [x, y, w, h] of seamBridges(room.rects)) {
 			messages.push(`fp~b~${x}~${y}~${w}~${h}~${fill}`);

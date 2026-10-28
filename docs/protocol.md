@@ -122,9 +122,17 @@ Der Adapter schickt `pg~saver~~~p3`, danach `time` und die Wetterdaten. `time` z
 
 ### Grundriss
 
+Mehrere Etagen, jeweils eine Zeichenfläche (448 × 244 ab x 16, y 64). Der Adapter sendet immer nur die Räume der gezeigten Etage.
+
+- `fp~hdr~<titel>~<etagen, mit | getrennt>~<aktive>` Kopfzeile: Titel, Etagen-Reiter (bis 3) und Legende.
 - `fp~clr` leert die Zeichenfläche.
-- `fp~r~<x>~<y>~<b>~<h>~<füllung>~<rand>~<name>~<wert>~<punkte>` zeichnet einen Raum.
-- `fp~done` schließt ab. L-förmige Räume = zwei `fp~r` mit gleicher Füllung.
+- `fp~r~<x>~<y>~<b>~<h>~<füllung>~<rand>~<name>~<temperatur>~<licht>~<fenster>~` zeichnet ein Rechteck eines Raums. Name, Temperatur und die Punkte stehen nur beim ersten Rechteck eines Raums. Licht an = braune Füllung, oranger Rand und oranger Punkt, Fenster offen = blauer Punkt. Die Temperatur fehlt bei kleinen Räumen (unter 72 × 64).
+- `fp~b~<x>~<y>~<b>~<h>~<füllung>` Streifen, der die Naht zwischen zwei Rechtecken eines Raums verdeckt (L-Form).
+- `fp~done` schließt ab.
+
+Berührungen auf der ganzen Seite kommen als `xy~p2~<x>~<y>` relativ zur Zeichenfläche. Die Kopfzeile liegt darüber, ihre y-Werte sind also negativ: Antippen eines Reiters wechselt die Etage, Antippen des Titels (links) wechselt die Seite.
+
+Kacheln der Kachel-Seite: ein ungenutzter Platz wird mit `tile~<slot>~off~tile~0~~~` unsichtbar gemacht.
 
 ### PIN-geschützte Seiten
 

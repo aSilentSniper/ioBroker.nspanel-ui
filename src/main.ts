@@ -4,7 +4,7 @@
  */
 import * as utils from '@iobroker/adapter-core';
 import { connect, type MqttClient } from 'mqtt';
-import { hitTest, parseRooms, type RoomConfig, type RoomView } from './lib/floorplan';
+import { parseRooms, type RoomConfig, type RoomView } from './lib/floorplan';
 import { MAX_TILES, Panel } from './lib/panel';
 import type { TileView } from './lib/protocol';
 import { buildWeatherView, resolveWeather, weatherStateIds, type WeatherConfig } from './lib/weather';
@@ -77,7 +77,11 @@ class NspanelUi extends utils.Adapter {
 		const stateIds = new Set([
 			...weatherStateIds(this.weather),
 			...this.tiles.map(tile => tile.stateId),
-			...this.rooms.flatMap(room => (room.stateId ? [room.stateId] : [])),
+			...this.rooms.flatMap(room => [
+				...(room.stateId ? [room.stateId] : []),
+				...(room.tempId ? [room.tempId] : []),
+				...(room.windowIds ?? []),
+			]),
 		]);
 		for (const stateId of stateIds) {
 			const state = await this.getForeignStateAsync(stateId);
@@ -102,7 +106,8 @@ class NspanelUi extends utils.Adapter {
 			getRooms: () => this.rooms.map(room => this.roomViewOf(room)),
 			onTap: slot => void this.toggle(this.tiles[slot]?.stateId, this.tiles[slot]?.label),
 			onRoomTap: index => void this.toggle(this.rooms[index]?.stateId, this.rooms[index]?.name),
-			hitTest: (x, y) => hitTest(this.rooms, x, y),
+			floors: this.config.floors ?? [],
+			planTitle: this.config.planTitle || 'HAUS',
 			log: this.log,
 		});
 		this.startMqtt(this.panel);
@@ -177,11 +182,18 @@ class NspanelUi extends utils.Adapter {
 	}
 
 	private roomViewOf(room: RoomConfig): RoomView {
-		const value = room.stateId ? this.values.get(room.stateId) : undefined;
-		if (typeof value === 'boolean') {
-			return { name: room.name, rects: room.rects, active: value, value: value ? 'AN' : 'AUS' };
-		}
-		return { name: room.name, rects: room.rects, active: false, value: '' };
+		const light = room.stateId ? this.values.get(room.stateId) : undefined;
+		const temp = room.tempId ? this.values.get(room.tempId) : undefined;
+		const number = typeof temp === 'string' ? Number(temp) : temp;
+		return {
+			name: room.name,
+			rects: room.rects,
+			floor: room.floor ?? '',
+			active: light === true,
+			temp:
+				typeof number === 'number' && Number.isFinite(number) ? `${number.toFixed(1).replace('.', ',')}°` : '',
+			window: (room.windowIds ?? []).some(id => this.values.get(id) === true),
+		};
 	}
 
 	private async toggle(stateId: string | undefined, label: string | undefined): Promise<void> {
@@ -250,7 +262,7 @@ class NspanelUi extends utils.Adapter {
 				void this.panel?.sendTile(slot);
 			}
 		});
-		if (this.rooms.some(room => room.stateId === id)) {
+		if (this.rooms.some(room => room.stateId === id || room.tempId === id || room.windowIds?.includes(id))) {
 			void this.panel?.sendRooms();
 		}
 	}

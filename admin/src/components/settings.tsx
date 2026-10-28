@@ -9,7 +9,7 @@ import { useTheme } from '@material-ui/core/styles';
 import SelectID from '@iobroker/adapter-react/Dialogs/SelectID';
 import type Connection from '@iobroker/adapter-react/Connection';
 import { MAX_TILES } from '../../../src/lib/panel';
-import { parseRooms } from '../../../src/lib/floorplan';
+import { floorNames, floorOf, MAX_FLOORS, parseRooms, type RoomConfig } from '../../../src/lib/floorplan';
 import { serializeRooms } from '../../../src/lib/editor-model';
 import { resolveWeather, WEATHER_DAYS, WEATHER_PRESETS } from '../../../src/lib/weather';
 import FloorplanEditor from './floorplan-editor';
@@ -28,6 +28,7 @@ interface WeatherDay {
 interface SettingsProps {
 	native: Record<string, any>;
 	onChange: (attr: string, value: any) => void;
+	onChangeMany: (entries: [string, any][]) => void;
 	socket: Connection;
 	themeName: string;
 	themeType: string;
@@ -41,15 +42,32 @@ const CUSTOM = 'custom';
  * @param props native config and change handler
  */
 export default function Settings(props: SettingsProps): React.JSX.Element {
-	const { native, onChange } = props;
+	const { native, onChange, onChangeMany } = props;
 	const textColor = useTheme().palette.text.primary;
 	const section: React.CSSProperties = { margin: '8px 0', color: textColor, fontWeight: 600 };
 	const [tab, setTab] = useState(0);
+	const [floorIndex, setFloorIndex] = useState(0);
 	const [pick, setPick] = useState<{ current: string; apply: (id: string) => void } | null>(null);
 
 	const tiles: Tile[] = native.tiles ?? [];
 	const setTiles = (next: Tile[]): void => onChange('tiles', next);
 	const rooms = parseRooms(native.rooms ?? '');
+
+	// floors: the rooms of one floor are edited at a time
+	const floors = floorNames(native.floors ?? ['EG', 'OG'], rooms.rooms);
+	const floor = floors[Math.min(floorIndex, floors.length - 1)];
+	const onFloor = (room: RoomConfig): boolean => floorOf(room, floors) === floor;
+	const floorRooms = rooms.rooms.filter(onFloor);
+	const editFloor = (next: RoomConfig[]): void =>
+		onChange(
+			'rooms',
+			serializeRooms([...rooms.rooms.filter(room => !onFloor(room)), ...next.map(room => ({ ...room, floor }))]),
+		);
+	const renameFloor = (name: string): void =>
+		onChangeMany([
+			['floors', floors.map(f => (f === floor ? name : f))],
+			['rooms', serializeRooms(rooms.rooms.map(room => (onFloor(room) ? { ...room, floor: name } : room)))],
+		]);
 
 	const source: string = native.weatherSource ?? 'pirate-weather';
 	const instance = Number(native.weatherInstance ?? 0);
@@ -177,6 +195,52 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 
 	const floorplan = (
 		<>
+			{text('planTitle', 'Titel der Seite', 'Steht links oben, z. B. HAUS')}
+			<div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', gap: 8, margin: '8px 0 16px' }}>
+				{floors.map((name, i) => (
+					<Button
+						key={i}
+						variant={name === floor ? 'contained' : 'outlined'}
+						color="primary"
+						size="small"
+						onClick={() => setFloorIndex(i)}
+					>
+						{name}
+					</Button>
+				))}
+				<Button
+					size="small"
+					variant="outlined"
+					disabled={floors.length >= MAX_FLOORS}
+					onClick={() => {
+						onChange('floors', [...floors, `Etage ${floors.length + 1}`]);
+						setFloorIndex(floors.length);
+					}}
+				>
+					+ Etage
+				</Button>
+				<TextField
+					label="Name dieser Etage"
+					value={floor}
+					style={{ width: 160, marginLeft: 16 }}
+					onChange={e => renameFloor(e.target.value)}
+				/>
+				<Button
+					size="small"
+					variant="outlined"
+					disabled={floors.length <= 1 || floorRooms.length > 0}
+					title="Nur möglich, wenn die Etage keine Räume hat"
+					onClick={() => {
+						onChange(
+							'floors',
+							floors.filter(f => f !== floor),
+						);
+						setFloorIndex(0);
+					}}
+				>
+					Etage löschen
+				</Button>
+			</div>
 			{rooms.error && (
 				<Typography
 					color="error"
@@ -187,8 +251,9 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 				</Typography>
 			)}
 			<FloorplanEditor
-				rooms={rooms.rooms}
-				onChange={next => onChange('rooms', serializeRooms(next))}
+				key={floor}
+				rooms={floorRooms}
+				onChange={editFloor}
 				socket={props.socket}
 				themeName={props.themeName}
 				themeType={props.themeType}
@@ -203,7 +268,7 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 					fullWidth
 					variant="outlined"
 					value={native.rooms ?? ''}
-					helperText="Leer = Beispiel-Grundriss. Räume: {id, name, rects: [[x, y, b, h]], stateId}; Fläche 448 × 244 Pixel."
+					helperText="Leer = Beispiel-Grundriss. Räume: {id, name, floor, rects: [[x, y, b, h]], stateId, tempId, windowIds: []}; Fläche 448 × 244 Pixel."
 					inputProps={{ style: { fontFamily: 'monospace', fontSize: 12 } }}
 					onChange={e => onChange('rooms', e.target.value)}
 				/>

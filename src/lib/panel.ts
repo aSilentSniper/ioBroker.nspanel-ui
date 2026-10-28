@@ -1,7 +1,8 @@
 /* eslint-disable jsdoc/require-jsdoc -- self-explanatory types */
-import { floorplanMessages, type RoomView } from './floorplan';
+import { floorNames, floorOf, floorplanMessages, headerMessage, hitTest, tabAt, type RoomView } from './floorplan';
 import {
 	dimMessage,
+	emptyTileMessage,
 	pageMessage,
 	parseEvent,
 	parseResult,
@@ -17,6 +18,11 @@ export const TILES_PAGE_ID = 'p1';
 export const PLAN_PAGE_ID = 'p2';
 export const SAVER_PAGE_ID = 'p3';
 export const MAX_TILES = 6;
+/** the drawing area starts here on the screen */
+const PLAN_LEFT = 16;
+const PLAN_TOP = 64;
+/** a tap left of this x in the header leaves the floor plan */
+const TITLE_TAP_WIDTH = 120;
 
 export type PageName = 'tiles' | 'plan' | 'saver';
 
@@ -31,10 +37,12 @@ export interface PanelOptions {
 	getRooms: () => RoomView[];
 	/** a tile was tapped */
 	onTap: (slot: number) => void;
-	/** a room of the floor plan was tapped (index into getRooms) */
+	/** a room of the floor plan was tapped (index into getRooms, over all floors) */
 	onRoomTap: (index: number) => void;
-	/** finds the room under a tap, -1 if none */
-	hitTest: (x: number, y: number) => number;
+	/** floor names from the settings (rooms may add more) */
+	floors?: string[];
+	/** text in the header of the floor plan */
+	planTitle?: string;
 	/** title bar text of the tile page */
 	title: string;
 	/** current weather for the screensaver */
@@ -59,6 +67,8 @@ export class Panel {
 	private page: PageName = 'tiles';
 	/** page to return to after the screensaver */
 	private lastPage: 'tiles' | 'plan' = 'tiles';
+	/** index of the floor shown on the floor plan */
+	private floor = 0;
 
 	/** @param options connections to the outside world */
 	public constructor(options: PanelOptions) {
@@ -117,10 +127,7 @@ export class Panel {
 				break;
 			case 'xy':
 				if (this.page === 'plan' && event.page === PLAN_PAGE_ID) {
-					const room = this.options.hitTest(event.x, event.y);
-					if (room >= 0) {
-						this.options.onRoomTap(room);
-					}
+					await this.handlePlanTap(event.x, event.y);
 				}
 				break;
 			case 'nav':
@@ -129,6 +136,52 @@ export class Panel {
 			default:
 				this.options.log?.debug(`ignored panel message: ${text}`);
 		}
+	}
+
+	/**
+	 * Tap on the floor plan page. Positions are relative to the drawing area, so the header
+	 * (above it) has negative y.
+	 *
+	 * @param x tap x relative to the drawing area
+	 * @param y tap y relative to the drawing area
+	 */
+	private async handlePlanTap(x: number, y: number): Promise<void> {
+		if (y < 0) {
+			const floors = this.floors();
+			const tab = tabAt(x + PLAN_LEFT, y + PLAN_TOP, floors.length);
+			if (tab >= 0) {
+				if (tab !== this.floor) {
+					this.floor = tab;
+					await this.sendPage();
+				}
+			} else if (x + PLAN_LEFT < TITLE_TAP_WIDTH) {
+				await this.navigate('next');
+			}
+			return;
+		}
+		const shown = this.roomsOnFloor();
+		const hit = hitTest(
+			shown.map(entry => entry.room),
+			x,
+			y,
+		);
+		if (hit >= 0) {
+			this.options.onRoomTap(shown[hit].index);
+		}
+	}
+
+	private floors(): string[] {
+		return floorNames(this.options.floors ?? [], this.options.getRooms());
+	}
+
+	/** rooms of the shown floor with their index in the complete list */
+	private roomsOnFloor(): { room: RoomView; index: number }[] {
+		const floors = this.floors();
+		const name = floors[Math.min(this.floor, floors.length - 1)];
+		return this.options
+			.getRooms()
+			.map((room, index) => ({ room, index }))
+			.filter(entry => floorOf(entry.room, floors) === name);
 	}
 
 	/**
@@ -182,10 +235,13 @@ export class Panel {
 		}
 		const head = [themeMessage(), dimMessage(this.options.dimActive ?? 100), timeMessage(new Date())];
 		if (this.page === 'plan') {
+			const floors = this.floors();
+			this.floor = Math.min(this.floor, floors.length - 1);
 			await this.send([
 				...head,
-				pageMessage('fp', 'GRUNDRISS', '< KACHELN', PLAN_PAGE_ID),
-				...floorplanMessages(this.options.getRooms()),
+				pageMessage('fp', this.options.planTitle ?? 'HAUS', '', PLAN_PAGE_ID),
+				headerMessage(this.options.planTitle ?? 'HAUS', floors, this.floor),
+				...floorplanMessages(this.roomsOnFloor().map(entry => entry.room)),
 			]);
 			return;
 		}
@@ -194,6 +250,7 @@ export class Panel {
 			...head,
 			pageMessage('grid6', this.options.title, 'GRUNDRISS >', TILES_PAGE_ID),
 			...tiles.map((tile, slot) => tileMessage(slot, tile)),
+			...Array.from({ length: MAX_TILES - tiles.length }, (_, i) => emptyTileMessage(tiles.length + i)),
 		]);
 	}
 
@@ -212,7 +269,7 @@ export class Panel {
 	/** Redraws the floor plan (only while it is shown). */
 	public async sendRooms(): Promise<void> {
 		if (this.page === 'plan') {
-			await this.send(floorplanMessages(this.options.getRooms()));
+			await this.send(floorplanMessages(this.roomsOnFloor().map(entry => entry.room)));
 		}
 	}
 

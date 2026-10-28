@@ -1,20 +1,23 @@
 import { expect } from 'chai';
-import { hitTest, type RoomView } from './floorplan';
+import type { RoomView } from './floorplan';
 import { Panel } from './panel';
 import type { TileView } from './protocol';
 import type { WeatherView } from './weather';
 
 const ROOMS: RoomView[] = [
-	{ name: 'WOHNEN', rects: [[8, 8, 200, 130]], active: true, value: 'AN' },
+	{ name: 'WOHNEN', rects: [[8, 8, 200, 130]], floor: 'EG', active: true, temp: '21,5°', window: false },
 	{
 		name: 'L',
 		rects: [
 			[0, 150, 50, 50],
 			[50, 170, 50, 30],
 		],
+		floor: 'EG',
 		active: false,
-		value: '',
+		temp: '',
+		window: true,
 	},
+	{ name: 'SCHLAFEN', rects: [[8, 8, 200, 130]], floor: 'OG', active: false, temp: '', window: false },
 ];
 
 function setup(tiles: TileView[]): {
@@ -37,7 +40,7 @@ function setup(tiles: TileView[]): {
 		getRooms: () => ROOMS,
 		onTap: slot => taps.push(slot),
 		onRoomTap: index => roomTaps.push(index),
-		hitTest: (x, y) => hitTest(ROOMS, x, y),
+		floors: ['EG', 'OG'],
 	});
 	return { panel, sent, taps, roomTaps };
 }
@@ -64,6 +67,7 @@ describe('Panel', () => {
 		expect(m[3]).to.equal('pg~grid6~TEST~GRUNDRISS >~p1');
 		expect(m[4]).to.equal('tile~0~toggle~accent~0~LICHT~AN~');
 		expect(m[5]).to.equal('tile~1~toggle~tile~0~STECKDOSE~AUS~');
+		expect(m.slice(6)).to.deep.equal([2, 3, 4, 5].map(slot => `tile~${slot}~off~tile~0~~~`));
 	});
 
 	it('resends the page when the panel comes online', async () => {
@@ -101,7 +105,6 @@ describe('Panel', () => {
 			getRooms: () => ROOMS,
 			onTap: () => undefined,
 			onRoomTap: () => undefined,
-			hitTest: () => -1,
 		});
 		await panel.sendPage();
 	});
@@ -112,13 +115,15 @@ describe('Panel', () => {
 		expect(panel.currentPage).to.equal('plan');
 		const m = sent[0].messages;
 		expect(m[1]).to.equal('dim~100');
-		expect(m[3]).to.equal('pg~fp~GRUNDRISS~< KACHELN~p2');
-		expect(m[4]).to.equal('fp~clr');
-		expect(m[5]).to.match(/^fp~r~8~8~200~130~64325~8518~WOHNEN~AN~$/);
-		expect(m[6]).to.match(/^fp~r~0~150~50~50~6372~8518~L~~$/);
-		expect(m[7]).to.match(/^fp~r~50~170~50~30~6372~8518~~~$/);
-		expect(m[8]).to.equal('fp~b~48~172~4~26~6372');
-		expect(m[9]).to.equal('fp~done');
+		expect(m[3]).to.equal('pg~fp~HAUS~~p2');
+		expect(m[4]).to.equal('fp~hdr~HAUS~EG|OG~0');
+		expect(m[5]).to.equal('fp~clr');
+		expect(m[6]).to.equal('fp~r~8~8~200~130~14658~64325~WOHNEN~21,5°~1~0~');
+		expect(m[7]).to.equal('fp~r~0~150~50~50~6372~8518~L~~0~1~');
+		expect(m[8]).to.equal('fp~r~50~170~50~30~6372~8518~~~0~0~');
+		expect(m[9]).to.equal('fp~b~48~172~4~26~6372');
+		expect(m[10]).to.equal('fp~done');
+		expect(m).to.have.length(11);
 		await panel.handleMqtt('tele/nspanel_dev/RESULT', '{"NspRecv":"nav~home"}');
 		expect(panel.currentPage).to.equal('tiles');
 	});
@@ -167,7 +172,6 @@ describe('Panel', () => {
 			onActivity: () => activity++,
 			onTap: () => undefined,
 			onRoomTap: () => undefined,
-			hitTest: () => -1,
 		});
 		await panel.navigate('next');
 		await panel.showSaver();
@@ -190,5 +194,25 @@ describe('Panel', () => {
 		expect(panel.currentPage).to.equal('plan');
 		expect(sent[1][1]).to.equal('dim~90');
 		expect(activity).to.equal(1);
+	});
+
+	it('switches floors with the header tabs and taps rooms of the shown floor only', async () => {
+		const { panel, sent, roomTaps } = setup(TILES);
+		await panel.navigate('next');
+		sent.length = 0;
+		// second tab: x 180..224 on the screen, y 16..48 -> relative to the drawing area (16, 64)
+		await panel.handleMqtt('tele/nspanel_dev/RESULT', '{"NspRecv":"xy~p2~170~-32"}');
+		expect(sent).to.have.length(1);
+		expect(sent[0].messages).to.contain('fp~hdr~HAUS~EG|OG~1');
+		expect(sent[0].messages.filter(m => m.startsWith('fp~r~'))).to.have.length(1);
+		await panel.handleMqtt('tele/nspanel_dev/RESULT', '{"NspRecv":"xy~p2~10~10"}');
+		expect(roomTaps).to.deep.equal([2]);
+		// tapping the active tab again changes nothing
+		sent.length = 0;
+		await panel.handleMqtt('tele/nspanel_dev/RESULT', '{"NspRecv":"xy~p2~170~-32"}');
+		expect(sent).to.have.length(0);
+		// the title leaves the floor plan
+		await panel.handleMqtt('tele/nspanel_dev/RESULT', '{"NspRecv":"xy~p2~-4~-32"}');
+		expect(panel.currentPage).to.equal('tiles');
 	});
 });

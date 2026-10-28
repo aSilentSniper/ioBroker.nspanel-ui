@@ -124,6 +124,15 @@ export function tileMessage(slot: number, tile: TileView): string {
 }
 
 /**
+ * Message that blanks an unused tile slot.
+ *
+ * @param slot slot number, starting at 0
+ */
+export function emptyTileMessage(slot: number): string {
+	return `tile~${slot}~off~tile~0~~~`;
+}
+
+/**
  * Parses a message the panel sent.
  *
  * @param text message text, e.g. "btn~p1~0~tap"

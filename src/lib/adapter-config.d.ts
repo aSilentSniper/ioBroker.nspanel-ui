@@ -21,6 +21,9 @@ declare global {
 			panelTopic: string;
 			tiles: TileConfig[];
 			rooms: string;
+			/** floor names, e.g. EG, OG */
+			floors: string[];
+			planTitle: string;
 			/** seconds without touch until the screensaver, 0 = never */
 			saverTimeout: number;
 			/** backlight in percent */

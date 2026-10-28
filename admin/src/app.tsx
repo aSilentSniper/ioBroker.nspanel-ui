@@ -31,6 +31,25 @@ class App extends GenericApp {
 		super(props, extendedProps);
 	}
 
+	/**
+	 * Changes several settings one after the other. Each change waits for the previous one to be stored,
+	 * otherwise quick successive changes overwrite each other.
+	 *
+	 * @param entries pairs of setting name and new value
+	 */
+	updateMany(entries: [string, any][]): void {
+		const [first, ...rest] = entries;
+		if (!first) {
+			return;
+		}
+		const [attr, value] = first;
+		if (JSON.stringify(this.state.native[attr]) === JSON.stringify(value)) {
+			this.updateMany(rest);
+			return;
+		}
+		this.updateNativeValue(attr, value, () => this.updateMany(rest));
+	}
+
 	onConnectionReady(): void {
 		// executed when connection is ready
 	}
@@ -45,6 +64,7 @@ class App extends GenericApp {
 				<Settings
 					native={this.state.native}
 					onChange={(attr, value) => this.updateNativeValue(attr, value)}
+					onChangeMany={entries => this.updateMany(entries)}
 					socket={this.socket}
 					themeName={this.state.themeName}
 					themeType={this.state.themeType}

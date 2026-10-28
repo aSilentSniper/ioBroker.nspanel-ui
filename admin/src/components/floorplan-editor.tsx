@@ -66,7 +66,7 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 	const [draft, setDraft] = useState<Rect | null>(null);
 	const [addMode, setAddMode] = useState(false);
 	const [preview, setPreview] = useState(false);
-	const [pickFor, setPickFor] = useState<number | null>(null);
+	const [pickFor, setPickFor] = useState<{ room: number; field: 'stateId' | 'tempId' | 'windowIds' } | null>(null);
 
 	const point = (event: React.PointerEvent): { x: number; y: number } => {
 		const box = svgRef.current!.getBoundingClientRect();
@@ -179,6 +179,47 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 			onChange(setRect(rooms, selected, moveRect(rooms[selected.room].rects[selected.rect], dx, dy)));
 		}
 	};
+
+	// text field plus datapoint button for one field of a room
+	const field = (
+		r: RoomConfig,
+		i: number,
+		attr: 'stateId' | 'tempId' | 'windowIds',
+		label: string,
+		value: string,
+		width: number,
+	): React.JSX.Element => (
+		<div style={{ display: 'flex', alignItems: 'flex-end', gap: 4 }}>
+			<TextField
+				label={label}
+				value={value}
+				style={{ width }}
+				onChange={e =>
+					onChange(
+						patchRoom(
+							rooms,
+							i,
+							attr === 'windowIds'
+								? {
+										windowIds: e.target.value
+											.split(',')
+											.map(id => id.trim())
+											.filter(id => id !== ''),
+									}
+								: { [attr]: e.target.value },
+						),
+					)
+				}
+			/>
+			<Button
+				size="small"
+				variant="outlined"
+				onClick={() => setPickFor({ room: i, field: attr })}
+			>
+				…
+			</Button>
+		</div>
+	);
 
 	const room = selected ? rooms[selected.room] : undefined;
 	const rect = selected && room ? room.rects[selected.rect] : undefined;
@@ -353,9 +394,10 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 					data-testid={`room-${i}`}
 					style={{
 						display: 'flex',
+						flexWrap: 'wrap',
 						alignItems: 'center',
 						gap: 8,
-						marginBottom: 4,
+						marginBottom: 16,
 						padding: '2px 4px',
 						borderLeft: `4px solid ${selected?.room === i ? COLORS.select : 'transparent'}`,
 					}}
@@ -364,23 +406,10 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 					<TextField
 						label="Name"
 						value={r.name}
-						style={{ width: 160 }}
+						style={{ width: 200 }}
 						inputProps={{ 'data-testid': `name-${i}` }}
 						onChange={e => onChange(patchRoom(rooms, i, { name: e.target.value }))}
 					/>
-					<TextField
-						label="Datenpunkt (schaltet beim Antippen)"
-						value={r.stateId ?? ''}
-						style={{ flex: 1, minWidth: 220 }}
-						onChange={e => onChange(patchRoom(rooms, i, { stateId: e.target.value }))}
-					/>
-					<Button
-						size="small"
-						variant="outlined"
-						onClick={() => setPickFor(i)}
-					>
-						Wählen…
-					</Button>
 					<Button
 						size="small"
 						disabled={i === 0}
@@ -416,6 +445,18 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 					>
 						✕
 					</Button>
+					<div style={{ flexBasis: '100%', display: 'flex', flexWrap: 'wrap', gap: 12 }}>
+						{field(r, i, 'stateId', 'Licht (boolean, schaltet beim Antippen)', r.stateId ?? '', 280)}
+						{field(r, i, 'tempId', 'Temperatur', r.tempId ?? '', 220)}
+						{field(
+							r,
+							i,
+							'windowIds',
+							'Fenster (true = offen, mehrere mit Komma)',
+							(r.windowIds ?? []).join(', '),
+							320,
+						)}
+					</div>
 				</div>
 			))}
 
@@ -426,11 +467,20 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 					themeName={props.themeName}
 					themeType={props.themeType}
 					title="Datenpunkt wählen"
-					selected={rooms[pickFor]?.stateId ?? ''}
+					selected={pickFor.field === 'windowIds' ? '' : (rooms[pickFor.room]?.[pickFor.field] ?? '')}
 					onClose={() => setPickFor(null)}
 					onOk={selectedId => {
-						const id = Array.isArray(selectedId) ? selectedId[0] : selectedId;
-						onChange(patchRoom(rooms, pickFor, { stateId: id ?? '' }));
+						const id = (Array.isArray(selectedId) ? selectedId[0] : selectedId) ?? '';
+						const ids = rooms[pickFor.room]?.windowIds ?? [];
+						if (pickFor.field === 'windowIds') {
+							onChange(
+								patchRoom(rooms, pickFor.room, {
+									windowIds: id && !ids.includes(id) ? [...ids, id] : ids,
+								}),
+							);
+						} else {
+							onChange(patchRoom(rooms, pickFor.room, { [pickFor.field]: id }));
+						}
 						setPickFor(null);
 					}}
 				/>
