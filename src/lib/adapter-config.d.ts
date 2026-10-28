@@ -26,6 +26,9 @@ declare global {
 			/** backlight in percent */
 			dimActive: number;
 			dimSaver: number;
+			/** key of WEATHER_PRESETS or "custom" */
+			weatherSource: string;
+			weatherInstance: number;
 			weatherTempId: string;
 			weatherIconId: string;
 			weatherTextId: string;

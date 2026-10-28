@@ -29,6 +29,43 @@ export interface WeatherView {
 	days: { label: string; symbol: number; range: string }[];
 }
 
+export interface WeatherPreset {
+	label: string;
+	/** datapoints of this adapter for the given instance number */
+	build: (instance: number) => WeatherConfig;
+}
+
+/** Known weather adapters. Everything else goes through the "custom" source. */
+export const WEATHER_PRESETS: Record<string, WeatherPreset> = {
+	'pirate-weather': {
+		label: 'pirate-weather',
+		build: instance => {
+			const root = `pirate-weather.${instance}.weather`;
+			return {
+				tempId: `${root}.currently.temperature`,
+				iconId: `${root}.currently.icon`,
+				textId: `${root}.currently.summary`,
+				days: Array.from({ length: WEATHER_DAYS }, (_, i) => {
+					const day = `${root}.daily.${String(i).padStart(2, '0')}`;
+					return { iconId: `${day}.icon`, minId: `${day}.temperatureMin`, maxId: `${day}.temperatureMax` };
+				}),
+			};
+		},
+	},
+};
+
+/**
+ * Datapoints for the chosen weather source.
+ *
+ * @param source key of WEATHER_PRESETS or "custom"
+ * @param instance instance number of the weather adapter
+ * @param custom own datapoints, used when the source is "custom" or unknown
+ */
+export function resolveWeather(source: string, instance: number, custom: WeatherConfig): WeatherConfig {
+	const preset = WEATHER_PRESETS[source];
+	return preset ? preset.build(Number.isInteger(instance) && instance >= 0 ? instance : 0) : custom;
+}
+
 /** symbol numbers = index of the picture in the HMI */
 export const SYMBOLS = ['sun', 'moon', 'partly', 'cloud', 'fog', 'rain', 'snow', 'thunder'] as const;
 

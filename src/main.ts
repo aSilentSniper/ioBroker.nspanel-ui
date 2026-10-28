@@ -7,7 +7,7 @@ import { connect, type MqttClient } from 'mqtt';
 import { hitTest, parseRooms, type RoomConfig, type RoomView } from './lib/floorplan';
 import { MAX_TILES, Panel } from './lib/panel';
 import type { TileView } from './lib/protocol';
-import { buildWeatherView, weatherStateIds, type WeatherConfig } from './lib/weather';
+import { buildWeatherView, resolveWeather, weatherStateIds, type WeatherConfig } from './lib/weather';
 
 const HEARTBEAT_MS = 30_000;
 const WEATHER_DEBOUNCE_MS = 2000;
@@ -52,12 +52,16 @@ class NspanelUi extends utils.Adapter {
 		}
 		this.rooms = parsed.rooms;
 
-		this.weather = {
-			tempId: this.config.weatherTempId ?? '',
-			iconId: this.config.weatherIconId ?? '',
-			textId: this.config.weatherTextId ?? '',
-			days: this.config.weatherDays ?? [],
-		};
+		this.weather = resolveWeather(
+			this.config.weatherSource ?? 'pirate-weather',
+			Number(this.config.weatherInstance ?? 0),
+			{
+				tempId: this.config.weatherTempId ?? '',
+				iconId: this.config.weatherIconId ?? '',
+				textId: this.config.weatherTextId ?? '',
+				days: this.config.weatherDays ?? [],
+			},
+		);
 
 		const stateIds = new Set([
 			...weatherStateIds(this.weather),

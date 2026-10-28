@@ -1,5 +1,8 @@
 import React, { useState } from 'react';
 import Button from '@material-ui/core/Button';
+import MenuItem from '@material-ui/core/MenuItem';
+import Tab from '@material-ui/core/Tab';
+import Tabs from '@material-ui/core/Tabs';
 import TextField from '@material-ui/core/TextField';
 import Typography from '@material-ui/core/Typography';
 import { useTheme } from '@material-ui/core/styles';
@@ -7,8 +10,8 @@ import SelectID from '@iobroker/adapter-react/Dialogs/SelectID';
 import type Connection from '@iobroker/adapter-react/Connection';
 import { MAX_TILES } from '../../../src/lib/panel';
 import { parseRooms } from '../../../src/lib/floorplan';
-import { WEATHER_DAYS } from '../../../src/lib/weather';
 import { serializeRooms } from '../../../src/lib/editor-model';
+import { resolveWeather, WEATHER_DAYS, WEATHER_PRESETS } from '../../../src/lib/weather';
 import FloorplanEditor from './floorplan-editor';
 
 interface Tile {
@@ -22,18 +25,6 @@ interface WeatherDay {
 	maxId: string;
 }
 
-/** Datapoints of the pirate-weather adapter (instance 0); check the IDs in the object browser. */
-const PIRATE_WEATHER = {
-	weatherTempId: 'pirate-weather.0.currently.temperature',
-	weatherIconId: 'pirate-weather.0.currently.icon',
-	weatherTextId: 'pirate-weather.0.currently.summary',
-	weatherDays: Array.from({ length: WEATHER_DAYS }, (_, i) => ({
-		iconId: `pirate-weather.0.daily.${String(i).padStart(2, '0')}.icon`,
-		minId: `pirate-weather.0.daily.${String(i).padStart(2, '0')}.temperatureMin`,
-		maxId: `pirate-weather.0.daily.${String(i).padStart(2, '0')}.temperatureMax`,
-	})),
-};
-
 interface SettingsProps {
 	native: Record<string, any>;
 	onChange: (attr: string, value: any) => void;
@@ -42,21 +33,44 @@ interface SettingsProps {
 	themeType: string;
 }
 
+const CUSTOM = 'custom';
+
 /**
- * The adapter settings page: connection, tiles and the floor plan editor.
+ * The adapter settings page with tabs: connection, tiles, floor plan, screensaver.
  *
  * @param props native config and change handler
  */
 export default function Settings(props: SettingsProps): React.JSX.Element {
 	const { native, onChange } = props;
 	const textColor = useTheme().palette.text.primary;
-	const section: React.CSSProperties = { margin: '28px 0 8px', color: textColor, fontWeight: 600 };
-	const [pickTile, setPickTile] = useState<number | null>(null);
+	const section: React.CSSProperties = { margin: '8px 0', color: textColor, fontWeight: 600 };
+	const [tab, setTab] = useState(0);
 	const [pick, setPick] = useState<{ current: string; apply: (id: string) => void } | null>(null);
 
 	const tiles: Tile[] = native.tiles ?? [];
 	const setTiles = (next: Tile[]): void => onChange('tiles', next);
 	const rooms = parseRooms(native.rooms ?? '');
+
+	const source: string = native.weatherSource ?? 'pirate-weather';
+	const instance = Number(native.weatherInstance ?? 0);
+	const custom = source === CUSTOM;
+	const customDays: WeatherDay[] = Array.from({ length: WEATHER_DAYS }, (_, i) => ({
+		iconId: '',
+		minId: '',
+		maxId: '',
+		...(native.weatherDays?.[i] ?? {}),
+	}));
+	const shown = resolveWeather(source, instance, {
+		tempId: native.weatherTempId ?? '',
+		iconId: native.weatherIconId ?? '',
+		textId: native.weatherTextId ?? '',
+		days: customDays,
+	});
+	const setDay = (index: number, field: keyof WeatherDay, value: string): void =>
+		onChange(
+			'weatherDays',
+			customDays.map((d, j) => (j === index ? { ...d, [field]: value } : d)),
+		);
 
 	const text = (attr: string, label: string, help?: string, type?: string): React.JSX.Element => (
 		<TextField
@@ -69,56 +83,45 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 		/>
 	);
 
-	const days: WeatherDay[] = Array.from({ length: WEATHER_DAYS }, (_, i) => ({
-		iconId: '',
-		minId: '',
-		maxId: '',
-		...(native.weatherDays?.[i] ?? {}),
-	}));
-	const setDay = (index: number, field: keyof WeatherDay, value: string): void =>
-		onChange(
-			'weatherDays',
-			days.map((d, j) => (j === index ? { ...d, [field]: value } : d)),
-		);
-
-	// text field with a button that opens the datapoint dialog
+	// text field with a button that opens the datapoint dialog; read-only for presets
 	const idField = (label: string, value: string, set: (id: string) => void, width = 300): React.JSX.Element => (
 		<div style={{ display: 'flex', alignItems: 'flex-end', gap: 4, marginRight: 12, marginBottom: 6 }}>
 			<TextField
 				label={label}
 				value={value}
+				disabled={!custom}
 				style={{ width }}
 				onChange={e => set(e.target.value)}
 			/>
-			<Button
-				size="small"
-				variant="outlined"
-				onClick={() => setPick({ current: value, apply: set })}
-			>
-				…
-			</Button>
+			{custom && (
+				<Button
+					size="small"
+					variant="outlined"
+					onClick={() => setPick({ current: value, apply: set })}
+				>
+					…
+				</Button>
+			)}
 		</div>
 	);
 
-	return (
-		<div style={{ padding: '16px 16px 120px', maxWidth: 1000 }}>
-			<Typography
-				variant="h6"
-				style={section}
-			>
-				Verbindung
-			</Typography>
+	const connection = (
+		<>
 			{text('mqttUrl', 'MQTT-Broker (URL)', 'z. B. mqtt://192.168.1.10:1883')}
 			{text('panelTopic', 'Panel-Topic', 'Tasmota-Topic des Panels, im Simulator nspanel_dev')}
 			<br />
 			{text('mqttUser', 'Benutzer')}
 			{text('mqttPassword', 'Passwort', undefined, 'password')}
+		</>
+	);
 
+	const tileList = (
+		<>
 			<Typography
-				variant="h6"
-				style={section}
+				variant="body2"
+				style={{ ...section, fontWeight: 400 }}
 			>
-				Kacheln (maximal {MAX_TILES})
+				Maximal {MAX_TILES} Kacheln.
 			</Typography>
 			{tiles.map((tile, i) => (
 				<div
@@ -140,7 +143,12 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 					<Button
 						size="small"
 						variant="outlined"
-						onClick={() => setPickTile(i)}
+						onClick={() =>
+							setPick({
+								current: tile.stateId,
+								apply: id => setTiles(tiles.map((t, j) => (j === i ? { ...t, stateId: id } : t))),
+							})
+						}
 					>
 						Wählen…
 					</Button>
@@ -161,29 +169,11 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 			>
 				Kachel hinzufügen
 			</Button>
-			{pickTile !== null && (
-				<SelectID
-					key="select-tile-state"
-					socket={props.socket}
-					themeName={props.themeName}
-					themeType={props.themeType}
-					title="Datenpunkt wählen"
-					selected={tiles[pickTile]?.stateId ?? ''}
-					onClose={() => setPickTile(null)}
-					onOk={selectedId => {
-						const id = Array.isArray(selectedId) ? selectedId[0] : selectedId;
-						setTiles(tiles.map((t, j) => (j === pickTile ? { ...t, stateId: id ?? '' } : t)));
-						setPickTile(null);
-					}}
-				/>
-			)}
+		</>
+	);
 
-			<Typography
-				variant="h6"
-				style={section}
-			>
-				Grundriss
-			</Typography>
+	const floorplan = (
+		<>
 			{rooms.error && (
 				<Typography
 					color="error"
@@ -200,37 +190,74 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 				themeName={props.themeName}
 				themeType={props.themeType}
 			/>
+			<details style={{ marginTop: 16, color: textColor }}>
+				<summary style={{ color: textColor, cursor: 'pointer', padding: '4px 0' }}>
+					Grundriss als JSON (für Fortgeschrittene, Sichern und Teilen)
+				</summary>
+				<TextField
+					multiline
+					minRows={8}
+					fullWidth
+					variant="outlined"
+					value={native.rooms ?? ''}
+					helperText="Leer = Beispiel-Grundriss. Räume: {id, name, rects: [[x, y, b, h]], stateId}; Fläche 448 × 244 Pixel."
+					inputProps={{ style: { fontFamily: 'monospace', fontSize: 12 } }}
+					onChange={e => onChange('rooms', e.target.value)}
+				/>
+			</details>
+		</>
+	);
 
-			<Typography
-				variant="h6"
-				style={section}
-			>
-				Bildschirmschoner
-			</Typography>
+	const saver = (
+		<>
 			{text('saverTimeout', 'Start nach (Sekunden)', '0 = nie', 'number')}
 			{text('dimActive', 'Helligkeit in Benutzung (%)', undefined, 'number')}
 			{text('dimSaver', 'Helligkeit im Schoner (%)', undefined, 'number')}
 
 			<Typography
 				variant="subtitle1"
-				style={{ ...section, marginTop: 16 }}
+				style={{ ...section, marginTop: 24 }}
 			>
-				Wetter (Datenpunkte eines beliebigen Wetter-Adapters)
+				Wetter
 			</Typography>
-			<Button
-				size="small"
-				variant="outlined"
-				style={{ marginBottom: 12 }}
-				onClick={() => Object.entries(PIRATE_WEATHER).forEach(([attr, value]) => onChange(attr, value))}
+			<TextField
+				select
+				label="Quelle"
+				value={source}
+				style={{ marginRight: 16, marginBottom: 8, minWidth: 280 }}
+				onChange={e => onChange('weatherSource', e.target.value)}
 			>
-				Vorlage pirate-weather.0 einsetzen
-			</Button>
+				{Object.entries(WEATHER_PRESETS).map(([key, preset]) => (
+					<MenuItem
+						key={key}
+						value={key}
+					>
+						{preset.label}
+					</MenuItem>
+				))}
+				<MenuItem value={CUSTOM}>Benutzerdefiniert (eigene Datenpunkte)</MenuItem>
+			</TextField>
+			{!custom && (
+				<TextField
+					label="Instanz"
+					type="number"
+					value={instance}
+					style={{ marginBottom: 8, width: 100 }}
+					onChange={e => onChange('weatherInstance', Number(e.target.value))}
+				/>
+			)}
+			<Typography
+				variant="body2"
+				style={{ color: textColor, margin: '4px 0 12px' }}
+			>
+				{custom
+					? 'Datenpunkte selbst wählen. Das Icon sollte ein Name wie clear-day, rain oder cloudy sein.'
+					: 'Die Datenpunkte ergeben sich aus der Quelle. Für einen anderen Wetter-Adapter „Benutzerdefiniert“ wählen.'}
+			</Typography>
 			<div style={{ display: 'flex', flexWrap: 'wrap' }}>
-				{idField('Temperatur jetzt', native.weatherTempId ?? '', id => onChange('weatherTempId', id))}
-				{idField('Icon jetzt (z. B. clear-day)', native.weatherIconId ?? '', id =>
-					onChange('weatherIconId', id),
-				)}
-				{idField('Text jetzt (optional)', native.weatherTextId ?? '', id => onChange('weatherTextId', id))}
+				{idField('Temperatur jetzt', shown.tempId, id => onChange('weatherTempId', id))}
+				{idField('Icon jetzt', shown.iconId, id => onChange('weatherIconId', id))}
+				{idField('Text jetzt (optional)', shown.textId, id => onChange('weatherTextId', id))}
 			</div>
 			<Typography
 				variant="body2"
@@ -238,7 +265,7 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 			>
 				Vorhersage: Tag 1 ist heute, danach folgen die nächsten Tage.
 			</Typography>
-			{days.map((day, i) => (
+			{(custom ? customDays : shown.days).map((day, i) => (
 				<div
 					key={i}
 					style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end' }}
@@ -254,6 +281,26 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 					{idField('Maximum', day.maxId, id => setDay(i, 'maxId', id), 260)}
 				</div>
 			))}
+		</>
+	);
+
+	const pages = [connection, tileList, floorplan, saver];
+
+	return (
+		<div style={{ padding: '0 16px 120px', maxWidth: 1000 }}>
+			<Tabs
+				value={tab}
+				onChange={(_, value: number) => setTab(value)}
+				indicatorColor="primary"
+				textColor="primary"
+				style={{ marginBottom: 16 }}
+			>
+				<Tab label="Verbindung" />
+				<Tab label="Kacheln" />
+				<Tab label="Grundriss" />
+				<Tab label="Bildschirmschoner" />
+			</Tabs>
+			{pages[tab]}
 			{pick !== null && (
 				<SelectID
 					key="select-any-state"
@@ -270,22 +317,6 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 					}}
 				/>
 			)}
-
-			<details style={{ marginTop: 16, color: textColor }}>
-				<summary style={{ color: textColor, cursor: 'pointer', padding: '4px 0' }}>
-					Grundriss als JSON (für Fortgeschrittene, Sichern und Teilen)
-				</summary>
-				<TextField
-					multiline
-					minRows={8}
-					fullWidth
-					variant="outlined"
-					value={native.rooms ?? ''}
-					helperText="Leer = Beispiel-Grundriss. Räume: {id, name, rects: [[x, y, b, h]], stateId}; Fläche 448 × 244 Pixel."
-					inputProps={{ style: { fontFamily: 'monospace', fontSize: 12 } }}
-					onChange={e => onChange('rooms', e.target.value)}
-				/>
-			</details>
 		</div>
 	);
 }

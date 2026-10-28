@@ -2,6 +2,7 @@ import { expect } from 'chai';
 import {
 	buildWeatherView,
 	formatTemp,
+	resolveWeather,
 	symbolFromIcon,
 	weatherMessages,
 	weatherStateIds,
@@ -67,5 +68,14 @@ describe('weather', () => {
 		const view = buildWeatherView(CONFIG, id => values[id], new Date(2026, 9, 28));
 		expect(view.days.map(d => d.label)).to.deep.equal(['Heute', 'Do']);
 		expect(weatherMessages(view)).to.deep.equal(['wx~2~7°~Teils bewölkt', 'fc~0~Heute~5~3/10°', 'fc~1~Do~0~-1/-°']);
+	});
+
+	it('resolves presets and custom datapoints', () => {
+		const preset = resolveWeather('pirate-weather', 1, CONFIG);
+		expect(preset.tempId).to.equal('pirate-weather.1.weather.currently.temperature');
+		expect(preset.days).to.have.length(5);
+		expect(preset.days[2].minId).to.equal('pirate-weather.1.weather.daily.02.temperatureMin');
+		expect(resolveWeather('custom', 0, CONFIG)).to.equal(CONFIG);
+		expect(resolveWeather('pirate-weather', -3, CONFIG).tempId).to.contain('pirate-weather.0.');
 	});
 });
