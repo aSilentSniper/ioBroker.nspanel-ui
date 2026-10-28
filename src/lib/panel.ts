@@ -1,50 +1,29 @@
 /* eslint-disable jsdoc/require-jsdoc -- self-explanatory types */
 import { floorNames, floorOf, floorplanMessages, headerMessage, hitTest, tabAt, type RoomView } from './floorplan';
-import {
-	dimMessage,
-	emptyTileMessage,
-	pageMessage,
-	parseEvent,
-	parseResult,
-	sendPayload,
-	themeMessage,
-	tileMessage,
-	timeMessage,
-	type TileView,
-} from './protocol';
+import { dimMessage, pageMessage, parseEvent, parseResult, sendPayload, themeMessage, timeMessage } from './protocol';
 import { weatherMessages, type WeatherView } from './weather';
 
-export const TILES_PAGE_ID = 'p1';
 export const PLAN_PAGE_ID = 'p2';
 export const SAVER_PAGE_ID = 'p3';
-export const MAX_TILES = 6;
 /** the drawing area starts here on the screen */
 const PLAN_LEFT = 16;
 const PLAN_TOP = 64;
-/** a tap left of this x in the header leaves the floor plan */
-const TITLE_TAP_WIDTH = 120;
 
-export type PageName = 'tiles' | 'plan' | 'saver';
+export type PageName = 'plan' | 'saver';
 
 export interface PanelOptions {
 	/** Tasmota topic of the panel, e.g. "nspanel_dev" */
 	topic: string;
 	/** publishes an MQTT message */
 	publish: (topic: string, payload: string) => Promise<void>;
-	/** current tiles of the tile page, index = slot */
-	getTiles: () => TileView[];
 	/** current rooms of the floor plan */
 	getRooms: () => RoomView[];
-	/** a tile was tapped */
-	onTap: (slot: number) => void;
 	/** a room of the floor plan was tapped (index into getRooms, over all floors) */
 	onRoomTap: (index: number) => void;
 	/** floor names from the settings (rooms may add more) */
 	floors?: string[];
 	/** text in the header of the floor plan */
 	planTitle?: string;
-	/** title bar text of the tile page */
-	title: string;
 	/** current weather for the screensaver */
 	getWeather?: () => WeatherView;
 	/** backlight in percent while the panel is in use / in the screensaver */
@@ -64,9 +43,7 @@ export interface PanelOptions {
  */
 export class Panel {
 	private readonly options: PanelOptions;
-	private page: PageName = 'tiles';
-	/** page to return to after the screensaver */
-	private lastPage: 'tiles' | 'plan' = 'tiles';
+	private page: PageName = 'plan';
 	/** index of the floor shown on the floor plan */
 	private floor = 0;
 
@@ -116,13 +93,8 @@ export class Panel {
 				break;
 			case 'wake':
 				if (this.page === 'saver') {
-					this.page = this.lastPage;
+					this.page = 'plan';
 					await this.sendPage();
-				}
-				break;
-			case 'btn':
-				if (event.action === 'tap' && this.page === 'tiles') {
-					this.options.onTap(event.slot);
 				}
 				break;
 			case 'xy':
@@ -131,7 +103,10 @@ export class Panel {
 				}
 				break;
 			case 'nav':
-				await this.navigate(event.direction);
+				if (this.page !== 'saver' && (event.direction === 'home' || event.direction === 'back')) {
+					this.page = 'plan';
+					await this.sendPage();
+				}
 				break;
 			default:
 				this.options.log?.debug(`ignored panel message: ${text}`);
@@ -147,15 +122,10 @@ export class Panel {
 	 */
 	private async handlePlanTap(x: number, y: number): Promise<void> {
 		if (y < 0) {
-			const floors = this.floors();
-			const tab = tabAt(x + PLAN_LEFT, y + PLAN_TOP, floors.length);
-			if (tab >= 0) {
-				if (tab !== this.floor) {
-					this.floor = tab;
-					await this.sendPage();
-				}
-			} else if (x + PLAN_LEFT < TITLE_TAP_WIDTH) {
-				await this.navigate('next');
+			const tab = tabAt(x + PLAN_LEFT, y + PLAN_TOP, this.floors().length);
+			if (tab >= 0 && tab !== this.floor) {
+				this.floor = tab;
+				await this.sendPage();
 			}
 			return;
 		}
@@ -184,31 +154,11 @@ export class Panel {
 			.filter(entry => floorOf(entry.room, floors) === name);
 	}
 
-	/**
-	 * Switches the page; "next" and "prev" toggle between the two pages, "home" goes to the tiles.
-	 *
-	 * @param direction value of the nav event
-	 */
-	public async navigate(direction: string): Promise<void> {
-		if (this.page === 'saver') {
-			return;
-		}
-		if (direction === 'home' || direction === 'back') {
-			this.page = 'tiles';
-		} else if (direction === 'next' || direction === 'prev') {
-			this.page = this.page === 'tiles' ? 'plan' : 'tiles';
-		} else {
-			return;
-		}
-		await this.sendPage();
-	}
-
 	/** Switches to the screensaver (idle timer ran out). */
 	public async showSaver(): Promise<void> {
 		if (this.page === 'saver') {
 			return;
 		}
-		this.lastPage = this.page;
 		this.page = 'saver';
 		await this.sendPage();
 	}
@@ -233,37 +183,17 @@ export class Panel {
 			]);
 			return;
 		}
-		const head = [themeMessage(), dimMessage(this.options.dimActive ?? 100), timeMessage(new Date())];
-		if (this.page === 'plan') {
-			const floors = this.floors();
-			this.floor = Math.min(this.floor, floors.length - 1);
-			await this.send([
-				...head,
-				pageMessage('fp', this.options.planTitle ?? 'HAUS', '', PLAN_PAGE_ID),
-				headerMessage(this.options.planTitle ?? 'HAUS', floors, this.floor),
-				...floorplanMessages(this.roomsOnFloor().map(entry => entry.room)),
-			]);
-			return;
-		}
-		const tiles = this.options.getTiles().slice(0, MAX_TILES);
+		const floors = this.floors();
+		this.floor = Math.min(this.floor, floors.length - 1);
+		const title = this.options.planTitle ?? 'HAUS';
 		await this.send([
-			...head,
-			pageMessage('grid6', this.options.title, 'GRUNDRISS >', TILES_PAGE_ID),
-			...tiles.map((tile, slot) => tileMessage(slot, tile)),
-			...Array.from({ length: MAX_TILES - tiles.length }, (_, i) => emptyTileMessage(tiles.length + i)),
+			themeMessage(),
+			dimMessage(this.options.dimActive ?? 100),
+			timeMessage(new Date()),
+			pageMessage('fp', title, '', PLAN_PAGE_ID),
+			headerMessage(title, floors, this.floor),
+			...floorplanMessages(this.roomsOnFloor().map(entry => entry.room)),
 		]);
-	}
-
-	/**
-	 * Sends one changed tile (only while the tile page is shown).
-	 *
-	 * @param slot slot number, starting at 0
-	 */
-	public async sendTile(slot: number): Promise<void> {
-		const tile = this.options.getTiles()[slot];
-		if (this.page === 'tiles' && tile && slot < MAX_TILES) {
-			await this.send([tileMessage(slot, tile)]);
-		}
 	}
 
 	/** Redraws the floor plan (only while it is shown). */

@@ -1,12 +1,11 @@
 /*
  * ioBroker.nspanel-ui
- * Durchstich: one page with up to six toggle tiles, connected to the panel over MQTT.
+ * Floor plan and screensaver of the NSPanel, connected to the panel over MQTT.
  */
 import * as utils from '@iobroker/adapter-core';
 import { connect, type MqttClient } from 'mqtt';
 import { parseRooms, type RoomConfig, type RoomView } from './lib/floorplan';
-import { MAX_TILES, Panel } from './lib/panel';
-import type { TileView } from './lib/protocol';
+import { Panel } from './lib/panel';
 import { buildWeatherView, resolveWeather, weatherStateIds, type WeatherConfig } from './lib/weather';
 
 const HEARTBEAT_MS = 30_000;
@@ -28,7 +27,6 @@ class NspanelUi extends utils.Adapter {
 		windUnit: 'ms',
 		days: [],
 	};
-	private tiles: ioBroker.TileConfig[] = [];
 	private rooms: RoomConfig[] = [];
 	private readonly values = new Map<string, ioBroker.StateValue>();
 
@@ -48,11 +46,6 @@ class NspanelUi extends utils.Adapter {
 	private async onReady(): Promise<void> {
 		await this.setState('info.connection', false, true);
 		await this.createDemoStates();
-
-		this.tiles = (this.config.tiles ?? []).filter(t => t.label && t.stateId).slice(0, MAX_TILES);
-		if (this.config.tiles?.length > MAX_TILES) {
-			this.log.warn(`Only the first ${MAX_TILES} tiles are shown`);
-		}
 
 		const parsed = parseRooms(this.config.rooms ?? '');
 		if (parsed.error) {
@@ -76,7 +69,6 @@ class NspanelUi extends utils.Adapter {
 
 		const stateIds = new Set([
 			...weatherStateIds(this.weather),
-			...this.tiles.map(tile => tile.stateId),
 			...this.rooms.flatMap(room => [
 				...(room.stateId ? [room.stateId] : []),
 				...(room.tempId ? [room.tempId] : []),
@@ -94,7 +86,6 @@ class NspanelUi extends utils.Adapter {
 
 		this.panel = new Panel({
 			topic: this.config.panelTopic,
-			title: 'NSPANEL UI',
 			getWeather: () => buildWeatherView(this.weather, id => this.values.get(id), new Date()),
 			dimActive: this.config.dimActive ?? 100,
 			dimSaver: this.config.dimSaver ?? 20,
@@ -102,9 +93,7 @@ class NspanelUi extends utils.Adapter {
 			publish: async (topic, payload) => {
 				await this.mqtt?.publishAsync(topic, payload);
 			},
-			getTiles: () => this.tiles.map(tile => this.viewOf(tile)),
 			getRooms: () => this.rooms.map(room => this.roomViewOf(room)),
-			onTap: slot => void this.toggle(this.tiles[slot]?.stateId, this.tiles[slot]?.label),
 			onRoomTap: index => void this.toggle(this.rooms[index]?.stateId, this.rooms[index]?.name),
 			floors: this.config.floors ?? [],
 			planTitle: this.config.planTitle || 'HAUS',
@@ -171,14 +160,6 @@ class NspanelUi extends utils.Adapter {
 				this.weatherTimer = undefined;
 				void this.panel?.sendWeather();
 			}, WEATHER_DEBOUNCE_MS) ?? undefined;
-	}
-
-	private viewOf(tile: ioBroker.TileConfig): TileView {
-		const value = this.values.get(tile.stateId);
-		if (typeof value === 'boolean') {
-			return { label: tile.label, value: value ? 'AN' : 'AUS', active: value };
-		}
-		return { label: tile.label, value: value === null || value === undefined ? '-' : String(value), active: false };
 	}
 
 	private roomViewOf(room: RoomConfig): RoomView {
@@ -257,11 +238,6 @@ class NspanelUi extends utils.Adapter {
 		if (weatherStateIds(this.weather).includes(id)) {
 			this.scheduleWeather();
 		}
-		this.tiles.forEach((tile, slot) => {
-			if (tile.stateId === id) {
-				void this.panel?.sendTile(slot);
-			}
-		});
 		if (this.rooms.some(room => room.stateId === id || room.tempId === id || room.windowIds?.includes(id))) {
 			void this.panel?.sendRooms();
 		}

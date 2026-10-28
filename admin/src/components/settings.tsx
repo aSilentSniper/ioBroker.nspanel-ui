@@ -8,16 +8,10 @@ import Typography from '@material-ui/core/Typography';
 import { useTheme } from '@material-ui/core/styles';
 import SelectID from '@iobroker/adapter-react/Dialogs/SelectID';
 import type Connection from '@iobroker/adapter-react/Connection';
-import { MAX_TILES } from '../../../src/lib/panel';
 import { floorNames, floorOf, MAX_FLOORS, parseRooms, type RoomConfig } from '../../../src/lib/floorplan';
 import { serializeRooms } from '../../../src/lib/editor-model';
 import { resolveWeather, WEATHER_DAYS, WEATHER_PRESETS } from '../../../src/lib/weather';
 import FloorplanEditor from './floorplan-editor';
-
-interface Tile {
-	label: string;
-	stateId: string;
-}
 
 interface WeatherDay {
 	iconId: string;
@@ -37,7 +31,7 @@ interface SettingsProps {
 const CUSTOM = 'custom';
 
 /**
- * The adapter settings page with tabs: connection, tiles, floor plan, screensaver.
+ * The adapter settings page with tabs: connection, floor plan, screensaver.
  *
  * @param props native config and change handler
  */
@@ -49,8 +43,6 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 	const [floorIndex, setFloorIndex] = useState(0);
 	const [pick, setPick] = useState<{ current: string; apply: (id: string) => void } | null>(null);
 
-	const tiles: Tile[] = native.tiles ?? [];
-	const setTiles = (next: Tile[]): void => onChange('tiles', next);
 	const rooms = parseRooms(native.rooms ?? '');
 
 	// floors: the rooms of one floor are edited at a time
@@ -133,63 +125,6 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 			<br />
 			{text('mqttUser', 'Benutzer')}
 			{text('mqttPassword', 'Passwort', undefined, 'password')}
-		</>
-	);
-
-	const tileList = (
-		<>
-			<Typography
-				variant="body2"
-				style={{ ...section, fontWeight: 400 }}
-			>
-				Maximal {MAX_TILES} Kacheln.
-			</Typography>
-			{tiles.map((tile, i) => (
-				<div
-					key={i}
-					style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}
-				>
-					<TextField
-						label="Beschriftung"
-						value={tile.label}
-						style={{ width: 180 }}
-						onChange={e => setTiles(tiles.map((t, j) => (j === i ? { ...t, label: e.target.value } : t)))}
-					/>
-					<TextField
-						label="Datenpunkt (boolean)"
-						value={tile.stateId}
-						style={{ flex: 1, minWidth: 260 }}
-						onChange={e => setTiles(tiles.map((t, j) => (j === i ? { ...t, stateId: e.target.value } : t)))}
-					/>
-					<Button
-						size="small"
-						variant="outlined"
-						onClick={() =>
-							setPick({
-								current: tile.stateId,
-								apply: id => setTiles(tiles.map((t, j) => (j === i ? { ...t, stateId: id } : t))),
-							})
-						}
-					>
-						Wählen…
-					</Button>
-					<Button
-						size="small"
-						title="Kachel löschen"
-						onClick={() => setTiles(tiles.filter((_, j) => j !== i))}
-					>
-						✕
-					</Button>
-				</div>
-			))}
-			<Button
-				size="small"
-				variant="outlined"
-				disabled={tiles.length >= MAX_TILES}
-				onClick={() => setTiles([...tiles, { label: '', stateId: '' }])}
-			>
-				Kachel hinzufügen
-			</Button>
 		</>
 	);
 
@@ -367,7 +302,7 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 		</>
 	);
 
-	const pages = [connection, tileList, floorplan, saver];
+	const pages = [connection, floorplan, saver];
 
 	return (
 		<div style={{ padding: '0 16px 120px', maxWidth: 1000 }}>
@@ -379,7 +314,6 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 				style={{ marginBottom: 16 }}
 			>
 				<Tab label="Verbindung" />
-				<Tab label="Kacheln" />
 				<Tab label="Grundriss" />
 				<Tab label="Bildschirmschoner" />
 			</Tabs>

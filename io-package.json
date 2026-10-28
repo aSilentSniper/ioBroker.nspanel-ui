@@ -95,11 +95,7 @@
 		"weatherFeelsId": "",
 		"weatherWindId": "",
 		"weatherWindUnit": "ms",
-		"weatherDays": [],
-		"tiles": [
-			{ "label": "LICHT", "stateId": "nspanel-ui.0.demo.licht" },
-			{ "label": "STECKDOSE", "stateId": "nspanel-ui.0.demo.steckdose" }
-		]
+		"weatherDays": []
 	},
 	"protectedNative": ["mqttPassword"],
 	"encryptedNative": ["mqttPassword"],

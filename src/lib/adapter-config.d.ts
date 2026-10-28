@@ -3,11 +3,6 @@
 // Augment the globally declared type ioBroker.AdapterConfig
 declare global {
 	namespace ioBroker {
-		interface TileConfig {
-			label: string;
-			stateId: string;
-		}
-
 		interface WeatherDayConfig {
 			iconId: string;
 			minId: string;
@@ -19,7 +14,6 @@ declare global {
 			mqttUser: string;
 			mqttPassword: string;
 			panelTopic: string;
-			tiles: TileConfig[];
 			rooms: string;
 			/** floor names, e.g. EG, OG */
 			floors: string[];
