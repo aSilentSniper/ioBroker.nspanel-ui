@@ -8,6 +8,12 @@ declare global {
 			stateId: string;
 		}
 
+		interface WeatherDayConfig {
+			iconId: string;
+			minId: string;
+			maxId: string;
+		}
+
 		interface AdapterConfig {
 			mqttUrl: string;
 			mqttUser: string;
@@ -15,6 +21,15 @@ declare global {
 			panelTopic: string;
 			tiles: TileConfig[];
 			rooms: string;
+			/** seconds without touch until the screensaver, 0 = never */
+			saverTimeout: number;
+			/** backlight in percent */
+			dimActive: number;
+			dimSaver: number;
+			weatherTempId: string;
+			weatherIconId: string;
+			weatherTextId: string;
+			weatherDays: WeatherDayConfig[];
 		}
 	}
 }

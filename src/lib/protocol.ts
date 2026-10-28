@@ -22,6 +22,7 @@ export type PanelEvent =
 	  }
 	| { type: 'xy'; page: string; x: number; y: number }
 	| { type: 'nav'; direction: string }
+	| { type: 'wake' }
 	| { type: 'unknown'; text: string };
 
 export const THEME_ORDER = ['bg', 'tile', 'tileAlt', 'text', 'muted', 'accent', 'ok', 'warn', 'info'] as const;
@@ -39,7 +40,7 @@ export const DEFAULT_THEME: Record<ThemeRole, string> = {
 	info: '#5AC8FA',
 };
 
-const WEEKDAYS = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+export const WEEKDAYS = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
 
 /**
  * Field and list separators must not appear in user text.
@@ -101,6 +102,15 @@ export function pageMessage(template: string, title: string, info: string, pageI
 }
 
 /**
+ * Builds the brightness message.
+ *
+ * @param percent backlight brightness 0..100
+ */
+export function dimMessage(percent: number): string {
+	return `dim~${Math.min(100, Math.max(0, Math.round(percent)))}`;
+}
+
+/**
  * Builds the message for one tile.
  *
  * @param slot slot number, starting at 0
@@ -133,6 +143,9 @@ export function parseEvent(text: string): PanelEvent {
 		if (Number.isInteger(x) && Number.isInteger(y)) {
 			return { type: 'xy', page: fields[1], x, y };
 		}
+	}
+	if (fields[0] === 'wake') {
+		return { type: 'wake' };
 	}
 	if (fields[0] === 'nav' && fields.length >= 2) {
 		return { type: 'nav', direction: fields[1] };

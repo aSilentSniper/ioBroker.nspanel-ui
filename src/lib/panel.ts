@@ -1,6 +1,7 @@
 /* eslint-disable jsdoc/require-jsdoc -- self-explanatory types */
 import { floorplanMessages, type RoomView } from './floorplan';
 import {
+	dimMessage,
 	pageMessage,
 	parseEvent,
 	parseResult,
@@ -10,12 +11,14 @@ import {
 	timeMessage,
 	type TileView,
 } from './protocol';
+import { weatherMessages, type WeatherView } from './weather';
 
 export const TILES_PAGE_ID = 'p1';
 export const PLAN_PAGE_ID = 'p2';
+export const SAVER_PAGE_ID = 'p3';
 export const MAX_TILES = 6;
 
-export type PageName = 'tiles' | 'plan';
+export type PageName = 'tiles' | 'plan' | 'saver';
 
 export interface PanelOptions {
 	/** Tasmota topic of the panel, e.g. "nspanel_dev" */
@@ -34,6 +37,13 @@ export interface PanelOptions {
 	hitTest: (x: number, y: number) => number;
 	/** title bar text of the tile page */
 	title: string;
+	/** current weather for the screensaver */
+	getWeather?: () => WeatherView;
+	/** backlight in percent while the panel is in use / in the screensaver */
+	dimActive?: number;
+	dimSaver?: number;
+	/** the user touched the panel (restarts the idle timer) */
+	onActivity?: () => void;
 	log?: {
 		debug(msg: string): void;
 		warn(msg: string): void;
@@ -47,6 +57,8 @@ export interface PanelOptions {
 export class Panel {
 	private readonly options: PanelOptions;
 	private page: PageName = 'tiles';
+	/** page to return to after the screensaver */
+	private lastPage: 'tiles' | 'plan' = 'tiles';
 
 	/** @param options connections to the outside world */
 	public constructor(options: PanelOptions) {
@@ -84,10 +96,19 @@ export class Panel {
 			return;
 		}
 		const event = parseEvent(text);
+		if (event.type === 'btn' || event.type === 'xy' || event.type === 'nav' || event.type === 'wake') {
+			this.options.onActivity?.();
+		}
 		switch (event.type) {
 			case 'hello':
 				this.options.log?.debug(`hello from panel (tft ${event.tftVersion}, proto ${event.protoVersion})`);
 				await this.sendPage();
+				break;
+			case 'wake':
+				if (this.page === 'saver') {
+					this.page = this.lastPage;
+					await this.sendPage();
+				}
 				break;
 			case 'btn':
 				if (event.action === 'tap' && this.page === 'tiles') {
@@ -116,6 +137,9 @@ export class Panel {
 	 * @param direction value of the nav event
 	 */
 	public async navigate(direction: string): Promise<void> {
+		if (this.page === 'saver') {
+			return;
+		}
 		if (direction === 'home' || direction === 'back') {
 			this.page = 'tiles';
 		} else if (direction === 'next' || direction === 'prev') {
@@ -126,9 +150,37 @@ export class Panel {
 		await this.sendPage();
 	}
 
+	/** Switches to the screensaver (idle timer ran out). */
+	public async showSaver(): Promise<void> {
+		if (this.page === 'saver') {
+			return;
+		}
+		this.lastPage = this.page;
+		this.page = 'saver';
+		await this.sendPage();
+	}
+
+	/** Redraws the weather (only while the screensaver is shown). */
+	public async sendWeather(): Promise<void> {
+		if (this.page === 'saver' && this.options.getWeather) {
+			await this.send(weatherMessages(this.options.getWeather()));
+		}
+	}
+
 	/** Sends theme, time and the complete current page. */
 	public async sendPage(): Promise<void> {
-		const head = [themeMessage(), timeMessage(new Date())];
+		if (this.page === 'saver') {
+			// the time must come after the page switch, the panel only draws it on the screensaver
+			await this.send([
+				themeMessage(),
+				dimMessage(this.options.dimSaver ?? 20),
+				pageMessage('saver', '', '', SAVER_PAGE_ID),
+				timeMessage(new Date()),
+				...(this.options.getWeather ? weatherMessages(this.options.getWeather()) : []),
+			]);
+			return;
+		}
+		const head = [themeMessage(), dimMessage(this.options.dimActive ?? 100), timeMessage(new Date())];
 		if (this.page === 'plan') {
 			await this.send([
 				...head,

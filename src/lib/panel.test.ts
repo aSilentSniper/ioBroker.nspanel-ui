@@ -2,6 +2,7 @@ import { expect } from 'chai';
 import { hitTest, type RoomView } from './floorplan';
 import { Panel } from './panel';
 import type { TileView } from './protocol';
+import type { WeatherView } from './weather';
 
 const ROOMS: RoomView[] = [
 	{ name: 'WOHNEN', rects: [[8, 8, 200, 130]], active: true, value: 'AN' },
@@ -58,10 +59,11 @@ describe('Panel', () => {
 		expect(sent[0].topic).to.equal('cmnd/nspanel_dev/NspSend');
 		const m = sent[0].messages;
 		expect(m[0]).to.match(/^theme~bg=2178/);
-		expect(m[1]).to.match(/^time~\d\d:\d\d~/);
-		expect(m[2]).to.equal('pg~grid6~TEST~GRUNDRISS >~p1');
-		expect(m[3]).to.equal('tile~0~toggle~accent~0~LICHT~AN~');
-		expect(m[4]).to.equal('tile~1~toggle~tile~0~STECKDOSE~AUS~');
+		expect(m[1]).to.equal('dim~100');
+		expect(m[2]).to.match(/^time~\d\d:\d\d~/);
+		expect(m[3]).to.equal('pg~grid6~TEST~GRUNDRISS >~p1');
+		expect(m[4]).to.equal('tile~0~toggle~accent~0~LICHT~AN~');
+		expect(m[5]).to.equal('tile~1~toggle~tile~0~STECKDOSE~AUS~');
 	});
 
 	it('resends the page when the panel comes online', async () => {
@@ -109,13 +111,14 @@ describe('Panel', () => {
 		await panel.handleMqtt('tele/nspanel_dev/RESULT', '{"NspRecv":"nav~next"}');
 		expect(panel.currentPage).to.equal('plan');
 		const m = sent[0].messages;
-		expect(m[2]).to.equal('pg~fp~GRUNDRISS~< KACHELN~p2');
-		expect(m[3]).to.equal('fp~clr');
-		expect(m[4]).to.match(/^fp~r~8~8~200~130~64325~8518~WOHNEN~AN~$/);
-		expect(m[5]).to.match(/^fp~r~0~150~50~50~6372~8518~L~~$/);
-		expect(m[6]).to.match(/^fp~r~50~170~50~30~6372~8518~~~$/);
-		expect(m[7]).to.equal('fp~b~48~172~4~26~6372');
-		expect(m[8]).to.equal('fp~done');
+		expect(m[1]).to.equal('dim~100');
+		expect(m[3]).to.equal('pg~fp~GRUNDRISS~< KACHELN~p2');
+		expect(m[4]).to.equal('fp~clr');
+		expect(m[5]).to.match(/^fp~r~8~8~200~130~64325~8518~WOHNEN~AN~$/);
+		expect(m[6]).to.match(/^fp~r~0~150~50~50~6372~8518~L~~$/);
+		expect(m[7]).to.match(/^fp~r~50~170~50~30~6372~8518~~~$/);
+		expect(m[8]).to.equal('fp~b~48~172~4~26~6372');
+		expect(m[9]).to.equal('fp~done');
 		await panel.handleMqtt('tele/nspanel_dev/RESULT', '{"NspRecv":"nav~home"}');
 		expect(panel.currentPage).to.equal('tiles');
 	});
@@ -136,5 +139,54 @@ describe('Panel', () => {
 		expect(sent).to.have.length(0);
 		await panel.sendRooms();
 		expect(sent).to.have.length(1);
+	});
+
+	it('shows the screensaver with weather and returns on wake', async () => {
+		const weather: WeatherView = {
+			symbol: 2,
+			temp: '7°',
+			text: 'Teils bewölkt',
+			days: [{ label: 'Heute', symbol: 5, range: '3/9°' }],
+		};
+		const sent: string[][] = [];
+		let activity = 0;
+		const panel = new Panel({
+			topic: 'p',
+			title: 'T',
+			publish: (_topic, payload) => {
+				sent.push((JSON.parse(payload) as { m: string[] }).m);
+				return Promise.resolve();
+			},
+			getTiles: () => TILES,
+			getRooms: () => ROOMS,
+			getWeather: () => weather,
+			dimSaver: 15,
+			dimActive: 90,
+			onActivity: () => activity++,
+			onTap: () => undefined,
+			onRoomTap: () => undefined,
+			hitTest: () => -1,
+		});
+		await panel.navigate('next');
+		await panel.showSaver();
+		expect(panel.currentPage).to.equal('saver');
+		const m = sent[1];
+		expect(m[1]).to.equal('dim~15');
+		expect(m[2]).to.equal('pg~saver~~~p3');
+		expect(m[3]).to.match(/^time~/);
+		expect(m[4]).to.equal('wx~2~7°~Teils bewölkt');
+		expect(m[5]).to.equal('fc~0~Heute~5~3/9°');
+		// no tile or navigation traffic while the saver is on
+		sent.length = 0;
+		await panel.sendTile(0);
+		await panel.sendRooms();
+		await panel.navigate('next');
+		expect(sent).to.have.length(0);
+		await panel.sendWeather();
+		expect(sent).to.have.length(1);
+		await panel.handleMqtt('tele/p/RESULT', '{"NspRecv":"wake"}');
+		expect(panel.currentPage).to.equal('plan');
+		expect(sent[1][1]).to.equal('dim~90');
+		expect(activity).to.equal(1);
 	});
 });

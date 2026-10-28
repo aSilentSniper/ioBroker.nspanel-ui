@@ -105,10 +105,19 @@ Runde Ecken, Schriftart und Abstände stecken im TFT und sind zur Laufzeit nicht
 ### Spezialbefehle
 
 - `media~<titel>~<interpret>~<pos s>~<dauer s>~<play|pause>~<lautstärke>~<geräte>~<aktives Gerät>`
-- `ss~<HH:MM>~<datum>~<icon>~<temp>~<zeile 1>~<zeile 2>~<vorhersage>`
 - `pop~slider~<id>~<titel>~<min>~<max>~<wert>~<einheit>`, `pop~confirm~<id>~<text>`
 - `ntf~<text>~<farbrolle>~<sekunden>`
-- `dim~<tag %>~<nacht %>`, `sys~restart` (führt der Berry-Treiber aus)
+- `dim~<prozent>` setzt die Helligkeit (0-100), `sys~restart` (führt der Berry-Treiber aus)
+
+### Screensaver
+
+Der Adapter schickt `pg~saver~~~p3`, danach `time` und die Wetterdaten. `time` zeichnet das HMI nur, solange der Screensaver aktiv ist, deshalb muss es nach dem `pg` kommen.
+
+- `wx~<symbol>~<temperatur>~<text>` Wetter jetzt.
+- `fc~<spalte>~<tag>~<symbol>~<min/max>` ein Vorhersagetag (Spalte 0 bis 4).
+- Symbol-Nummer = Bild-ID im HMI: 0 Sonne, 1 Mond, 2 teils bewölkt, 3 Wolke, 4 Nebel, 5 Regen, 6 Schnee, 7 Gewitter. Kleine Symbole folgen ab Bild-ID 8 in gleicher Reihenfolge.
+- Das Wetter kommt aus frei wählbaren Datenpunkten (Admin), der Adapter ordnet Icon-Namen (`clear-day`, `light-rain`, …) den Symbolen zu.
+- Berührung sendet `wake`; der Adapter zeigt die vorherige Seite und stellt die Helligkeit zurück.
 
 ### Grundriss
 
@@ -137,7 +146,7 @@ Die PIN liegt nur als Hash im Adapter. Die Ziffern laufen im Klartext über MQTT
 | `pin~<seiteId>~<ziffern>` | PIN bestätigt |
 | `nav~<back/prev/next/home>` | Navigation |
 | `media~<prev/play/next/vol+/vol-/dev>~<wert>` | Media-Seite |
-| `ss~wake` | Screensaver berührt |
+| `wake` | Screensaver berührt |
 | `hello~…` | Start |
 
 Aktionen: `tap`, `long` (ab 600 ms), `up`, `stop`, `down`, `minus`, `plus`.

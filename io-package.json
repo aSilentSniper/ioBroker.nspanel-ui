@@ -82,6 +82,19 @@
 		"mqttPassword": "",
 		"panelTopic": "nspanel_dev",
 		"rooms": "",
+		"saverTimeout": 60,
+		"dimActive": 100,
+		"dimSaver": 20,
+		"weatherTempId": "pirate-weather.0.currently.temperature",
+		"weatherIconId": "pirate-weather.0.currently.icon",
+		"weatherTextId": "pirate-weather.0.currently.summary",
+		"weatherDays": [
+			{"iconId": "pirate-weather.0.daily.00.icon", "minId": "pirate-weather.0.daily.00.temperatureMin", "maxId": "pirate-weather.0.daily.00.temperatureMax"},
+			{"iconId": "pirate-weather.0.daily.01.icon", "minId": "pirate-weather.0.daily.01.temperatureMin", "maxId": "pirate-weather.0.daily.01.temperatureMax"},
+			{"iconId": "pirate-weather.0.daily.02.icon", "minId": "pirate-weather.0.daily.02.temperatureMin", "maxId": "pirate-weather.0.daily.02.temperatureMax"},
+			{"iconId": "pirate-weather.0.daily.03.icon", "minId": "pirate-weather.0.daily.03.temperatureMin", "maxId": "pirate-weather.0.daily.03.temperatureMax"},
+			{"iconId": "pirate-weather.0.daily.04.icon", "minId": "pirate-weather.0.daily.04.temperatureMin", "maxId": "pirate-weather.0.daily.04.temperatureMax"}
+		],
 		"tiles": [
 			{ "label": "LICHT", "stateId": "nspanel-ui.0.demo.licht" },
 			{ "label": "STECKDOSE", "stateId": "nspanel-ui.0.demo.steckdose" }

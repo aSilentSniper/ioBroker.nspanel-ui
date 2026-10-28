@@ -1,6 +1,7 @@
 import { expect } from 'chai';
 import {
 	clean,
+	dimMessage,
 	hexToRgb565,
 	pageMessage,
 	parseEvent,
@@ -53,7 +54,14 @@ describe('protocol', () => {
 		expect(parseEvent('xy~p2~120~44')).to.deep.equal({ type: 'xy', page: 'p2', x: 120, y: 44 });
 		expect(parseEvent('nav~next')).to.deep.equal({ type: 'nav', direction: 'next' });
 		expect(parseEvent('btn~p1~x~tap').type).to.equal('unknown');
+		expect(parseEvent('wake')).to.deep.equal({ type: 'wake' });
 		expect(parseEvent('ss~wake').type).to.equal('unknown');
+	});
+
+	it('limits the brightness to 0..100', () => {
+		expect(dimMessage(20)).to.equal('dim~20');
+		expect(dimMessage(250)).to.equal('dim~100');
+		expect(dimMessage(-5)).to.equal('dim~0');
 	});
 
 	it('extracts NspRecv from RESULT payloads', () => {

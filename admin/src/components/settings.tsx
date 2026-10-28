@@ -7,6 +7,7 @@ import SelectID from '@iobroker/adapter-react/Dialogs/SelectID';
 import type Connection from '@iobroker/adapter-react/Connection';
 import { MAX_TILES } from '../../../src/lib/panel';
 import { parseRooms } from '../../../src/lib/floorplan';
+import { WEATHER_DAYS } from '../../../src/lib/weather';
 import { serializeRooms } from '../../../src/lib/editor-model';
 import FloorplanEditor from './floorplan-editor';
 
@@ -14,6 +15,24 @@ interface Tile {
 	label: string;
 	stateId: string;
 }
+
+interface WeatherDay {
+	iconId: string;
+	minId: string;
+	maxId: string;
+}
+
+/** Datapoints of the pirate-weather adapter (instance 0); check the IDs in the object browser. */
+const PIRATE_WEATHER = {
+	weatherTempId: 'pirate-weather.0.currently.temperature',
+	weatherIconId: 'pirate-weather.0.currently.icon',
+	weatherTextId: 'pirate-weather.0.currently.summary',
+	weatherDays: Array.from({ length: WEATHER_DAYS }, (_, i) => ({
+		iconId: `pirate-weather.0.daily.${String(i).padStart(2, '0')}.icon`,
+		minId: `pirate-weather.0.daily.${String(i).padStart(2, '0')}.temperatureMin`,
+		maxId: `pirate-weather.0.daily.${String(i).padStart(2, '0')}.temperatureMax`,
+	})),
+};
 
 interface SettingsProps {
 	native: Record<string, any>;
@@ -33,6 +52,7 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 	const textColor = useTheme().palette.text.primary;
 	const section: React.CSSProperties = { margin: '28px 0 8px', color: textColor, fontWeight: 600 };
 	const [pickTile, setPickTile] = useState<number | null>(null);
+	const [pick, setPick] = useState<{ current: string; apply: (id: string) => void } | null>(null);
 
 	const tiles: Tile[] = native.tiles ?? [];
 	const setTiles = (next: Tile[]): void => onChange('tiles', next);
@@ -47,6 +67,37 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 			style={{ marginRight: 16, marginBottom: 8, minWidth: 280 }}
 			onChange={e => onChange(attr, e.target.value)}
 		/>
+	);
+
+	const days: WeatherDay[] = Array.from({ length: WEATHER_DAYS }, (_, i) => ({
+		iconId: '',
+		minId: '',
+		maxId: '',
+		...(native.weatherDays?.[i] ?? {}),
+	}));
+	const setDay = (index: number, field: keyof WeatherDay, value: string): void =>
+		onChange(
+			'weatherDays',
+			days.map((d, j) => (j === index ? { ...d, [field]: value } : d)),
+		);
+
+	// text field with a button that opens the datapoint dialog
+	const idField = (label: string, value: string, set: (id: string) => void, width = 300): React.JSX.Element => (
+		<div style={{ display: 'flex', alignItems: 'flex-end', gap: 4, marginRight: 12, marginBottom: 6 }}>
+			<TextField
+				label={label}
+				value={value}
+				style={{ width }}
+				onChange={e => set(e.target.value)}
+			/>
+			<Button
+				size="small"
+				variant="outlined"
+				onClick={() => setPick({ current: value, apply: set })}
+			>
+				…
+			</Button>
+		</div>
 	);
 
 	return (
@@ -149,6 +200,76 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 				themeName={props.themeName}
 				themeType={props.themeType}
 			/>
+
+			<Typography
+				variant="h6"
+				style={section}
+			>
+				Bildschirmschoner
+			</Typography>
+			{text('saverTimeout', 'Start nach (Sekunden)', '0 = nie', 'number')}
+			{text('dimActive', 'Helligkeit in Benutzung (%)', undefined, 'number')}
+			{text('dimSaver', 'Helligkeit im Schoner (%)', undefined, 'number')}
+
+			<Typography
+				variant="subtitle1"
+				style={{ ...section, marginTop: 16 }}
+			>
+				Wetter (Datenpunkte eines beliebigen Wetter-Adapters)
+			</Typography>
+			<Button
+				size="small"
+				variant="outlined"
+				style={{ marginBottom: 12 }}
+				onClick={() => Object.entries(PIRATE_WEATHER).forEach(([attr, value]) => onChange(attr, value))}
+			>
+				Vorlage pirate-weather.0 einsetzen
+			</Button>
+			<div style={{ display: 'flex', flexWrap: 'wrap' }}>
+				{idField('Temperatur jetzt', native.weatherTempId ?? '', id => onChange('weatherTempId', id))}
+				{idField('Icon jetzt (z. B. clear-day)', native.weatherIconId ?? '', id =>
+					onChange('weatherIconId', id),
+				)}
+				{idField('Text jetzt (optional)', native.weatherTextId ?? '', id => onChange('weatherTextId', id))}
+			</div>
+			<Typography
+				variant="body2"
+				style={{ color: textColor, margin: '8px 0' }}
+			>
+				Vorhersage: Tag 1 ist heute, danach folgen die nächsten Tage.
+			</Typography>
+			{days.map((day, i) => (
+				<div
+					key={i}
+					style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end' }}
+				>
+					<Typography
+						variant="body2"
+						style={{ color: textColor, width: 48, marginBottom: 12 }}
+					>
+						Tag {i + 1}
+					</Typography>
+					{idField('Icon', day.iconId, id => setDay(i, 'iconId', id), 260)}
+					{idField('Minimum', day.minId, id => setDay(i, 'minId', id), 260)}
+					{idField('Maximum', day.maxId, id => setDay(i, 'maxId', id), 260)}
+				</div>
+			))}
+			{pick !== null && (
+				<SelectID
+					key="select-any-state"
+					socket={props.socket}
+					themeName={props.themeName}
+					themeType={props.themeType}
+					title="Datenpunkt wählen"
+					selected={pick.current}
+					onClose={() => setPick(null)}
+					onOk={selectedId => {
+						const id = Array.isArray(selectedId) ? selectedId[0] : selectedId;
+						pick.apply(id ?? '');
+						setPick(null);
+					}}
+				/>
+			)}
 
 			<details style={{ marginTop: 16, color: textColor }}>
 				<summary style={{ color: textColor, cursor: 'pointer', padding: '4px 0' }}>

@@ -7,14 +7,19 @@ import { connect, type MqttClient } from 'mqtt';
 import { hitTest, parseRooms, type RoomConfig, type RoomView } from './lib/floorplan';
 import { MAX_TILES, Panel } from './lib/panel';
 import type { TileView } from './lib/protocol';
+import { buildWeatherView, weatherStateIds, type WeatherConfig } from './lib/weather';
 
 const HEARTBEAT_MS = 30_000;
+const WEATHER_DEBOUNCE_MS = 2000;
 const DEMO_STATES = ['licht', 'steckdose'];
 
 class NspanelUi extends utils.Adapter {
 	private mqtt: MqttClient | undefined;
 	private panel: Panel | undefined;
 	private heartbeat: ioBroker.Interval | undefined;
+	private idleTimer: ioBroker.Timeout | undefined;
+	private weatherTimer: ioBroker.Timeout | undefined;
+	private weather: WeatherConfig = { tempId: '', iconId: '', textId: '', days: [] };
 	private tiles: ioBroker.TileConfig[] = [];
 	private rooms: RoomConfig[] = [];
 	private readonly values = new Map<string, ioBroker.StateValue>();
@@ -47,7 +52,15 @@ class NspanelUi extends utils.Adapter {
 		}
 		this.rooms = parsed.rooms;
 
+		this.weather = {
+			tempId: this.config.weatherTempId ?? '',
+			iconId: this.config.weatherIconId ?? '',
+			textId: this.config.weatherTextId ?? '',
+			days: this.config.weatherDays ?? [],
+		};
+
 		const stateIds = new Set([
+			...weatherStateIds(this.weather),
 			...this.tiles.map(tile => tile.stateId),
 			...this.rooms.flatMap(room => (room.stateId ? [room.stateId] : [])),
 		]);
@@ -63,6 +76,10 @@ class NspanelUi extends utils.Adapter {
 		this.panel = new Panel({
 			topic: this.config.panelTopic,
 			title: 'NSPANEL UI',
+			getWeather: () => buildWeatherView(this.weather, id => this.values.get(id), new Date()),
+			dimActive: this.config.dimActive ?? 100,
+			dimSaver: this.config.dimSaver ?? 20,
+			onActivity: () => this.restartIdleTimer(),
 			publish: async (topic, payload) => {
 				await this.mqtt?.publishAsync(topic, payload);
 			},
@@ -95,6 +112,7 @@ class NspanelUi extends utils.Adapter {
 			});
 			// the panel may already be running, do not wait for its hello
 			void panel.sendPage();
+			this.restartIdleTimer();
 		});
 		client.on('close', () => void this.setState('info.connection', false, true));
 		client.on('error', error => this.log.warn(`MQTT: ${error.message}`));
@@ -105,6 +123,34 @@ class NspanelUi extends utils.Adapter {
 		});
 
 		this.heartbeat = this.setInterval(() => void panel.sendTime(), HEARTBEAT_MS);
+	}
+
+	/** Restarts the countdown to the screensaver. */
+	private restartIdleTimer(): void {
+		if (this.idleTimer) {
+			this.clearTimeout(this.idleTimer);
+			this.idleTimer = undefined;
+		}
+		const seconds = Number(this.config.saverTimeout ?? 0);
+		if (seconds > 0) {
+			this.idleTimer =
+				this.setTimeout(() => {
+					this.idleTimer = undefined;
+					void this.panel?.showSaver();
+				}, seconds * 1000) ?? undefined;
+		}
+	}
+
+	/** Redraws the weather once, even if many datapoints changed together. */
+	private scheduleWeather(): void {
+		if (this.weatherTimer) {
+			this.clearTimeout(this.weatherTimer);
+		}
+		this.weatherTimer =
+			this.setTimeout(() => {
+				this.weatherTimer = undefined;
+				void this.panel?.sendWeather();
+			}, WEATHER_DEBOUNCE_MS) ?? undefined;
 	}
 
 	private viewOf(tile: ioBroker.TileConfig): TileView {
@@ -156,6 +202,12 @@ class NspanelUi extends utils.Adapter {
 			if (this.heartbeat) {
 				this.clearInterval(this.heartbeat);
 			}
+			if (this.idleTimer) {
+				this.clearTimeout(this.idleTimer);
+			}
+			if (this.weatherTimer) {
+				this.clearTimeout(this.weatherTimer);
+			}
 			this.mqtt?.end(true);
 			callback();
 		} catch (error) {
@@ -175,6 +227,9 @@ class NspanelUi extends utils.Adapter {
 			return;
 		}
 		this.values.set(id, state ? state.val : null);
+		if (weatherStateIds(this.weather).includes(id)) {
+			this.scheduleWeather();
+		}
 		this.tiles.forEach((tile, slot) => {
 			if (tile.stateId === id) {
 				void this.panel?.sendTile(slot);
