@@ -98,7 +98,11 @@ export class Panel {
 				}
 				break;
 			case 'xy':
-				if (this.page === 'plan' && event.page === PLAN_PAGE_ID) {
+				if (this.page === 'saver') {
+					// any touch ends the screensaver (the same full-screen hotspot sends it)
+					this.page = 'plan';
+					await this.sendPage();
+				} else if (this.page === 'plan' && event.page === PLAN_PAGE_ID) {
 					await this.handlePlanTap(event.x, event.y);
 				}
 				break;

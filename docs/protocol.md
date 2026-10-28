@@ -118,7 +118,7 @@ Der Adapter schickt `pg~saver~~~p3`, danach `time` und die Wetterdaten. `time` z
 - `fc~<spalte>~<tag>~<symbol>~<max° / min°>` ein Vorhersagetag (Spalte 0 bis 4, Spalte 0 = heute).
 - Symbol-Nummer = Bild-ID im HMI: 0 Sonne, 1 Mond, 2 teils bewölkt, 3 Wolke, 4 Nebel, 5 Regen, 6 Schnee, 7 Gewitter. Kleine Symbole folgen ab Bild-ID 8, dunkle (für die orange Kachel „Heute“) ab 16, jeweils in gleicher Reihenfolge.
 - Das Wetter kommt aus frei wählbaren Datenpunkten (Admin), der Adapter ordnet Icon-Namen (`clear-day`, `light-rain`, …) den Symbolen zu.
-- Berührung sendet `wake`; der Adapter zeigt die vorherige Seite und stellt die Helligkeit zurück.
+- Jede Berührung (der ganzseitige Hotspot sendet `xy~p3~…`, auch `wake` wird verstanden) beendet den Screensaver; der Adapter zeigt den Grundriss und stellt die Helligkeit zurück.
 
 ### Grundriss
 
@@ -155,7 +155,7 @@ Die PIN liegt nur als Hash im Adapter. Die Ziffern laufen im Klartext über MQTT
 | `pin~<seiteId>~<ziffern>` | PIN bestätigt |
 | `nav~<back/prev/next/home>` | Navigation |
 | `media~<prev/play/next/vol+/vol-/dev>~<wert>` | Media-Seite |
-| `wake` | Screensaver berührt |
+| `wake` | Screensaver berührt (in der Praxis kommt `xy~p3~x~y`) |
 | `hello~…` | Start |
 
 Aktionen: `tap`, `long` (ab 600 ms), `up`, `stop`, `down`, `minus`, `plus`.

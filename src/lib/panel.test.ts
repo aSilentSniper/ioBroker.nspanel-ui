@@ -149,14 +149,22 @@ describe('Panel', () => {
 		// no floor plan traffic or taps while the saver is on
 		sent.length = 0;
 		await panel.sendRooms();
-		await panel.handleMqtt('tele/nspanel_dev/RESULT', result('xy~p2~10~10'));
-		expect(sent).to.have.length(0);
 		await panel.sendWeather();
 		expect(sent).to.have.length(1);
 		await panel.handleMqtt('tele/nspanel_dev/RESULT', result('wake'));
 		expect(panel.currentPage).to.equal('plan');
 		expect(sent[1][1]).to.equal('dim~90');
 		expect(sent[1]).to.contain('fp~clr');
-		expect(activity()).to.equal(2);
+		expect(activity()).to.equal(1);
+	});
+
+	it('ends the screensaver with any touch without tapping a room', async () => {
+		const { panel, sent, roomTaps } = setup();
+		await panel.showSaver();
+		sent.length = 0;
+		await panel.handleMqtt('tele/nspanel_dev/RESULT', result('xy~p3~10~10'));
+		expect(panel.currentPage).to.equal('plan');
+		expect(roomTaps).to.deep.equal([]);
+		expect(sent[0]).to.contain('pg~fp~HAUS~~p2');
 	});
 });
