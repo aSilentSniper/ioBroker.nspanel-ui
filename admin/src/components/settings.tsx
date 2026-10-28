@@ -64,6 +64,9 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 		tempId: native.weatherTempId ?? '',
 		iconId: native.weatherIconId ?? '',
 		textId: native.weatherTextId ?? '',
+		feelsId: native.weatherFeelsId ?? '',
+		windId: native.weatherWindId ?? '',
+		windUnit: native.weatherWindUnit ?? 'ms',
 		days: customDays,
 	});
 	const setDay = (index: number, field: keyof WeatherDay, value: string): void =>
@@ -258,6 +261,21 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 				{idField('Temperatur jetzt', shown.tempId, id => onChange('weatherTempId', id))}
 				{idField('Icon jetzt', shown.iconId, id => onChange('weatherIconId', id))}
 				{idField('Text jetzt (optional)', shown.textId, id => onChange('weatherTextId', id))}
+			</div>
+			<div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end' }}>
+				{idField('Gefühlte Temperatur (optional)', shown.feelsId, id => onChange('weatherFeelsId', id))}
+				{idField('Windgeschwindigkeit (optional)', shown.windId, id => onChange('weatherWindId', id))}
+				<TextField
+					select
+					label="Einheit des Winddatenpunkts"
+					value={shown.windUnit}
+					style={{ marginBottom: 6, minWidth: 220 }}
+					onChange={e => onChange('weatherWindUnit', e.target.value)}
+				>
+					<MenuItem value="ms">m/s</MenuItem>
+					<MenuItem value="kmh">km/h</MenuItem>
+					<MenuItem value="mph">mph</MenuItem>
+				</TextField>
 			</div>
 			<Typography
 				variant="body2"

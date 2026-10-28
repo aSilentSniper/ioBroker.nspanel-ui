@@ -113,7 +113,7 @@ Runde Ecken, Schriftart und Abstände stecken im TFT und sind zur Laufzeit nicht
 
 Der Adapter schickt `pg~saver~~~p3`, danach `time` und die Wetterdaten. `time` zeichnet das HMI nur, solange der Screensaver aktiv ist, deshalb muss es nach dem `pg` kommen.
 
-- `wx~<symbol>~<temperatur>~<text>` Wetter jetzt.
+- `wx~<symbol>~<temperatur>~<text>~<gefühlt>~<wind>` Wetter jetzt (gefühlt und Wind sind leer, wenn kein Datenpunkt da ist).
 - `time~<HH:MM>~<kurzes Datum>~<langes Datum>` Uhr; der Screensaver zeigt das lange Datum (MITTWOCH 28.10.).
 - `fc~<spalte>~<tag>~<symbol>~<max° / min°>` ein Vorhersagetag (Spalte 0 bis 4, Spalte 0 = heute).
 - Symbol-Nummer = Bild-ID im HMI: 0 Sonne, 1 Mond, 2 teils bewölkt, 3 Wolke, 4 Nebel, 5 Regen, 6 Schnee, 7 Gewitter. Kleine Symbole folgen ab Bild-ID 8, dunkle (für die orange Kachel „Heute“) ab 16, jeweils in gleicher Reihenfolge.

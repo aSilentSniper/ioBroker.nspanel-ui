@@ -14,10 +14,18 @@ export interface WeatherDayConfig {
 	maxId: string;
 }
 
+/** unit of the wind datapoint: m/s, km/h or mph */
+export type WindUnit = 'ms' | 'kmh' | 'mph';
+
 export interface WeatherConfig {
 	tempId: string;
 	iconId: string;
 	textId: string;
+	/** apparent temperature (optional) */
+	feelsId: string;
+	/** wind speed (optional) */
+	windId: string;
+	windUnit: WindUnit;
 	days: WeatherDayConfig[];
 }
 
@@ -26,6 +34,10 @@ export interface WeatherView {
 	symbol: number;
 	temp: string;
 	text: string;
+	/** "Gefühlt 5°", empty if unknown */
+	feels: string;
+	/** "Wind 22 km/h", empty if unknown */
+	wind: string;
 	days: { label: string; symbol: number; range: string }[];
 }
 
@@ -45,6 +57,9 @@ export const WEATHER_PRESETS: Record<string, WeatherPreset> = {
 				tempId: `${root}.currently.temperature`,
 				iconId: `${root}.currently.icon`,
 				textId: `${root}.currently.summary`,
+				feelsId: `${root}.currently.apparentTemperature`,
+				windId: `${root}.currently.windSpeed`,
+				windUnit: 'ms',
 				days: Array.from({ length: WEATHER_DAYS }, (_, i) => {
 					const day = `${root}.daily.${String(i).padStart(2, '0')}`;
 					return { iconId: `${day}.icon`, minId: `${day}.temperatureMin`, maxId: `${day}.temperatureMax` };
@@ -63,7 +78,10 @@ export const WEATHER_PRESETS: Record<string, WeatherPreset> = {
  */
 export function resolveWeather(source: string, instance: number, custom: WeatherConfig): WeatherConfig {
 	const preset = WEATHER_PRESETS[source];
-	return preset ? preset.build(Number.isInteger(instance) && instance >= 0 ? instance : 0) : custom;
+	if (!preset) {
+		return custom;
+	}
+	return { ...preset.build(Number.isInteger(instance) && instance >= 0 ? instance : 0), windUnit: custom.windUnit };
 }
 
 /** symbol numbers = index of the picture in the HMI */
@@ -113,6 +131,26 @@ export function formatTemp(value: unknown): string {
 	return `${Math.round(n) + 0}°`;
 }
 
+/**
+ * Wind speed in km/h as text, e.g. "Wind 22 km/h"; empty if unknown.
+ *
+ * @param value state value
+ * @param unit unit of the datapoint
+ */
+export function formatWind(value: unknown, unit: WindUnit): string {
+	const n = typeof value === 'string' ? Number(value) : value;
+	if (typeof n !== 'number' || !Number.isFinite(n) || (typeof value === 'string' && value.trim() === '')) {
+		return '';
+	}
+	const factor = unit === 'ms' ? 3.6 : unit === 'mph' ? 1.609344 : 1;
+	return `Wind ${Math.round(n * factor)} km/h`;
+}
+
+function feelsText(value: unknown): string {
+	const temp = formatTemp(value);
+	return temp === '-' ? '' : `Gefühlt ${temp}`;
+}
+
 function degrees(value: unknown): string {
 	const text = formatTemp(value);
 	return text.endsWith('°') ? text.slice(0, -1) : text;
@@ -124,7 +162,7 @@ function degrees(value: unknown): string {
  * @param config weather settings
  */
 export function weatherStateIds(config: WeatherConfig): string[] {
-	const ids = [config.tempId, config.iconId, config.textId];
+	const ids = [config.tempId, config.iconId, config.textId, config.feelsId, config.windId];
 	for (const day of config.days.slice(0, WEATHER_DAYS)) {
 		ids.push(day.iconId, day.minId, day.maxId);
 	}
@@ -155,6 +193,8 @@ export function buildWeatherView(config: WeatherConfig, get: (id: string) => unk
 		symbol: symbolFromIcon(value(config.iconId)),
 		temp: formatTemp(value(config.tempId)),
 		text: typeof text === 'string' ? text : '',
+		feels: feelsText(value(config.feelsId)),
+		wind: formatWind(value(config.windId), config.windUnit),
 		days,
 	};
 }
@@ -166,7 +206,7 @@ export function buildWeatherView(config: WeatherConfig, get: (id: string) => unk
  */
 export function weatherMessages(view: WeatherView): string[] {
 	return [
-		`wx~${view.symbol}~${clean(view.temp)}~${clean(view.text)}`,
+		`wx~${view.symbol}~${clean(view.temp)}~${clean(view.text)}~${clean(view.feels)}~${clean(view.wind)}`,
 		...view.days.map((day, i) => `fc~${i}~${clean(day.label)}~${day.symbol}~${clean(day.range)}`),
 	];
 }

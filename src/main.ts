@@ -19,7 +19,15 @@ class NspanelUi extends utils.Adapter {
 	private heartbeat: ioBroker.Interval | undefined;
 	private idleTimer: ioBroker.Timeout | undefined;
 	private weatherTimer: ioBroker.Timeout | undefined;
-	private weather: WeatherConfig = { tempId: '', iconId: '', textId: '', days: [] };
+	private weather: WeatherConfig = {
+		tempId: '',
+		iconId: '',
+		textId: '',
+		feelsId: '',
+		windId: '',
+		windUnit: 'ms',
+		days: [],
+	};
 	private tiles: ioBroker.TileConfig[] = [];
 	private rooms: RoomConfig[] = [];
 	private readonly values = new Map<string, ioBroker.StateValue>();
@@ -59,6 +67,9 @@ class NspanelUi extends utils.Adapter {
 				tempId: this.config.weatherTempId ?? '',
 				iconId: this.config.weatherIconId ?? '',
 				textId: this.config.weatherTextId ?? '',
+				feelsId: this.config.weatherFeelsId ?? '',
+				windId: this.config.weatherWindId ?? '',
+				windUnit: this.config.weatherWindUnit ?? 'ms',
 				days: this.config.weatherDays ?? [],
 			},
 		);

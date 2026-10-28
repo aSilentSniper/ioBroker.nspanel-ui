@@ -146,6 +146,8 @@ describe('Panel', () => {
 			symbol: 2,
 			temp: '7°',
 			text: 'Teils bewölkt',
+			feels: 'Gefühlt 5°',
+			wind: '',
 			days: [{ label: 'Heute', symbol: 5, range: '3/9°' }],
 		};
 		const sent: string[][] = [];
@@ -174,7 +176,7 @@ describe('Panel', () => {
 		expect(m[1]).to.equal('dim~15');
 		expect(m[2]).to.equal('pg~saver~~~p3');
 		expect(m[3]).to.match(/^time~/);
-		expect(m[4]).to.equal('wx~2~7°~Teils bewölkt');
+		expect(m[4]).to.equal('wx~2~7°~Teils bewölkt~Gefühlt 5°~');
 		expect(m[5]).to.equal('fc~0~Heute~5~3/9°');
 		// no tile or navigation traffic while the saver is on
 		sent.length = 0;

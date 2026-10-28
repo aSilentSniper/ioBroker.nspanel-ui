@@ -90,6 +90,9 @@
 		"weatherTempId": "",
 		"weatherIconId": "",
 		"weatherTextId": "",
+		"weatherFeelsId": "",
+		"weatherWindId": "",
+		"weatherWindUnit": "ms",
 		"weatherDays": [],
 		"tiles": [
 			{ "label": "LICHT", "stateId": "nspanel-ui.0.demo.licht" },

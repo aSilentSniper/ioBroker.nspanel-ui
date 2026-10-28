@@ -32,6 +32,10 @@ declare global {
 			weatherTempId: string;
 			weatherIconId: string;
 			weatherTextId: string;
+			weatherFeelsId: string;
+			weatherWindId: string;
+			/** unit of the wind datapoint: ms, kmh or mph */
+			weatherWindUnit: 'ms' | 'kmh' | 'mph';
 			weatherDays: WeatherDayConfig[];
 		}
 	}
