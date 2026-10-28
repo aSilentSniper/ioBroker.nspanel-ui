@@ -73,8 +73,11 @@ export function parseRooms(json: string): { rooms: RoomConfig[]; error?: string 
 	}
 }
 
+/** largest gap between two rectangles of one room that still counts as "belongs together" */
+export const MAX_GAP = 8;
+
 /**
- * Strips that cover the border between two touching rectangles of one room,
+ * Strips that cover the border and any small gap between two neighbouring rectangles of one room,
  * so an L-shaped room looks like one room without a seam.
  *
  * @param rects rectangles of one room
@@ -90,13 +93,17 @@ export function seamBridges(rects: Rect[]): Rect[] {
 			const bottom = Math.min(ay + ah, by + bh);
 			const left = Math.max(ax, bx);
 			const right = Math.min(ax + aw, bx + bw);
-			if ((ax + aw === bx || bx + bw === ax) && bottom - top > 2 * BORDER) {
-				const seam = ax + aw === bx ? bx : ax;
-				bridges.push([seam - BORDER, top + BORDER, 2 * BORDER, bottom - top - 2 * BORDER]);
+			// side by side: gap between the right edge of the left one and the left edge of the right one
+			const gapX = Math.max(bx - (ax + aw), ax - (bx + bw));
+			if (gapX >= 0 && gapX <= MAX_GAP && bottom - top > 2 * BORDER) {
+				const edge = Math.min(ax + aw, bx + bw);
+				bridges.push([edge - BORDER, top + BORDER, gapX + 2 * BORDER, bottom - top - 2 * BORDER]);
 			}
-			if ((ay + ah === by || by + bh === ay) && right - left > 2 * BORDER) {
-				const seam = ay + ah === by ? by : ay;
-				bridges.push([left + BORDER, seam - BORDER, right - left - 2 * BORDER, 2 * BORDER]);
+			// stacked
+			const gapY = Math.max(by - (ay + ah), ay - (by + bh));
+			if (gapY >= 0 && gapY <= MAX_GAP && right - left > 2 * BORDER) {
+				const edge = Math.min(ay + ah, by + bh);
+				bridges.push([left + BORDER, edge - BORDER, right - left - 2 * BORDER, gapY + 2 * BORDER]);
 			}
 		}
 	}
@@ -136,5 +143,6 @@ export function floorplanMessages(rooms: RoomView[]): string[] {
  * @returns index of the room, or -1
  */
 export function hitTest(rooms: { rects: Rect[] }[], x: number, y: number): number {
-	return rooms.findIndex(room => room.rects.some(([rx, ry, w, h]) => x >= rx && x < rx + w && y >= ry && y < ry + h));
+	const inside = ([rx, ry, w, h]: Rect): boolean => x >= rx && x < rx + w && y >= ry && y < ry + h;
+	return rooms.findIndex(room => room.rects.some(inside) || seamBridges(room.rects).some(inside));
 }

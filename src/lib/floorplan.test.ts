@@ -63,11 +63,31 @@ describe('floorplan', () => {
 				[20, 40, 60, 40],
 			]),
 		).to.deep.equal([[22, 38, 56, 4]]);
-		// not touching, or touching in one corner only
+		// small gap between the parts (4 px): the strip fills the gap and both borders
 		expect(
 			seamBridges([
 				[0, 0, 50, 50],
-				[54, 0, 50, 50],
+				[54, 0, 50, 40],
+			]),
+		).to.deep.equal([[48, 2, 8, 36]]);
+		expect(
+			seamBridges([
+				[54, 0, 50, 40],
+				[0, 0, 50, 50],
+			]),
+		).to.deep.equal([[48, 2, 8, 36]]);
+		// stacked with a gap
+		expect(
+			seamBridges([
+				[0, 0, 60, 40],
+				[10, 44, 40, 30],
+			]),
+		).to.deep.equal([[12, 38, 36, 8]]);
+		// too far apart, or touching in one corner only
+		expect(
+			seamBridges([
+				[0, 0, 50, 50],
+				[70, 0, 50, 50],
 			]),
 		).to.deep.equal([]);
 		expect(
@@ -97,5 +117,18 @@ describe('floorplan', () => {
 			'fp~b~98~52~4~46~6372',
 			'fp~done',
 		]);
+	});
+
+	it('counts a tap in the gap between two parts as the room', () => {
+		const rooms = [
+			{
+				rects: [
+					[0, 0, 50, 50],
+					[54, 0, 50, 50],
+				] as [number, number, number, number][],
+			},
+		];
+		expect(hitTest(rooms, 52, 20)).to.equal(0);
+		expect(hitTest(rooms, 52, 1)).to.equal(-1);
 	});
 });
