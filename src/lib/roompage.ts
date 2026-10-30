@@ -155,6 +155,15 @@ export function opensOf(room: RoomConfig): RoomOpens {
 }
 
 /**
+ * Does a tap on the room do anything? It switches the light or opens the room page.
+ *
+ * @param room room settings
+ */
+export function roomHasFunction(room: RoomConfig): boolean {
+	return !!room.stateId || tilesOf(room).length > 0;
+}
+
+/**
  * All datapoints the room page needs.
  *
  * @param room room settings

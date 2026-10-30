@@ -12,10 +12,10 @@ interface Props {
 	onPick: (current: string, apply: (id: string) => void) => void;
 }
 
-const C = DEFAULT_THEME;
+const C = { ...DEFAULT_THEME, accent: 'var(--panel-accent)' };
 
 const HERO_LABELS: Record<HeroColor, string> = {
-	accent: 'Orange (Akzent)',
+	accent: 'Akzentfarbe',
 	ok: 'Grün',
 	warn: 'Gelb',
 	info: 'Blau',
@@ -51,7 +51,10 @@ function sampleValues(page: PageConfig): (id: string) => StateValue {
 
 function roleColor(role: number): { fill: string; ink: string } {
 	const fills = [C.accent, C.ok, C.warn, C.info, C.tile];
-	return { fill: fills[role] ?? C.accent, ink: role === 4 ? C.text : '#111111' };
+	return {
+		fill: fills[role] ?? C.accent,
+		ink: role === 4 ? C.text : role === 0 ? 'var(--panel-on-accent)' : '#111111',
+	};
 }
 
 function BoxShape(props: { box: Box }): React.JSX.Element {

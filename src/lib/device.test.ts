@@ -1,14 +1,60 @@
 import { expect } from 'chai';
-import { buttonRelay, deviceTopics, parseDeviceMessage, relayCommand } from './device';
+import {
+	buttonRelay,
+	deviceTopics,
+	parseDeviceMessage,
+	parseStatusMessage,
+	relayCommand,
+	statusRequests,
+} from './device';
 
 describe('device', () => {
 	it('lists the topics', () => {
 		expect(deviceTopics('nsp')).to.deep.equal([
 			'stat/nsp/RESULT',
 			'tele/nsp/STATE',
+			'tele/nsp/INFO2',
+			'stat/nsp/STATUS5',
 			'stat/nsp/POWER1',
 			'stat/nsp/POWER2',
 		]);
+	});
+
+	it('asks for address and versions', () => {
+		expect(statusRequests('nsp').map(command => command.topic)).to.deep.equal([
+			'cmnd/nsp/STATUS',
+			'cmnd/nsp/NspInfo',
+		]);
+	});
+
+	it('reads the online state from the last will', () => {
+		expect(parseStatusMessage('tele/nsp/LWT', 'Online', 'nsp')).to.deep.equal({ online: true });
+		expect(parseStatusMessage('tele/nsp/LWT', 'Offline', 'nsp')).to.deep.equal({ online: false });
+		expect(parseStatusMessage('tele/other/LWT', 'Online', 'nsp')).to.deep.equal({});
+	});
+
+	it('reads the address from both status messages', () => {
+		const info = '{"Info2":{"Hostname":"nsp","IPAddress":"192.168.2.40"}}';
+		const status = '{"StatusNET":{"IPAddress":"192.168.2.41"}}';
+		expect(parseStatusMessage('tele/nsp/INFO2', info, 'nsp')).to.deep.equal({ ip: '192.168.2.40' });
+		expect(parseStatusMessage('stat/nsp/STATUS5', status, 'nsp')).to.deep.equal({ ip: '192.168.2.41' });
+	});
+
+	it('reads versions and update progress of the driver', () => {
+		const info = '{"NspInfo":{"ver":"0.1.2","model":"NX4832F035_011C","tft":"","queue":0}}';
+		expect(parseStatusMessage('stat/nsp/RESULT', info, 'nsp')).to.deep.equal({
+			driver: '0.1.2',
+			model: 'NX4832F035_011C',
+		});
+		const flash = (body: string): unknown => parseStatusMessage('tele/nsp/RESULT', `{"NspFlash":${body}}`, 'nsp');
+		expect(flash('{"percent":45}')).to.deep.equal({ flash: '45 %' });
+		expect(flash('{"done":true}')).to.deep.equal({ flash: 'fertig' });
+		expect(flash('{"error":"Timeout"}')).to.deep.equal({ flash: 'Fehler: Timeout' });
+	});
+
+	it('ignores everything else', () => {
+		expect(parseStatusMessage('tele/nsp/RESULT', 'no json', 'nsp')).to.deep.equal({});
+		expect(parseStatusMessage('tele/nsp/RESULT', '{"NspRecv":"xy~p2~1~2"}', 'nsp')).to.deep.equal({});
 	});
 
 	it('builds the relay command', () => {

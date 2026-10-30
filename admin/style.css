@@ -47,10 +47,12 @@ label > i[title] {
 	--line: #e2e5ea;
 	--text: #1b1f24;
 	--muted: #5f6875;
-	--accent: #c2410c;
+	--accent: #b93c0a;
+	--on-accent: #ffffff;
 	--accent-soft: #ffe9de;
 	--ok: #15803d;
 	--bad: #b91c1c;
+	--warn: #92400e;
 	--field: #ffffff;
 	--fieldline: #cfd4db;
 	--hover: #e9ebef;
@@ -404,6 +406,8 @@ label > i[title] {
 }
 
 .ns.dark {
+	color-scheme: dark;
+	--on-accent: #1b1200;
 	--bg: #14171c;
 	--card: #1d2128;
 	--line: #2d333c;
@@ -413,6 +417,7 @@ label > i[title] {
 	--accent-soft: #3a2414;
 	--ok: #4ade80;
 	--bad: #f87171;
+	--warn: #fbbf24;
 	--field: #14171c;
 	--fieldline: #3a414c;
 	--hover: #2a3039;
@@ -700,4 +705,156 @@ html {
 }
 .ns .ns-switch.on span {
 	left: 18px;
+}
+
+/* ---------- Panels ---------- */
+.ns .ns-panels {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	margin-bottom: 12px;
+}
+.ns .ns-panel-row {
+	display: grid;
+	grid-template-columns: 12px 1fr 1fr 1fr;
+	align-items: center;
+	gap: 10px;
+	padding: 10px 12px;
+	border: 1px solid var(--line);
+	border-radius: 8px;
+	background: var(--field);
+	color: var(--text);
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+.ns .ns-panel-row.on {
+	border-color: var(--accent);
+	background: var(--accent-soft);
+}
+.ns .ns-panel-row small {
+	color: var(--muted);
+}
+.ns .ns-panel-row em {
+	color: var(--bad);
+	font-style: normal;
+	font-size: 12px;
+}
+.ns .ns-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+.ns .ns-status-table {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: 14px;
+}
+.ns .ns-status-table th {
+	width: 160px;
+	padding: 6px 0;
+	color: var(--muted);
+	font-weight: 600;
+	text-align: left;
+}
+.ns .ns-status-table td {
+	padding: 6px 0;
+	color: var(--text);
+}
+.ns .ns-status-table td:last-child {
+	text-align: right;
+}
+.ns .ns-status-table em {
+	color: var(--accent);
+	font-style: normal;
+	font-weight: 600;
+}
+.ns .ns-tabs {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+.ns .ns-tab {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	padding: 6px 12px;
+	border: 1px solid var(--fieldline);
+	border-radius: 8px;
+	background: var(--field);
+	color: var(--text);
+	font-size: 13px;
+	font-weight: 600;
+	cursor: pointer;
+}
+.ns .ns-tab:hover {
+	background: var(--hover);
+}
+.ns .ns-tab.on {
+	border-color: var(--accent);
+	background: var(--accent);
+	color: var(--on-accent);
+}
+.ns .ns-tab.on .ns-dot:not(.ok) {
+	background: var(--on-accent);
+}
+.ns .ns-scope {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	margin-bottom: 12px;
+	padding: 10px 14px;
+	border: 1px solid var(--line);
+	border-radius: 10px;
+	background: var(--card);
+	font-size: 13px;
+}
+.ns .ns-scope span:not(:empty) {
+	flex: 1;
+}
+.ns .ns-accents {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10px;
+}
+.ns .ns-accent {
+	width: 34px;
+	height: 34px;
+	padding: 0;
+	border: 2px solid transparent;
+	border-radius: 50%;
+	cursor: pointer;
+}
+.ns .ns-accent.on {
+	box-shadow:
+		0 0 0 2px var(--card),
+		0 0 0 4px var(--text);
+}
+.ns .ns-accent-own {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	font-size: 13px;
+	font-weight: 600;
+}
+.ns .ns-accent-own input {
+	width: 40px;
+	height: 30px;
+	padding: 0;
+	border: 1px solid var(--fieldline);
+	border-radius: 6px;
+	background: transparent;
+	cursor: pointer;
+}
+.ns .ns-accent-sample {
+	margin-left: auto;
+	padding: 10px 16px;
+	border-radius: 12px;
+	font-weight: 700;
+}
+
+.ns .ns-warn {
+	color: var(--warn);
+	font-weight: 600;
 }

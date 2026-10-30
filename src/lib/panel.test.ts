@@ -1,7 +1,7 @@
 import { expect } from 'chai';
 import type { RoomView } from './floorplan';
 import type { PageTile as RoomPageTile } from './roompage';
-import { Panel } from './panel';
+import { Panel, type MenuEntry, type PageView } from './panel';
 import type { WeatherView } from './weather';
 
 const ROOMS: RoomView[] = [
@@ -46,7 +46,18 @@ const WEATHER: WeatherView = {
 	days: [{ label: 'HEUTE', symbol: 5, range: '9° / 3°' }],
 };
 
-function setup(extra: { dimSaver?: number; dimActive?: number; nightWake?: number } = {}): {
+function setup(
+	extra: {
+		dimSaver?: number;
+		dimActive?: number;
+		nightWake?: number;
+		accent?: string;
+		startPage?: string;
+		getPage?: (id: string) => PageView | undefined;
+		getMenu?: () => MenuEntry[];
+		onHello?: (tft: string, model: string) => void;
+	} = {},
+): {
 	panel: Panel;
 	sent: string[][];
 	roomTaps: number[];
@@ -83,7 +94,7 @@ describe('Panel', () => {
 		await panel.handleMqtt('tele/nspanel_dev/RESULT', result('hello~0.1.0~0.1~eu~480~320'));
 		expect(sent).to.have.length(1);
 		const m = sent[0];
-		expect(m[0]).to.match(/^theme~bg=2178/);
+		expect(m[0]).to.equal('theme~64325~4226');
 		expect(m[1]).to.equal('dim~100');
 		expect(m[2]).to.match(/^time~\d\d:\d\d~/);
 		expect(m[3]).to.equal('pg~fp~HAUS~~p2');
@@ -142,7 +153,7 @@ describe('Panel', () => {
 	it('switches floors with the header tabs and taps rooms of the shown floor only', async () => {
 		const { panel, sent, roomTaps } = setup();
 		// second tab: x 180..224 on the screen, y 16..48 -> relative to the drawing area (16, 64)
-		await panel.handleMqtt('tele/nspanel_dev/RESULT', result('xy~p2~170~-32'));
+		await panel.handleMqtt('tele/nspanel_dev/RESULT', result('xy~p2~360~-32'));
 		expect(sent).to.have.length(1);
 		expect(sent[0]).to.contain('fp~hdr~HAUS~EG|OG~1');
 		expect(sent[0].filter(m => m.startsWith('fp~r~'))).to.have.length(1);
@@ -150,7 +161,7 @@ describe('Panel', () => {
 		expect(roomTaps).to.deep.equal([2]);
 		// tapping the active tab again changes nothing
 		sent.length = 0;
-		await panel.handleMqtt('tele/nspanel_dev/RESULT', result('xy~p2~170~-32'));
+		await panel.handleMqtt('tele/nspanel_dev/RESULT', result('xy~p2~360~-32'));
 		expect(sent).to.have.length(0);
 	});
 
@@ -390,5 +401,52 @@ describe('Panel night', () => {
 		await panel.setNight(true, false);
 		expect(panel.currentPage).to.equal('saver');
 		expect(sent).to.have.length(0);
+	});
+
+	const OWN: PageView = { kind: 'departures', page: { title: 'BAHN', chip: '', rows: [] } };
+
+	it('sends the accent color and uses it on the floor plan', async () => {
+		const { panel, sent } = setup({ accent: '#00FF00' });
+		await panel.sendPage();
+		expect(sent[0][0]).to.equal('theme~2016~4226');
+		expect(sent[0].some(message => message.startsWith('fp~r~') && message.includes('~2016~'))).to.equal(true);
+	});
+
+	it('starts on the page chosen in the settings', () => {
+		const { panel } = setup({ startPage: 'page:bahn', getPage: () => OWN });
+		expect(panel.currentPage).to.equal('page');
+		expect(panel.shownPage).to.equal('bahn');
+	});
+
+	it('falls back to the floor plan when the start page is gone', () => {
+		const { panel } = setup({ startPage: 'page:weg', getPage: () => undefined });
+		expect(panel.currentPage).to.equal('plan');
+	});
+
+	it('comes back to the start page after the screensaver', async () => {
+		const { panel } = setup({ startPage: 'menu', getMenu: () => [] });
+		await panel.showSaver();
+		await panel.handleMqtt('tele/nspanel_dev/RESULT', result('wake'));
+		expect(panel.currentPage).to.equal('menu');
+	});
+
+	it('goes home only from other pages and not from the screensaver', async () => {
+		const { panel, sent } = setup({ startPage: 'menu', getMenu: () => [] });
+		await panel.goHome();
+		expect(sent).to.have.length(0);
+		await panel.handleMqtt('tele/nspanel_dev/RESULT', result('nav~back'));
+		expect(panel.currentPage).to.equal('plan');
+		await panel.goHome();
+		expect(panel.currentPage).to.equal('menu');
+		await panel.showSaver();
+		await panel.goHome();
+		expect(panel.currentPage).to.equal('saver');
+	});
+
+	it('reports the versions of the hello', async () => {
+		const seen: string[] = [];
+		const { panel } = setup({ onHello: (tft, model) => seen.push(tft, model) });
+		await panel.handleMqtt('tele/nspanel_dev/RESULT', result('hello~0.2.0~0.1~eu~480~320'));
+		expect(seen).to.deep.equal(['0.2.0', 'eu']);
 	});
 });

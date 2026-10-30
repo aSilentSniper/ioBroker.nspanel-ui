@@ -18,6 +18,7 @@ export function startBridge({ port, mqtt, panel, encoding = 'utf8', log = () => 
 	const topics = {
 		send: `cmnd/${panel}/NspSend`,
 		nextion: `cmnd/${panel}/Nextion`,
+		info: `cmnd/${panel}/NspInfo`,
 		result: `tele/${panel}/RESULT`,
 		lwt: `tele/${panel}/LWT`,
 	};
@@ -25,15 +26,17 @@ export function startBridge({ port, mqtt, panel, encoding = 'utf8', log = () => 
 
 	const publishResult = obj => mqtt.publish(topics.result, JSON.stringify(obj));
 
+	const publishDriver = () => publishResult({ NspDrv: { ver: `bridge-${BRIDGE_VERSION}` } });
+
 	const writeFrame = text => {
 		log(`→ panel  ${text}`);
 		port.write(encodeFrame(text, encoding));
 	};
 
 	const onConnect = () => {
-		mqtt.subscribe([topics.send, topics.nextion]);
+		mqtt.subscribe([topics.send, topics.nextion, topics.info]);
 		mqtt.publish(topics.lwt, 'Online', { retain: true });
-		publishResult({ NspDrv: { ver: `bridge-${BRIDGE_VERSION}` } });
+		publishDriver();
 		log(`MQTT verbunden, Topics cmnd/${panel}/… und tele/${panel}/…`);
 	};
 
@@ -46,6 +49,8 @@ export function startBridge({ port, mqtt, panel, encoding = 'utf8', log = () => 
 				text.split(/\r?\n/)
 					.filter(line => line.trim())
 					.forEach(writeFrame);
+			} else if (topic === topics.info) {
+				publishDriver();
 			}
 		} catch (err) {
 			log(`Fehler in ${topic}: ${err.message}`);

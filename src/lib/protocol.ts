@@ -19,8 +19,7 @@ export type PanelEvent =
 	| { type: 'wake' }
 	| { type: 'unknown'; text: string };
 
-export const THEME_ORDER = ['bg', 'tile', 'tileAlt', 'text', 'muted', 'accent', 'ok', 'warn', 'info'] as const;
-export type ThemeRole = (typeof THEME_ORDER)[number];
+export type ThemeRole = 'bg' | 'tile' | 'tileAlt' | 'text' | 'muted' | 'accent' | 'ok' | 'warn' | 'info';
 
 export const DEFAULT_THEME: Record<ThemeRole, string> = {
 	bg: '#0F1115',
@@ -33,6 +32,12 @@ export const DEFAULT_THEME: Record<ThemeRole, string> = {
 	warn: '#FFD60A',
 	info: '#5AC8FA',
 };
+
+/** dark text and symbols on a bright accent color */
+const ON_ACCENT_DARK = '#111111';
+
+/** HMI version this adapter expects and ships; older ones get an update offer */
+export const HMI_VERSION = '0.2.0';
 
 export const WEEKDAYS = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
 const WEEKDAYS_LONG = ['SONNTAG', 'MONTAG', 'DIENSTAG', 'MITTWOCH', 'DONNERSTAG', 'FREITAG', 'SAMSTAG'];
@@ -64,12 +69,55 @@ export function hexToRgb565(hex: string): number {
 }
 
 /**
- * Builds the theme message.
+ * A usable accent color: anything but #RRGGBB becomes the standard color.
  *
- * @param theme colors by role, defaults to the standard theme
+ * @param accent color from the settings
  */
-export function themeMessage(theme: Record<ThemeRole, string> = DEFAULT_THEME): string {
-	return `theme~${THEME_ORDER.map(role => `${role}=${hexToRgb565(theme[role])}`).join('|')}`;
+export function normalizeAccent(accent: unknown): string {
+	return typeof accent === 'string' && /^#[0-9a-f]{6}$/i.test(accent.trim())
+		? accent.trim().toUpperCase()
+		: DEFAULT_THEME.accent;
+}
+
+/**
+ * Color of text and symbols on the accent color: dark on bright colors, light on dark ones.
+ *
+ * @param accent color like "#FF6B2C"
+ */
+export function onAccentColor(accent: string): string {
+	const [r, g, b] = [1, 3, 5]
+		.map(start => parseInt(accent.slice(start, start + 2), 16) / 255)
+		.map(c => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+	return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.18 ? ON_ACCENT_DARK : DEFAULT_THEME.text;
+}
+
+/**
+ * Builds the theme message: the accent color and the color of what is drawn on it.
+ *
+ * @param accent color like "#FF6B2C"
+ */
+export function themeMessage(accent: string = DEFAULT_THEME.accent): string {
+	return `theme~${hexToRgb565(accent)}~${hexToRgb565(onAccentColor(accent))}`;
+}
+
+/**
+ * Is a version older than the wanted one? Unknown versions count as older.
+ *
+ * @param version version on the panel, e.g. "0.1.2"
+ * @param wanted version the adapter ships
+ */
+export function isOlder(version: string | undefined, wanted: string): boolean {
+	const parts = (text: string): number[] => text.split('.').map(part => Number(part) || 0);
+	if (!version) {
+		return true;
+	}
+	const [have, want] = [parts(version), parts(wanted)];
+	for (let i = 0; i < Math.max(have.length, want.length); i++) {
+		if ((have[i] ?? 0) !== (want[i] ?? 0)) {
+			return (have[i] ?? 0) < (want[i] ?? 0);
+		}
+	}
+	return false;
 }
 
 /**

@@ -6,12 +6,120 @@ import {
 	floorplanMessages,
 	headerMessage,
 	hitTest,
+	nameFits,
 	parseRooms,
+	roomLabel,
+	ROOM_ON_FILL,
+	roomOnFill,
 	seamBridges,
 	tabAt,
+	titleFits,
 } from './floorplan';
 
 describe('floorplan', () => {
+	it('gives the title the space the floor tabs leave', () => {
+		expect(titleFits('A'.repeat(25), 1)).to.equal(true);
+		expect(titleFits('A'.repeat(25), 3)).to.equal(false);
+		expect(titleFits('A'.repeat(17), 3)).to.equal(true);
+		expect(titleFits('A'.repeat(30), 1)).to.equal(false);
+	});
+
+	it('knows when a name does not fit where it is written', () => {
+		expect(nameFits([[0, 0, 200, 80]], 'Kinderzimmer', false)).to.equal(true);
+		expect(nameFits([[0, 0, 80, 80]], 'Kinderzimmer', false)).to.equal(false);
+		// the wide strip takes the name when the temperature fits nowhere
+		const lshape: [number, number, number, number][] = [
+			[0, 0, 60, 60],
+			[60, 40, 200, 20],
+		];
+		expect(nameFits(lshape, 'Kinderzimmer', true)).to.equal(true);
+	});
+
+	it('draws a room without function as an outline and tells the panel to mute the text', () => {
+		const messages = floorplanMessages([
+			{
+				name: 'Bad',
+				rects: [
+					[0, 0, 100, 100],
+					[100, 0, 50, 100],
+				],
+				floor: '',
+				active: false,
+				temp: '',
+				window: false,
+				opens: 'light',
+				dim: true,
+			},
+		]);
+		expect(messages[1]).to.equal('fp~r~0~0~100~100~2178~6372~Bad~~0~0~~~1');
+		expect(messages[2]).to.equal('fp~r~100~0~50~100~2178~6372~~~0~0~~~1');
+	});
+
+	describe('text of a room', () => {
+		const FLUR: [number, number, number, number][] = [
+			[268, 116, 176, 36],
+			[168, 72, 100, 80],
+		];
+
+		it('goes where name and temperature fit, not into the wider strip', () => {
+			expect(roomLabel(FLUR, 'Flur', true)).to.deep.equal({ index: 1, temp: true });
+		});
+
+		it('goes into the largest rectangle without a temperature', () => {
+			expect(roomLabel([FLUR[0], [0, 0, 300, 40]], 'Flur', false).index).to.equal(1);
+		});
+
+		it('prefers the rectangle the name fits into over a larger narrow one', () => {
+			const rects: [number, number, number, number][] = [
+				[0, 0, 60, 200],
+				[60, 0, 180, 40],
+			];
+			expect(roomLabel(rects, 'Kinderzimmer', false).index).to.equal(1);
+		});
+
+		it('keeps the first rectangle between equals and drops a temperature that fits nowhere', () => {
+			const rects: [number, number, number, number][] = [
+				[0, 0, 100, 40],
+				[100, 0, 100, 40],
+			];
+			expect(roomLabel(rects, 'Bad', true)).to.deep.equal({ index: 0, temp: false });
+		});
+
+		it('sends the rectangle with the text first', () => {
+			const messages = floorplanMessages([
+				{
+					name: 'Flur',
+					rects: FLUR,
+					floor: '',
+					active: false,
+					temp: '21,5°',
+					window: true,
+					opens: 'light',
+				},
+			]);
+			expect(messages[1]).to.equal('fp~r~168~72~100~80~6372~8518~Flur~21,5°~0~1~');
+			expect(messages[2]).to.equal('fp~r~268~116~172~36~6372~8518~~~0~0~');
+		});
+	});
+
+	it('keeps the fill of the design and darkens other accent colors', () => {
+		expect(roomOnFill('#FF6B2C')).to.equal(ROOM_ON_FILL);
+		expect(roomOnFill('#00FF00')).to.equal('#0C4111');
+	});
+
+	it('draws lit rooms in the accent color', () => {
+		const room = {
+			name: 'A',
+			rects: [[0, 0, 100, 100]] as [number, number, number, number][],
+			floor: '',
+			active: true,
+			temp: '',
+			window: false,
+			opens: 'light' as const,
+		};
+		expect(floorplanMessages([room], '#00FF00')[1]).to.contain('~2016~');
+	});
+
 	it('uses the default plan for empty settings', () => {
 		expect(parseRooms('  ').rooms).to.equal(DEFAULT_ROOMS);
 	});
@@ -173,11 +281,14 @@ describe('floorplan', () => {
 
 	it('builds the header and finds its tabs', () => {
 		expect(headerMessage('HAUS', ['EG', 'OG', 'DG', 'X'], 1)).to.equal('fp~hdr~HAUS~EG|OG|DG~1');
-		expect(tabAt(140, 30, 2)).to.equal(0);
-		expect(tabAt(190, 30, 2)).to.equal(1);
-		expect(tabAt(190, 30, 1)).to.equal(-1);
-		expect(tabAt(140, 60, 2)).to.equal(-1);
-		expect(tabAt(300, 30, 2)).to.equal(-1);
+		expect(tabAt(330, 30, 2)).to.equal(0);
+		expect(tabAt(380, 30, 2)).to.equal(1);
+		expect(tabAt(380, 30, 1)).to.equal(0);
+		expect(tabAt(330, 30, 1)).to.equal(-1);
+		expect(tabAt(270, 30, 3)).to.equal(0);
+		expect(tabAt(380, 30, 3)).to.equal(2);
+		expect(tabAt(330, 60, 2)).to.equal(-1);
+		expect(tabAt(200, 30, 2)).to.equal(-1);
 	});
 
 	it('shows temperature only in rooms with enough space and marks lit rooms', () => {

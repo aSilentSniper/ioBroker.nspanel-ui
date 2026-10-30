@@ -1,0 +1,228 @@
+/* eslint-disable jsdoc/require-jsdoc -- self-explanatory types */
+// Several panels in one instance: every panel has its own entry and chooses per area
+// whether it uses the shared settings or keeps own ones.
+
+/** areas a panel can share or keep for itself */
+export const PANEL_GROUPS = {
+	plan: { label: 'Grundriss', keys: ['rooms', 'floors', 'planTitle'] },
+	pages: { label: 'Seiten', keys: ['pages'] },
+	display: {
+		label: 'Anzeige',
+		keys: ['accent', 'saverTimeout', 'dimActive', 'dimSaver', 'nightOff', 'nightFrom', 'nightTo', 'nightWake'],
+	},
+	weather: {
+		label: 'Wetter',
+		keys: [
+			'weatherSource',
+			'weatherInstance',
+			'weatherTempId',
+			'weatherIconId',
+			'weatherTextId',
+			'weatherFeelsId',
+			'weatherWindId',
+			'weatherWindUnit',
+			'weatherDays',
+		],
+	},
+} as const;
+
+export type PanelGroup = keyof typeof PANEL_GROUPS;
+export const GROUP_NAMES = Object.keys(PANEL_GROUPS) as PanelGroup[];
+
+/** settings as a plain object: the native part of the adapter config */
+export type Native = Record<string, any>;
+
+/** one panel of the instance */
+export interface PanelEntry {
+	/** stable id, part of the datapoint path */
+	id: string;
+	name: string;
+	/** Tasmota topic */
+	topic: string;
+	/** where the panel starts: "plan", "menu" or "page:<id>" */
+	startPage: string;
+	/** back to the start page after that many seconds without touch, 0 = never */
+	homeAfter: number;
+	/** relay a button switches: none, 1 or 2 */
+	button1Target: string;
+	button2Target: string;
+	/** press that switches it: single, double or long */
+	button1Gesture: string;
+	button2Gesture: string;
+	/** foreign state a button toggles, empty = none */
+	button1State: string;
+	button2State: string;
+	/** own settings by area; an area that is missing uses the shared settings */
+	own: Partial<Record<PanelGroup, Native>>;
+}
+
+const DEFAULT_TOPIC = 'nspanel_dev';
+
+/**
+ * Datapoint path of a panel.
+ *
+ * @param id panel id
+ */
+export function panelPath(id: string): string {
+	return `panels.${id}`;
+}
+
+function entryOf(data: Partial<PanelEntry> & { id: string }): PanelEntry {
+	return {
+		name: data.id,
+		topic: '',
+		startPage: 'plan',
+		homeAfter: 0,
+		button1Target: 'none',
+		button2Target: 'none',
+		button1Gesture: 'single',
+		button2Gesture: 'single',
+		button1State: '',
+		button2State: '',
+		own: {},
+		...data,
+	};
+}
+
+/**
+ * The panels of the instance. Settings from before the panel list become the first panel.
+ *
+ * @param native adapter settings
+ */
+export function panelsOf(native: Native): PanelEntry[] {
+	if (Array.isArray(native.panels) && native.panels.length > 0) {
+		return (native.panels as PanelEntry[]).filter(panel => !!panel?.id).map(entryOf);
+	}
+	return [
+		entryOf({
+			id: 'panel1',
+			name: 'Panel 1',
+			topic: native.panelTopic || DEFAULT_TOPIC,
+			button1Target: native.button1Target ?? 'none',
+			button2Target: native.button2Target ?? 'none',
+			button1Gesture: native.button1Gesture ?? 'single',
+			button2Gesture: native.button2Gesture ?? 'single',
+			button1State: native.button1State ?? '',
+			button2State: native.button2State ?? '',
+		}),
+	];
+}
+
+/**
+ * Area a setting belongs to.
+ *
+ * @param attr name of the setting
+ */
+export function groupOf(attr: string): PanelGroup | undefined {
+	return GROUP_NAMES.find(group => (PANEL_GROUPS[group].keys as readonly string[]).includes(attr));
+}
+
+/**
+ * Settings as one panel sees them: the shared ones, covered by what it keeps for itself.
+ *
+ * @param native adapter settings
+ * @param panel the panel
+ */
+export function settingsFor(native: Native, panel: PanelEntry): Native {
+	return Object.assign({}, native, ...GROUP_NAMES.map(group => panel.own[group] ?? {}));
+}
+
+/**
+ * Turns own settings of an area on or off. On starts with a copy of the shared settings, off forgets them.
+ *
+ * @param native adapter settings
+ * @param panel the panel
+ * @param group the area
+ * @param on keep own settings
+ */
+export function withOwnGroup(native: Native, panel: PanelEntry, group: PanelGroup, on: boolean): PanelEntry {
+	const own = { ...panel.own };
+	delete own[group];
+	if (on) {
+		const copy: Native = {};
+		for (const key of PANEL_GROUPS[group].keys) {
+			if (native[key] !== undefined) {
+				copy[key] = JSON.parse(JSON.stringify(native[key]));
+			}
+		}
+		own[group] = copy;
+	}
+	return { ...panel, own };
+}
+
+/**
+ * Sorts changed settings to where they are stored: the area the panel keeps for itself, or the shared settings.
+ *
+ * @param panels all panels
+ * @param panelId the panel being edited, undefined for the shared settings
+ * @param entries changed settings
+ * @returns changes for the native settings, the panel list comes along if it changed
+ */
+export function routeChanges(
+	panels: PanelEntry[],
+	panelId: string | undefined,
+	entries: [string, any][],
+): [string, any][] {
+	const panel = panels.find(entry => entry.id === panelId);
+	const shared: [string, any][] = [];
+	const own: Partial<Record<PanelGroup, Native>> = { ...panel?.own };
+	let touched = false;
+	for (const [attr, value] of entries) {
+		const group = groupOf(attr);
+		if (group && own[group]) {
+			own[group] = { ...own[group], [attr]: value };
+			touched = true;
+		} else {
+			shared.push([attr, value]);
+		}
+	}
+	if (!touched || !panel) {
+		return shared;
+	}
+	return [...shared, ['panels', panels.map(entry => (entry.id === panel.id ? { ...entry, own } : entry))]];
+}
+
+/**
+ * First unused panel id.
+ *
+ * @param panels all panels
+ */
+export function nextPanelId(panels: PanelEntry[]): string {
+	let number = 1;
+	while (panels.some(panel => panel.id === `panel${number}`)) {
+		number++;
+	}
+	return `panel${number}`;
+}
+
+/**
+ * A new panel: empty, or a copy of another one without its topic.
+ *
+ * @param panels all panels
+ * @param from panel to copy
+ */
+export function newPanel(panels: PanelEntry[], from?: PanelEntry): PanelEntry {
+	const id = nextPanelId(panels);
+	return from
+		? { ...entryOf(JSON.parse(JSON.stringify(from))), id, name: `${from.name} Kopie`, topic: '' }
+		: entryOf({ id, name: `Panel ${panels.length + 1}` });
+}
+
+/**
+ * Panels that cannot run: a missing topic or one that an earlier panel already uses.
+ *
+ * @param panels all panels
+ * @returns message by panel id
+ */
+export function panelProblems(panels: PanelEntry[]): Record<string, string> {
+	const problems: Record<string, string> = {};
+	panels.forEach((panel, index) => {
+		if (!panel.topic.trim()) {
+			problems[panel.id] = 'Topic fehlt';
+		} else if (panels.slice(0, index).some(other => other.topic === panel.topic)) {
+			// the first one with this topic keeps running
+			problems[panel.id] = 'Topic wird schon benutzt';
+		}
+	});
+	return problems;
+}

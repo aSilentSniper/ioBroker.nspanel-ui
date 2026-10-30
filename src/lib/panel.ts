@@ -92,6 +92,12 @@ export interface PanelOptions {
 	nightWake?: number;
 	/** the user touched the panel (restarts the idle timer) */
 	onActivity?: () => void;
+	/** accent color like "#FF6B2C" */
+	accent?: string;
+	/** where the panel starts and comes back to: "plan", "menu" or "page:<id>" */
+	startPage?: string;
+	/** the panel said hello: versions of its display software */
+	onHello?: (tftVersion: string, model: string) => void;
 	log?: {
 		debug(msg: string): void;
 		warn(msg: string): void;
@@ -121,6 +127,40 @@ export class Panel {
 	/** @param options connections to the outside world */
 	public constructor(options: PanelOptions) {
 		this.options = options;
+		this.openStart();
+	}
+
+	/** Goes to the start page; a start page that no longer exists falls back to the floor plan. */
+	private openStart(): void {
+		const start = this.options.startPage ?? 'plan';
+		if (start === 'menu') {
+			this.page = 'menu';
+		} else if (start.startsWith('page:') && this.options.getPage?.(start.slice(5))) {
+			this.openPage(start.slice(5), 'plan');
+		} else {
+			this.page = 'plan';
+		}
+	}
+
+	/** is the panel on its start page? */
+	private get atStart(): boolean {
+		const start = this.options.startPage ?? 'plan';
+		return this.page === 'page' ? start === `page:${this.ownPage}` : this.page === start;
+	}
+
+	/** Comes back to the start page (nobody used the panel for a while). */
+	public async goHome(): Promise<void> {
+		if (this.page !== 'saver' && !this.atStart) {
+			this.openStart();
+			await this.sendPage();
+		}
+	}
+
+	private planMessages(): string[] {
+		return floorplanMessages(
+			this.roomsOnFloor().map(entry => entry.room),
+			this.options.accent,
+		);
 	}
 
 	/** topics the owner has to subscribe to */
@@ -200,6 +240,7 @@ export class Panel {
 		switch (event.type) {
 			case 'hello':
 				this.options.log?.debug(`hello from panel (tft ${event.tftVersion}, proto ${event.protoVersion})`);
+				this.options.onHello?.(event.tftVersion, event.model);
 				// start-up, retry and online messages come in bursts: one page is enough
 				if (this.sendPageAllowed()) {
 					await this.sendPage();
@@ -207,7 +248,7 @@ export class Panel {
 				break;
 			case 'wake':
 				if (this.page === 'saver' && !this.sleeping) {
-					this.page = 'plan';
+					this.openStart();
 					await this.sendPage();
 				}
 				break;
@@ -218,7 +259,7 @@ export class Panel {
 				}
 				if (this.page === 'saver') {
 					// any touch ends the screensaver (the same full-screen hotspot sends it)
-					this.page = 'plan';
+					this.openStart();
 					await this.sendPage();
 				} else if (this.page === 'plan' && event.page === PLAN_PAGE_ID) {
 					await this.handlePlanTap(event.x + PLAN_LEFT - PLAN_ORIGIN, event.y);
@@ -231,7 +272,10 @@ export class Panel {
 				}
 				break;
 			case 'nav':
-				if (this.page !== 'saver' && (event.direction === 'home' || event.direction === 'back')) {
+				if (this.page !== 'saver' && event.direction === 'home') {
+					this.openStart();
+					await this.sendPage();
+				} else if (this.page !== 'saver' && event.direction === 'back') {
 					this.page = 'plan';
 					await this.sendPage();
 				}
@@ -454,7 +498,7 @@ export class Panel {
 		if (this.page === 'saver') {
 			// the time must come after the page switch, the panel only draws it on the screensaver
 			await this.send([
-				themeMessage(),
+				themeMessage(this.options.accent),
 				dimMessage(this.night ? 0 : (this.options.dimSaver ?? 20)),
 				pageMessage('saver', '', '', SAVER_PAGE_ID),
 				timeMessage(new Date()),
@@ -465,7 +509,7 @@ export class Panel {
 		if (this.page === 'menu') {
 			const [header, ...content] = this.menuMessages();
 			await this.send([
-				themeMessage(),
+				themeMessage(this.options.accent),
 				dimMessage(this.options.dimActive ?? 100),
 				timeMessage(new Date()),
 				pageMessage('fp', 'SEITEN', '', ROOM_PAGE_ID),
@@ -479,7 +523,7 @@ export class Panel {
 			const view = this.options.getPage?.(this.ownPage);
 			if (view) {
 				await this.send([
-					themeMessage(),
+					themeMessage(this.options.accent),
 					dimMessage(this.options.dimActive ?? 100),
 					timeMessage(new Date()),
 					pageMessage('fp', view.page.title, '', ROOM_PAGE_ID),
@@ -495,7 +539,7 @@ export class Panel {
 			const page = this.options.getRoomPage?.(this.room);
 			if (page) {
 				await this.send([
-					themeMessage(),
+					themeMessage(this.options.accent),
 					dimMessage(this.options.dimActive ?? 100),
 					timeMessage(new Date()),
 					pageMessage('fp', page.title, '', ROOM_PAGE_ID),
@@ -510,9 +554,9 @@ export class Panel {
 		const floors = this.floors();
 		this.floor = Math.min(this.floor, floors.length - 1);
 		const title = this.options.planTitle ?? 'HAUS';
-		const plan = floorplanMessages(this.roomsOnFloor().map(entry => entry.room));
+		const plan = this.planMessages();
 		await this.send([
-			themeMessage(),
+			themeMessage(this.options.accent),
 			dimMessage(this.options.dimActive ?? 100),
 			timeMessage(new Date()),
 			pageMessage('fp', title, '', PLAN_PAGE_ID),
@@ -528,13 +572,7 @@ export class Panel {
 			// a room starts with the rectangle that carries its name; seams and further rectangles belong to it
 			const isFirstRect = (message: string): boolean =>
 				message.startsWith('fp~r~') && (message.split('~')[8] ?? '') !== '';
-			await this.sendScreen(
-				`plan:${this.floor}`,
-				[],
-				floorplanMessages(this.roomsOnFloor().map(entry => entry.room)),
-				true,
-				isFirstRect,
-			);
+			await this.sendScreen(`plan:${this.floor}`, [], this.planMessages(), true, isFirstRect);
 		}
 	}
 

@@ -13,7 +13,14 @@ declare global {
 			mqttUrl: string;
 			mqttUser: string;
 			mqttPassword: string;
-			panelTopic: string;
+			/** the panels of this instance */
+			panels: import('./panelconfig').PanelEntry[];
+			/** own address for updates, empty = find it out */
+			updateHost: string;
+			/** TCP port the panels fetch updates from */
+			updatePort: number;
+			/** accent color like #FF6B2C */
+			accent: string;
 			rooms: string;
 			pages: string;
 			/** floor names, e.g. EG, OG */
@@ -31,15 +38,6 @@ declare global {
 			nightTo: string;
 			/** seconds a touch wakes the panel at night, 0 = never */
 			nightWake: number;
-			/** relay a button switches: none, 1 or 2 */
-			button1Target: string;
-			button2Target: string;
-			/** press that switches it: single, double or long */
-			button1Gesture: string;
-			button2Gesture: string;
-			/** foreign state a button toggles, empty = none */
-			button1State: string;
-			button2State: string;
 			/** key of WEATHER_PRESETS or "custom" */
 			weatherSource: string;
 			weatherInstance: number;

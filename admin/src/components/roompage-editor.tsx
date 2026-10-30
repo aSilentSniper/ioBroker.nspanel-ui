@@ -23,7 +23,7 @@ interface Props {
 	) => React.ReactNode;
 }
 
-const C = DEFAULT_THEME;
+const C = { ...DEFAULT_THEME, accent: 'var(--panel-accent)' };
 
 const HINTS: Record<TileType, string> = {
 	light: 'Lampen (boolean). Antippen schaltet alle.',
@@ -226,8 +226,8 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 								const entry = tileAt(i);
 								const view = entry ? preview(entry) : undefined;
 								const fill = view?.active ? C.accent : C.tile;
-								const ink = view?.active ? '#111' : C.text;
-								const sub = view?.active ? '#111' : C.muted;
+								const ink = view?.active ? 'var(--panel-on-accent)' : C.text;
+								const sub = view?.active ? 'var(--panel-on-accent)' : C.muted;
 								const roleColor =
 									view?.role === 'accent' && !view.active
 										? C.accent

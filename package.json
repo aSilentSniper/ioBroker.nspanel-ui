@@ -59,6 +59,8 @@
     "admin/build/",
     "build/",
     "www/",
+    "hmi/nspanel-ui.tft",
+    "berry/nspanel-ui.be",
     "io-package.json",
     "LICENSE"
   ],

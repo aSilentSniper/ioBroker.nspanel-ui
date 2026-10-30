@@ -47,7 +47,7 @@ interface Props {
 	demo?: boolean;
 }
 
-const C = DEFAULT_THEME;
+const C = { ...DEFAULT_THEME, accent: 'var(--panel-accent)' };
 
 const TYPE_INFO: Record<PageType, { label: string; sub: string; kind: string }> = {
 	tiles: { label: 'Kachelseite', sub: '3 × 2 freie Plätze', kind: 'Kachelseite' },

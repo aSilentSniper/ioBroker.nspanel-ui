@@ -3,6 +3,8 @@ import {
 	clean,
 	dimMessage,
 	hexToRgb565,
+	normalizeAccent,
+	onAccentColor,
 	pageMessage,
 	parseEvent,
 	parseResult,
@@ -18,10 +20,21 @@ describe('protocol', () => {
 		expect(() => hexToRgb565('rot')).to.throw();
 	});
 
-	it('builds the theme line from the spec', () => {
-		expect(themeMessage()).to.equal(
-			'theme~bg=2178|tile=6372|tileAlt=8518|text=63390|muted=42359|accent=64325|ok=13867|warn=65185|info=24159',
-		);
+	it('builds the theme line: accent and the color on it', () => {
+		expect(themeMessage()).to.equal('theme~64325~4226');
+		expect(themeMessage('#0000FF')).to.equal(`theme~31~${hexToRgb565('#F2F3F5')}`);
+	});
+
+	it('chooses dark or light on the accent color', () => {
+		expect(onAccentColor('#FF6B2C')).to.equal('#111111');
+		expect(onAccentColor('#FFD60A')).to.equal('#111111');
+		expect(onAccentColor('#1E3A8A')).to.equal('#F2F3F5');
+	});
+
+	it('accepts only real colors as accent', () => {
+		expect(normalizeAccent(' #00ff88 ')).to.equal('#00FF88');
+		expect(normalizeAccent('rot')).to.equal('#FF6B2C');
+		expect(normalizeAccent(undefined)).to.equal('#FF6B2C');
 	});
 
 	it('replaces separators in user text', () => {

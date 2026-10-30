@@ -2,14 +2,17 @@ import React, { useEffect, useRef, useState } from 'react';
 import { DEFAULT_THEME } from '../../../src/lib/protocol';
 import {
 	BORDER,
+	fitRect,
+	nameFits,
 	PLAN_HEIGHT,
 	PLAN_WIDTH,
+	roomLabel,
 	seamBridges,
 	type Rect,
 	type RoomConfig,
 	type RoomOpens,
 } from '../../../src/lib/floorplan';
-import { opensOf, tilesOf } from '../../../src/lib/roompage';
+import { opensOf, roomHasFunction, tilesOf } from '../../../src/lib/roompage';
 import { iconOf, PAGE_ICON_PATHS, type PageConfig } from '../../../src/lib/pages';
 import RoomPageEditor from './roompage-editor';
 import {
@@ -58,13 +61,13 @@ interface Props {
 
 const COLORS = {
 	bg: DEFAULT_THEME.bg,
-	on: DEFAULT_THEME.accent,
+	on: 'var(--panel-accent)',
 	off: '#2B303A',
 	border: '#5B6577',
 	text: DEFAULT_THEME.text,
 	muted: DEFAULT_THEME.muted,
 	select: '#3b82f6',
-	attention: DEFAULT_THEME.accent,
+	attention: 'var(--panel-accent)',
 };
 
 /**
@@ -316,8 +319,18 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 								// a tile of a page: the trash page "needs attention" in the preview
 								const attention = !!target && preview && target.type === 'trash';
 								const on = target ? attention : preview && !!r.stateId;
-								const fill = on ? (target ? COLORS.attention : COLORS.on) : COLORS.off;
-								const [rx, ry, rw, rh] = r.rects[0];
+								const dim = !target && !roomHasFunction(r);
+								const fill = dim
+									? COLORS.bg
+									: on
+										? target
+											? COLORS.attention
+											: COLORS.on
+										: COLORS.off;
+								// as on the panel: cut at the visible edge
+								const shown = r.rects.map(fitRect);
+								const label = roomLabel(shown, r.name, !!r.tempId);
+								const [rx, ry, rw, rh] = shown[label.index];
 								const status = target
 									? target.type === 'trash'
 										? 'morgen: Gelber Sack'
@@ -327,7 +340,7 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 								const inkMuted = attention ? '#111111' : COLORS.muted;
 								return (
 									<g key={r.id + i}>
-										{r.rects.map(([x, y, w, h], j) => (
+										{shown.map(([x, y, w, h], j) => (
 											<rect
 												key={`b${j}`}
 												data-testid={`rect-${i}-${j}`}
@@ -335,10 +348,10 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 												y={y}
 												width={w}
 												height={h}
-												fill={COLORS.border}
+												fill={dim ? COLORS.off : COLORS.border}
 											/>
 										))}
-										{r.rects.map(([x, y, w, h], j) => (
+										{shown.map(([x, y, w, h], j) => (
 											<rect
 												key={`f${j}`}
 												x={x + BORDER}
@@ -348,7 +361,7 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 												fill={fill}
 											/>
 										))}
-										{seamBridges(r.rects).map(([x, y, w, h], j) => (
+										{seamBridges(shown).map(([x, y, w, h], j) => (
 											<rect
 												key={`s${j}`}
 												x={x}
@@ -406,24 +419,23 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 										)}
 										{!target && (
 											<text
-												x={r.rects[0][0] + r.rects[0][2] / 2}
-												y={r.rects[0][1] + 18}
-												textAnchor="middle"
-												fontSize={12}
+												x={rx + 8}
+												y={ry + 24}
+												fontSize={17}
 												fontWeight={700}
-												fill={COLORS.text}
+												fill={dim ? COLORS.muted : COLORS.text}
 												style={{ pointerEvents: 'none' }}
 											>
 												{r.name}
 											</text>
 										)}
-										{!target && r.tempId && (
+										{!target && label.temp && (
 											<text
-												x={r.rects[0][0] + r.rects[0][2] / 2}
-												y={r.rects[0][1] + 34}
-												textAnchor="middle"
-												fontSize={11}
-												fill={COLORS.muted}
+												x={rx + 8}
+												y={ry + rh - 12}
+												fontSize={24}
+												fontWeight={600}
+												fill={dim ? COLORS.muted : COLORS.text}
 												style={{ pointerEvents: 'none' }}
 											>
 												21,5°
@@ -491,7 +503,18 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 									value={room.name}
 									onChange={e => onChange(patchRoom(rooms, index, { name: e.target.value }))}
 								/>
+								{!nameFits(room.rects, room.name, !!room.tempId) && (
+									<small className="ns-warn">
+										⚠ Zu lang für diese Kachel, wird auf dem Panel abgeschnitten.
+									</small>
+								)}
 							</label>
+							{!roomHasFunction(room) && !opensOf(room).startsWith('page:') && (
+								<p className="ns-hint">
+									Keine Funktion: Tippen bewirkt nichts, die Kachel erscheint auf dem Panel
+									abgedunkelt. Licht-Datenpunkt, Kacheln oder eine Seite festlegen.
+								</p>
+							)}
 							{room.rects.length > 1 && (
 								<div className="ns-chips">
 									{room.rects.map((_, j) => (
@@ -671,12 +694,25 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 										data-testid={`room-${i}`}
 										onClick={() => setSelected({ room: i, rect: 0 })}
 									>
-										{r.name || '—'}
+										<span>
+											{!nameFits(r.rects, r.name, !!r.tempId) && (
+												<span
+													className="ns-warn"
+													title="Name zu lang, wird auf dem Panel abgeschnitten"
+												>
+													⚠{' '}
+												</span>
+											)}
+											{r.name || '—'}
+										</span>
 										<small>
 											{[
 												r.stateId && 'Licht',
 												r.tempId && 'Temp.',
 												r.windowIds?.length && 'Fenster',
+												!roomHasFunction(r) &&
+													!opensOf(r).startsWith('page:') &&
+													'keine Funktion',
 											]
 												.filter(Boolean)
 												.join(' · ')}

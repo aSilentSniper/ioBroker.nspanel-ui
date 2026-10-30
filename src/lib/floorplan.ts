@@ -84,13 +84,22 @@ export interface RoomView {
 	opens: RoomOpens;
 	/** tile of a page: symbol number 0..6, status text; `active` then means "needs attention" (orange) */
 	page?: { icon: number; status: string };
+	/** a tap does nothing here: drawn as an outline with muted text */
+	dim?: boolean;
 }
 
 /** fill of a room with the light on (dark orange) */
 export const ROOM_ON_FILL = '#3A2A14';
+/** share of the accent color in the fill of a lit room */
+const ROOM_ON_SHARE = 0.2;
 /** smallest room that has space for the temperature */
 const TEMP_MIN_WIDTH = 72;
 const TEMP_MIN_HEIGHT = 64;
+/** rough width of a name on the panel: per character, and the margins of the rectangle */
+const NAME_CHAR_WIDTH = 11;
+const NAME_MARGIN = 16;
+/** rough width of a character of the title in the header */
+const TITLE_CHAR_WIDTH = 13;
 
 export const DEFAULT_ROOMS: RoomConfig[] = [
 	{
@@ -307,10 +316,32 @@ export function headerMessage(title: string, floors: string[], active: number): 
 	return `fp~hdr~${clean(title)}~${floors.slice(0, MAX_FLOORS).map(clean).join('|')}~${active}`;
 }
 
-/** screen position of the floor tabs (see the HMI): x = TAB_X + index * TAB_STEP, width TAB_WIDTH, y 16..48 */
-export const TAB_X = 128;
-export const TAB_STEP = 52;
-export const TAB_WIDTH = 44;
+/** floor tabs stand right-aligned before the menu button (see the HMI): last tab at TAB_LAST_X, y 16..48 */
+const TAB_LAST_X = 364;
+const TAB_STEP = 52;
+const TAB_WIDTH = 44;
+/** free space between the left edge of the title and the first tab */
+const TITLE_MARGIN = 28;
+
+/**
+ * Screen x of a floor tab.
+ *
+ * @param index tab number
+ * @param count number of tabs
+ */
+function tabLeft(index: number, count: number): number {
+	return TAB_LAST_X - (Math.min(count, MAX_FLOORS) - 1 - index) * TAB_STEP;
+}
+
+/**
+ * Does the title fit into the header? (the more floors, the less space it has)
+ *
+ * @param title text on the left
+ * @param floors number of floors
+ */
+export function titleFits(title: string, floors: number): boolean {
+	return title.length * TITLE_CHAR_WIDTH <= tabLeft(0, Math.max(1, floors)) - TITLE_MARGIN;
+}
 
 /**
  * Which floor tab a screen position hits.
@@ -325,7 +356,7 @@ export function tabAt(x: number, y: number, count: number): number {
 		return -1;
 	}
 	for (let i = 0; i < Math.min(count, MAX_FLOORS); i++) {
-		const left = TAB_X + i * TAB_STEP;
+		const left = tabLeft(i, count);
 		if (x >= left - 4 && x < left + TAB_WIDTH + 4) {
 			return i;
 		}
@@ -348,28 +379,88 @@ export function fitRect(rect: Rect): Rect {
 	return [x, y, Math.max(1, Math.min(rect[2], PLAN_WIDTH - x)), Math.max(1, Math.min(rect[3], PLAN_HEIGHT - y))];
 }
 
-export function floorplanMessages(rooms: RoomView[]): string[] {
+/**
+ * Fill of a lit room: a dark shade of the accent color.
+ *
+ * @param accent color like "#FF6B2C"
+ */
+export function roomOnFill(accent: string): string {
+	if (accent.toUpperCase() === DEFAULT_THEME.accent) {
+		return ROOM_ON_FILL;
+	}
+	const mix = [1, 3, 5].map(start => {
+		const part = parseInt(accent.slice(start, start + 2), 16);
+		const back = parseInt(DEFAULT_THEME.bg.slice(start, start + 2), 16);
+		return Math.round(back + (part - back) * ROOM_ON_SHARE)
+			.toString(16)
+			.padStart(2, '0');
+	});
+	return `#${mix.join('').toUpperCase()}`;
+}
+
+/**
+ * Where the text of a room goes: the rectangle with the most space for it. A rectangle that holds name and
+ * temperature wins, then one that holds the name, between equals the larger one.
+ *
+ * @param rects rectangles of the room
+ * @param name name of the room
+ * @param hasTemp the room shows a temperature
+ * @returns index of the rectangle, and whether the temperature fits into it
+ */
+export function roomLabel(rects: Rect[], name: string, hasTemp: boolean): { index: number; temp: boolean } {
+	const fitsTemp = ([, , w, h]: Rect): boolean => w >= TEMP_MIN_WIDTH && h >= TEMP_MIN_HEIGHT;
+	const fitsName = ([, , w]: Rect): boolean => w >= name.length * NAME_CHAR_WIDTH + NAME_MARGIN;
+	const score = (rect: Rect): number[] => [
+		fitsName(rect) && (!hasTemp || fitsTemp(rect)) ? 1 : 0,
+		fitsName(rect) ? 1 : 0,
+		rect[2] * rect[3],
+	];
+	let index = 0;
+	rects.forEach((rect, i) => {
+		const [a, b] = [score(rect), score(rects[index])];
+		const first = a.findIndex((value, part) => value !== b[part]);
+		if (first >= 0 && a[first] > b[first]) {
+			index = i;
+		}
+	});
+	return { index, temp: hasTemp && fitsTemp(rects[index]) };
+}
+
+/**
+ * Does the name of a room fit where it is written?
+ *
+ * @param rects rectangles of the room
+ * @param name name of the room
+ * @param hasTemp the room shows a temperature
+ */
+export function nameFits(rects: Rect[], name: string, hasTemp: boolean): boolean {
+	const fitted = rects.map(fitRect);
+	return fitted[roomLabel(fitted, name, hasTemp).index][2] >= name.length * NAME_CHAR_WIDTH + NAME_MARGIN;
+}
+
+export function floorplanMessages(rooms: RoomView[], accent: string = DEFAULT_THEME.accent): string[] {
 	const idle = hexToRgb565(DEFAULT_THEME.tile);
-	const lit = hexToRgb565(ROOM_ON_FILL);
+	const lit = hexToRgb565(roomOnFill(accent));
 	const idleBorder = hexToRgb565(DEFAULT_THEME.tileAlt);
-	const litBorder = hexToRgb565(DEFAULT_THEME.accent);
+	const litBorder = hexToRgb565(accent);
 	const messages = ['fp~clr'];
 	for (const room of rooms) {
 		const pageTile = room.page !== undefined;
-		const fill = room.active ? (pageTile ? litBorder : lit) : idle;
-		const border = room.active ? litBorder : idleBorder;
-		room.rects.forEach((rect, index) => {
-			// rooms drawn for the old, wider area are cut at the visible edge
-			const [x, y, w, h] = fitRect(rect);
-			// name, temperature and the dots only on the first rectangle
+		const fill = room.dim ? hexToRgb565(DEFAULT_THEME.bg) : room.active ? (pageTile ? litBorder : lit) : idle;
+		const border = room.dim ? idle : room.active ? litBorder : idleBorder;
+		// rooms drawn for the old, wider area are cut at the visible edge
+		const rects = room.rects.map(fitRect);
+		const label = roomLabel(rects, room.name, room.temp !== '');
+		// the panel writes name, temperature and the dots into the first rectangle it gets
+		const ordered = [rects[label.index], ...rects.filter((_, index) => index !== label.index)];
+		ordered.forEach(([x, y, w, h], index) => {
 			const first = index === 0;
 			const name = first ? clean(room.name) : '';
-			const roomsize = room.rects[0];
-			const temp =
-				first && roomsize[2] >= TEMP_MIN_WIDTH && roomsize[3] >= TEMP_MIN_HEIGHT ? clean(room.temp) : '';
+			const temp = first && label.temp ? clean(room.temp) : '';
 			const light = first && room.active ? 1 : 0;
 			const window = first && room.window ? 1 : 0;
-			const tail = first && room.page ? `${room.page.icon + 1}~${clean(room.page.status)}` : '';
+			const dim = room.dim ? '~~1' : '';
+			const tail = first && room.page ? `${room.page.icon + 1}~${clean(room.page.status)}` : dim;
 			messages.push(`fp~r~${x}~${y}~${w}~${h}~${fill}~${border}~${name}~${temp}~${light}~${window}~${tail}`);
 		});
 		for (const [x, y, w, h] of seamBridges(room.rects)) {

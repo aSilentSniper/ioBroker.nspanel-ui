@@ -4,6 +4,7 @@ import {
 	buildRoomPage,
 	buildTile,
 	opensOf,
+	roomHasFunction,
 	roomHeaderMessage,
 	roomTapAt,
 	roomTileMessage,
@@ -135,5 +136,16 @@ describe('room page places', () => {
 		});
 		expect(roomTapAt(page.tiles, tileRect(5)[0] + 20, tileRect(5)[1] + 20)).to.equal(undefined);
 		expect(roomTileMessage(4, page.tiles[0])).to.match(/^rm~t~4~/);
+	});
+});
+
+describe('roomHasFunction', () => {
+	it('needs a light, tiles or something the room page shows', () => {
+		const room: RoomConfig = { id: 'a', name: 'A', rects: [] };
+		expect(roomHasFunction(room)).to.equal(false);
+		expect(roomHasFunction({ ...room, tempId: 'x.y' })).to.equal(false);
+		expect(roomHasFunction({ ...room, stateId: 'x.y' })).to.equal(true);
+		expect(roomHasFunction({ ...room, windowIds: ['x.y'] })).to.equal(true);
+		expect(roomHasFunction({ ...room, tiles: [{ type: 'value', id: 'x.y' }] })).to.equal(true);
 	});
 });

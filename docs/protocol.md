@@ -68,7 +68,7 @@ Startet nur der Adapter neu, fragt er alle Panels mit `ping` an; ein Panel antwo
 
 ## Theme und Farben
 
-`theme~bg=2178|tile=6372|tileAlt=8518|text=63390|muted=42359|accent=64325|ok=13867|warn=65185|info=24159`
+`theme~<akzent>~<aufAkzent>`: Akzentfarbe und die Farbe von Text und Symbolen darauf, beide als RGB565, z. B. `theme~64325~4226`. Die Akzentfarbe ist im Admin wählbar, `aufAkzent` berechnet der Adapter aus der Helligkeit (dunkel auf hellen, hell auf dunklen Farben). Die übrigen Farben stehen fest in `hmi/src/Program.s`:
 
 | Rolle | Verwendung | Standard (Hex) |
 | --- | --- | --- |
@@ -122,9 +122,9 @@ Der Adapter schickt `pg~saver~~~p3`, danach `time` und die Wetterdaten. `time` z
 
 Mehrere Etagen, jeweils eine Zeichenfläche (448 × 244 ab x 16, y 64). Der Adapter sendet immer nur die Räume der gezeigten Etage.
 
-- `fp~hdr~<titel>~<etagen, mit | getrennt>~<aktive>` Kopfzeile: Titel, Etagen-Reiter (bis 3) und Legende.
+- `fp~hdr~<titel>~<etagen, mit | getrennt>~<aktive>` Kopfzeile: Titel und Etagen-Reiter (bis 3), die Reiter stehen rechtsbündig vor dem Menü-Knopf.
 - `fp~clr` leert die Zeichenfläche.
-- `fp~r~<x>~<y>~<b>~<h>~<füllung>~<rand>~<name>~<temperatur>~<licht>~<fenster>~` zeichnet ein Rechteck eines Raums. Name, Temperatur und die Punkte stehen nur beim ersten Rechteck eines Raums. Licht an = braune Füllung, oranger Rand und oranger Punkt, Fenster offen = blauer Punkt. Die Temperatur fehlt bei kleinen Räumen (unter 72 × 64).
+- `fp~r~<x>~<y>~<b>~<h>~<füllung>~<rand>~<name>~<temperatur>~<licht>~<fenster>~` zeichnet ein Rechteck eines Raums. Name, Temperatur und die Punkte stehen nur beim ersten Rechteck, das der Adapter für einen Raum schickt. Das ist das Rechteck mit dem meisten Platz (`roomLabel`), nicht zwingend das zuerst gezeichnete. Licht an = dunkle Füllung und Rand in der Akzentfarbe, Fenster offen = blauer Punkt. Feld 14 = `1`: Raum ohne Funktion, gedämpfte Schrift. Die Temperatur fehlt bei kleinen Räumen (unter 72 × 64).
 - `fp~b~<x>~<y>~<b>~<h>~<füllung>` Streifen, der die Naht zwischen zwei Rechtecken eines Raums verdeckt (L-Form).
 - `fp~done` schließt ab.
 

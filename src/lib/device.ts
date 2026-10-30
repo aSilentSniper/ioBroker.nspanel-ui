@@ -2,6 +2,17 @@
 export type DeviceEvent =
 	{ kind: 'relay'; index: number; on: boolean } | { kind: 'button'; index: number; action: string };
 
+/** what the panel reports about itself; only what a message says is set */
+export interface PanelStatus {
+	online?: boolean;
+	ip?: string;
+	driver?: string;
+	tft?: string;
+	model?: string;
+	/** progress of an update, e.g. "45 %", "fertig" or a fault */
+	flash?: string;
+}
+
 /** number of relays and buttons of the NSPanel */
 export const DEVICE_COUNT = 2;
 
@@ -23,8 +34,87 @@ export function deviceTopics(topic: string): string[] {
 	return [
 		`stat/${topic}/RESULT`,
 		`tele/${topic}/STATE`,
+		`tele/${topic}/INFO2`,
+		`stat/${topic}/STATUS5`,
 		...Array.from({ length: DEVICE_COUNT }, (_, i) => `stat/${topic}/POWER${i + 1}`),
 	];
+}
+
+/**
+ * Commands that make the panel report its address and versions.
+ *
+ * @param topic Tasmota topic of the panel
+ */
+export function statusRequests(topic: string): { topic: string; payload: string }[] {
+	return [
+		{ topic: `cmnd/${topic}/STATUS`, payload: '5' },
+		{ topic: `cmnd/${topic}/NspInfo`, payload: '' },
+	];
+}
+
+function record(value: unknown): Record<string, unknown> | undefined {
+	return value && typeof value === 'object' ? (value as Record<string, unknown>) : undefined;
+}
+
+function text(value: unknown): string | undefined {
+	return typeof value === 'string' && value !== '' ? value : undefined;
+}
+
+function flashStatus(data: Record<string, unknown>): string | undefined {
+	if (typeof data.percent === 'number') {
+		return `${data.percent} %`;
+	}
+	if (data.done === true) {
+		return 'fertig';
+	}
+	return text(data.error) ? `Fehler: ${text(data.error)}` : undefined;
+}
+
+/**
+ * Reads what a message says about the panel itself.
+ *
+ * @param topic MQTT topic of the message
+ * @param payload payload as text
+ * @param panelTopic Tasmota topic of the panel
+ */
+export function parseStatusMessage(topic: string, payload: string, panelTopic: string): PanelStatus {
+	if (topic === `tele/${panelTopic}/LWT`) {
+		return { online: payload.trim() === 'Online' };
+	}
+	const known = [
+		`tele/${panelTopic}/INFO2`,
+		`stat/${panelTopic}/STATUS5`,
+		`tele/${panelTopic}/RESULT`,
+		`stat/${panelTopic}/RESULT`,
+	];
+	if (!known.includes(topic)) {
+		return {};
+	}
+	let data: Record<string, unknown> | undefined;
+	try {
+		data = record(JSON.parse(payload));
+	} catch {
+		return {};
+	}
+	if (!data) {
+		return {};
+	}
+	const net = record(data.Info2) ?? record(data.StatusNET) ?? data;
+	const driver = record(data.NspInfo) ?? record(data.NspDrv);
+	const flash = record(data.NspFlash);
+	const status: PanelStatus = {};
+	if (text(net.IPAddress)) {
+		status.ip = text(net.IPAddress);
+	}
+	if (driver) {
+		status.driver = text(driver.ver);
+		status.tft = text(driver.tft);
+		status.model = text(driver.model);
+	}
+	if (flash) {
+		status.flash = flashStatus(flash);
+	}
+	return Object.fromEntries(Object.entries(status).filter(([, value]) => value !== undefined));
 }
 
 /**
