@@ -1,0 +1,552 @@
+import React, { useRef, useState } from 'react';
+import { DEFAULT_THEME } from '../../../src/lib/protocol';
+import { MAX_ROOM_TILES, TILE_TYPES, type RoomTileConfig, type TileType } from '../../../src/lib/floorplan';
+import { buildTile, type PageTile, TILE_LABELS, tileRect } from '../../../src/lib/roompage';
+
+interface Props {
+	/** page title in the toolbar, e.g. "Raumseite: WOHNEN" */
+	heading: string;
+	/** title drawn in the picture */
+	title: string;
+	/** sample text of the chip on the right, empty for none */
+	chipText: string;
+	/** tiles with their place on the screen */
+	tiles: (RoomTileConfig & { slot: number })[];
+	onTiles: (tiles: RoomTileConfig[]) => void;
+	onPick: (current: string, apply: (id: string) => void) => void;
+	/** label of the back button */
+	backLabel: string;
+	onBack: () => void;
+	/** extra fields under the tiles (header datapoints of a room) */
+	extra?: (
+		idField: (label: string, value: string, set: (id: string) => void) => React.JSX.Element,
+	) => React.ReactNode;
+}
+
+const C = DEFAULT_THEME;
+
+const HINTS: Record<TileType, string> = {
+	light: 'Lampen (boolean). Antippen schaltet alle.',
+	socket: 'Steckdosen (boolean). Antippen schaltet alle.',
+	shutter: 'Position 0–100 (100 = offen). Die Pfeile setzen 100 oder 0.',
+	heating: 'Solltemperatur (Zahl). − und + ändern in 0,5-Schritten.',
+	music: 'Wiedergabe (boolean). Antippen schaltet um.',
+	screen: 'Leinwand unten (boolean). Antippen schaltet um.',
+	window: 'Fensterkontakte (true = offen). Nur Anzeige.',
+	value: 'Beliebiger Datenpunkt als Anzeige (Zahl, Text oder boolean), z. B. Wallbox-Leistung. Einheit und Titel unten.',
+	switch: 'Beliebiger boolescher Datenpunkt, z. B. Wallbox laden. Antippen schaltet um.',
+};
+
+const MULTI: TileType[] = ['light', 'socket', 'window'];
+
+/**
+ * Preview of one tile with sample values, so the layout is visible without live data.
+ *
+ * @param tile tile settings
+ */
+function preview(tile: RoomTileConfig): PageTile {
+	const shown = buildTile(tile, () => true);
+	if (tile.type === 'shutter') {
+		return { ...shown, big: '100%' };
+	}
+	if (tile.type === 'heating') {
+		return { ...shown, big: '22°' };
+	}
+	return shown;
+}
+
+/**
+ * The room page as on the panel (480 x 320): tiles are selected and configured right in the picture.
+ *
+ * @param props rooms, the room to edit and handlers
+ */
+export default function RoomPageEditor(props: Props): React.JSX.Element {
+	const { onPick, tiles } = props;
+	const [slot, setSlot] = useState(0);
+	const dragFrom = useRef<number | null>(null);
+	const svgRef = useRef<SVGSVGElement>(null);
+	const tileAt = (place: number): (RoomTileConfig & { slot: number }) | undefined =>
+		tiles.find(entry => entry.slot === place);
+	const tile = tileAt(slot);
+
+	const setTiles = (next: RoomTileConfig[]): void => props.onTiles(next);
+	const patchTile = (patch: Partial<RoomTileConfig>): void =>
+		setTiles(tiles.map(entry => (entry.slot === slot ? { ...entry, ...patch } : entry)));
+	/**
+	 * moves the selected tile to another place; a tile that is there swaps with it
+	 *
+	 * @param target
+	 */
+	const moveTo = (target: number): void => {
+		if (!tile || target < 0 || target >= MAX_ROOM_TILES || target === slot) {
+			return;
+		}
+		setTiles(
+			tiles.map(entry =>
+				entry.slot === slot ? { ...entry, slot: target } : entry.slot === target ? { ...entry, slot } : entry,
+			),
+		);
+		setSlot(target);
+	};
+	const column = slot % 3;
+
+	const placeAt = (event: React.PointerEvent): number => {
+		const box = svgRef.current!.getBoundingClientRect();
+		const x = ((event.clientX - box.left) * 480) / box.width;
+		const y = ((event.clientY - box.top) * 320) / box.height;
+		for (let i = 0; i < MAX_ROOM_TILES; i++) {
+			const [tx, ty, tw, th] = tileRect(i);
+			if (x >= tx && x < tx + tw && y >= ty && y < ty + th) {
+				return i;
+			}
+		}
+		return -1;
+	};
+
+	const idField = (label: string, value: string, set: (id: string) => void): React.JSX.Element => (
+		<label className="ns-field">
+			{label}
+			<div className="ns-pick">
+				<input
+					value={value}
+					placeholder="kein Datenpunkt"
+					onChange={e => set(e.target.value)}
+				/>
+				<button
+					type="button"
+					className="ns-btn"
+					title="Datenpunkt wählen"
+					onClick={() => onPick(value, set)}
+				>
+					…
+				</button>
+			</div>
+		</label>
+	);
+
+	const chip = <>{props.chipText}</>;
+	const hasChip = props.chipText !== '';
+
+	return (
+		<div>
+			<div className="ns-toolbar">
+				<button
+					type="button"
+					className="ns-btn"
+					onClick={props.onBack}
+				>
+					{props.backLabel}
+				</button>
+				<span className="ns-sep" />
+				<strong>{props.heading}</strong>
+			</div>
+
+			<div className="ns-editor">
+				<div>
+					<div className="ns-canvas">
+						<svg
+							ref={svgRef}
+							viewBox="0 0 480 320"
+							data-testid="roompage"
+							style={{
+								background: C.bg,
+								fontFamily: 'Manrope, Arial, sans-serif',
+								touchAction: 'none',
+								userSelect: 'none',
+							}}
+							onPointerUp={event => {
+								const from = dragFrom.current;
+								dragFrom.current = null;
+								const to = placeAt(event);
+								if (from !== null && to >= 0 && to !== from && tileAt(from)) {
+									// drag and drop: same as the arrow buttons
+									setTiles(
+										tiles.map(entry =>
+											entry.slot === from
+												? { ...entry, slot: to }
+												: entry.slot === to
+													? { ...entry, slot: from }
+													: entry,
+										),
+									);
+									setSlot(to);
+								}
+							}}
+						>
+							<rect
+								x={16}
+								y={14}
+								width={44}
+								height={36}
+								rx={12}
+								fill={C.tile}
+							/>
+							<path
+								d="M41 25 L34 32 L41 39"
+								fill="none"
+								stroke={C.muted}
+								strokeWidth={2.4}
+								strokeLinecap="round"
+								strokeLinejoin="round"
+							/>
+							<text
+								x={70}
+								y={42}
+								fontSize={30}
+								fontWeight={800}
+								fill={C.text}
+								letterSpacing={1}
+							>
+								{props.title.toUpperCase()}
+							</text>
+							{hasChip && (
+								<>
+									<rect
+										x={338}
+										y={16}
+										width={126}
+										height={30}
+										rx={10}
+										fill={C.tile}
+									/>
+									<text
+										x={401}
+										y={36}
+										fontSize={13}
+										fontWeight={700}
+										fill={C.text}
+										textAnchor="middle"
+									>
+										{chip}
+									</text>
+								</>
+							)}
+							{Array.from({ length: MAX_ROOM_TILES }, (_, i) => {
+								const [x, y, w, h] = tileRect(i);
+								const entry = tileAt(i);
+								const view = entry ? preview(entry) : undefined;
+								const fill = view?.active ? C.accent : C.tile;
+								const ink = view?.active ? '#111' : C.text;
+								const sub = view?.active ? '#111' : C.muted;
+								const roleColor =
+									view?.role === 'accent' && !view.active
+										? C.accent
+										: view?.role === 'ok'
+											? C.ok
+											: view?.role === 'warn'
+												? C.warn
+												: ink;
+								return (
+									<g
+										key={i}
+										style={{ cursor: 'pointer' }}
+										onPointerDown={event => {
+											// no text selection while dragging
+											event.preventDefault();
+											dragFrom.current = entry ? i : null;
+											setSlot(i);
+										}}
+										onClick={() => {
+											if (!entry) {
+												setTiles([...tiles, { type: 'light', slot: i }]);
+											}
+										}}
+									>
+										<rect
+											x={x}
+											y={y}
+											width={w}
+											height={h}
+											rx={16}
+											fill={view ? fill : 'none'}
+											stroke={view ? 'none' : '#4B5563'}
+											strokeDasharray={view ? undefined : '5 4'}
+										/>
+										{view ? (
+											<>
+												<text
+													x={x + 12}
+													y={y + 26}
+													fontSize={14}
+													fontWeight={800}
+													letterSpacing={1.2}
+													fill={sub}
+												>
+													{view.label}
+												</text>
+												<text
+													x={x + 12}
+													y={y + (view.buttons > 0 ? 70 : 66)}
+													fontSize={view.big.length <= 5 ? 38 : 26}
+													fontWeight={800}
+													fill={roleColor}
+												>
+													{view.big}
+												</text>
+												{view.buttons === 0 && view.sub && (
+													<text
+														x={x + 12}
+														y={y + h - 14}
+														fontSize={11}
+														fontWeight={700}
+														fill={sub}
+													>
+														{view.sub}
+													</text>
+												)}
+												{view.buttons > 0 &&
+													[0, 1].map(b => (
+														<g key={b}>
+															<rect
+																x={x + 12 + b * 63}
+																y={y + 80}
+																width={57}
+																height={28}
+																rx={8}
+																fill={C.tileAlt}
+															/>
+															<text
+																x={x + 12 + b * 63 + 28.5}
+																y={y + 100}
+																fontSize={16}
+																fontWeight={800}
+																fill={C.text}
+																textAnchor="middle"
+															>
+																{view.buttons === 1
+																	? b === 0
+																		? '▲'
+																		: '▼'
+																	: b === 0
+																		? '−'
+																		: '+'}
+															</text>
+														</g>
+													))}
+											</>
+										) : (
+											<text
+												x={x + w / 2}
+												y={y + h / 2 + 5}
+												fontSize={14}
+												fontWeight={700}
+												fill="#6B7280"
+												textAnchor="middle"
+											>
+												＋ Kachel
+											</text>
+										)}
+										{i === slot && view && (
+											<rect
+												x={x - 2}
+												y={y - 2}
+												width={w + 4}
+												height={h + 4}
+												rx={18}
+												fill="none"
+												stroke="#3b82f6"
+												strokeWidth={3}
+												style={{ pointerEvents: 'none' }}
+											/>
+										)}
+									</g>
+								);
+							})}
+						</svg>
+					</div>
+					<p className="ns-help">
+						Kachel anklicken = bearbeiten · leeren Platz anklicken = neue Kachel · Werte in der Vorschau
+						sind Beispiele
+					</p>
+				</div>
+
+				<div className="ns-props">
+					{tile ? (
+						<>
+							<h4>Kachel auf Platz {slot + 1}</h4>
+							<label className="ns-field">
+								Art
+								<select
+									value={tile.type}
+									onChange={e =>
+										patchTile({
+											type: e.target.value as TileType,
+											id: undefined,
+											ids: undefined,
+											powerId: undefined,
+											unit: undefined,
+											decimals: undefined,
+										})
+									}
+								>
+									{TILE_TYPES.map(type => (
+										<option
+											key={type}
+											value={type}
+										>
+											{TILE_LABELS[type]}
+										</option>
+									))}
+								</select>
+								<small>{HINTS[tile.type]}</small>
+							</label>
+							{MULTI.includes(tile.type) ? (
+								<div className="ns-field">
+									Datenpunkte
+									<div className="ns-chips">
+										{(tile.ids ?? []).map(id => (
+											<span
+												key={id}
+												className="ns-chip"
+												title={id}
+											>
+												<span>{id}</span>
+												<button
+													type="button"
+													title="Entfernen"
+													onClick={() =>
+														patchTile({ ids: (tile.ids ?? []).filter(x => x !== id) })
+													}
+												>
+													×
+												</button>
+											</span>
+										))}
+										<button
+											type="button"
+											className="ns-btn"
+											onClick={() =>
+												onPick('', id =>
+													patchTile({
+														ids:
+															id && !(tile.ids ?? []).includes(id)
+																? [...(tile.ids ?? []), id]
+																: tile.ids,
+													}),
+												)
+											}
+										>
+											＋ Datenpunkt
+										</button>
+									</div>
+								</div>
+							) : (
+								idField('Datenpunkt', tile.id ?? '', id => patchTile({ id }))
+							)}
+							<label className="ns-field">
+								Titel (optional)
+								<input
+									value={tile.name ?? ''}
+									maxLength={20}
+									placeholder={TILE_LABELS[tile.type]}
+									onChange={e => patchTile({ name: e.target.value || undefined })}
+								/>
+							</label>
+							{(tile.type === 'value' || tile.type === 'switch') && (
+								<label className="ns-field">
+									Zweite Zeile (optional)
+									<input
+										value={tile.sub ?? ''}
+										maxLength={28}
+										onChange={e => patchTile({ sub: e.target.value || undefined })}
+									/>
+								</label>
+							)}
+							{tile.type === 'value' && (
+								<>
+									<label className="ns-field">
+										Einheit
+										<input
+											value={tile.unit ?? ''}
+											maxLength={6}
+											placeholder="W, kW, kWh, %"
+											onChange={e => patchTile({ unit: e.target.value || undefined })}
+										/>
+										<small>W wird ab 1000 automatisch zu kW.</small>
+									</label>
+									<label className="ns-field">
+										Nachkommastellen
+										<select
+											value={tile.decimals ?? ''}
+											onChange={e =>
+												patchTile({
+													decimals:
+														e.target.value === '' ? undefined : Number(e.target.value),
+												})
+											}
+										>
+											<option value="">automatisch</option>
+											{[0, 1, 2, 3].map(n => (
+												<option
+													key={n}
+													value={n}
+												>
+													{n}
+												</option>
+											))}
+										</select>
+									</label>
+								</>
+							)}
+							{tile.type === 'socket' &&
+								idField('Leistung in Watt (optional)', tile.powerId ?? '', id =>
+									patchTile({ powerId: id || undefined }),
+								)}
+							<div className="ns-field">
+								Position
+								<div className="ns-chips">
+									<button
+										type="button"
+										className="ns-btn icon"
+										title="Nach links"
+										disabled={column === 0}
+										onClick={() => moveTo(slot - 1)}
+									>
+										◀
+									</button>
+									<button
+										type="button"
+										className="ns-btn icon"
+										title="Nach oben"
+										disabled={slot < 3}
+										onClick={() => moveTo(slot - 3)}
+									>
+										▲
+									</button>
+									<button
+										type="button"
+										className="ns-btn icon"
+										title="Nach unten"
+										disabled={slot >= 3}
+										onClick={() => moveTo(slot + 3)}
+									>
+										▼
+									</button>
+									<button
+										type="button"
+										className="ns-btn icon"
+										title="Nach rechts"
+										disabled={column === 2}
+										onClick={() => moveTo(slot + 1)}
+									>
+										▶
+									</button>
+									<button
+										type="button"
+										className="ns-btn danger"
+										onClick={() => setTiles(tiles.filter(entry => entry.slot !== slot))}
+									>
+										Entfernen
+									</button>
+								</div>
+							</div>
+						</>
+					) : (
+						<p className="ns-hint">Noch keine Kachel. Einen leeren Platz im Bild anklicken.</p>
+					)}
+					{props.extra?.(idField)}
+				</div>
+			</div>
+		</div>
+	);
+}

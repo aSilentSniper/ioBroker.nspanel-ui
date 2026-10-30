@@ -1,0 +1,81 @@
+// Demo datapoints, only for the dev-server: everything is created and animated there, never on a real system.
+
+export interface DemoState {
+	name: string;
+	type: 'boolean' | 'number';
+	role: string;
+	def: boolean | number;
+}
+
+/** datapoints to try everything without own devices: name, type, role, start value */
+export const DEMO_STATES: DemoState[] = [
+	{ name: 'licht', type: 'boolean', role: 'switch', def: false },
+	{ name: 'steckdose', type: 'boolean', role: 'switch', def: false },
+	{ name: 'leistung', type: 'number', role: 'value.power', def: 120 },
+	{ name: 'licht2', type: 'boolean', role: 'switch', def: true },
+	{ name: 'licht3', type: 'boolean', role: 'switch', def: false },
+	{ name: 'rollo', type: 'number', role: 'level.blind', def: 100 },
+	{ name: 'heizung', type: 'number', role: 'level.temperature', def: 22 },
+	{ name: 'temperatur', type: 'number', role: 'value.temperature', def: 21.5 },
+	{ name: 'feuchte', type: 'number', role: 'value.humidity', def: 48 },
+	{ name: 'musik', type: 'boolean', role: 'switch', def: true },
+	{ name: 'leinwand', type: 'boolean', role: 'switch', def: false },
+	{ name: 'fenster1', type: 'boolean', role: 'sensor.window', def: false },
+	{ name: 'fenster2', type: 'boolean', role: 'sensor.window', def: true },
+	{ name: 'wallbox_leistung', type: 'number', role: 'value.power', def: 7400 },
+	{ name: 'wallbox_laden', type: 'boolean', role: 'switch', def: true },
+	{ name: 'pv_leistung', type: 'number', role: 'value.power', def: 5200 },
+	{ name: 'haus_leistung', type: 'number', role: 'value.power', def: 1850 },
+	{ name: 'netz_leistung', type: 'number', role: 'value.power', def: 640 },
+	{ name: 'batterie_ladung', type: 'number', role: 'value.battery', def: 83 },
+	{ name: 'phase1', type: 'number', role: 'value.power', def: 612 },
+	{ name: 'phase2', type: 'number', role: 'value.power', def: 418 },
+	{ name: 'phase3', type: 'number', role: 'value.power', def: 254 },
+	{ name: 'energie_heute', type: 'number', role: 'value.power.consumption', def: 9.6 },
+	{ name: 'wallbox_verbunden', type: 'boolean', role: 'indicator', def: true },
+	{ name: 'wallbox_kwh', type: 'number', role: 'value.power.consumption', def: 12.8 },
+	{ name: 'wallbox_minuten', type: 'number', role: 'value', def: 102 },
+];
+
+/**
+ * Is the adapter running in the dev-server? (its controller lives in a ".dev-server" folder)
+ *
+ * @param controllerDir folder of the js-controller
+ */
+export function isDevServer(controllerDir: string): boolean {
+	return controllerDir.replace(/\\/g, '/').includes('/.dev-server/');
+}
+
+/**
+ * Living values of the demo datapoints: sun, house, grid and battery move with the time of day,
+ * the wallbox draws power only while charging is on.
+ *
+ * @param now current time
+ * @param charging state of "wallbox_laden"
+ * @returns new values by name of the demo datapoint
+ */
+export function demoValues(now: Date, charging: boolean): Record<string, number> {
+	const minutes = now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60;
+	// slow waves with a few minutes of period, so changes are visible on the panel
+	const wave = (period: number, phase = 0): number => Math.sin(((minutes + phase) / period) * 2 * Math.PI);
+	const pv = Math.round(Math.max(0, 3200 + 3000 * wave(18)) / 10) * 10;
+	const house = Math.round((1700 + 700 * wave(7, 2) + 300 * wave(2.3)) / 10) * 10;
+	const wallbox = charging ? Math.round((7200 + 200 * wave(5)) / 10) * 10 : 0;
+	return {
+		pv_leistung: pv,
+		haus_leistung: house,
+		wallbox_leistung: wallbox,
+		// positive = from the grid, negative = feed-in
+		netz_leistung: house + wallbox - pv,
+		phase1: Math.round(Math.abs(house + wallbox - pv) * 0.45),
+		phase2: Math.round(Math.abs(house + wallbox - pv) * 0.35),
+		phase3: Math.round(Math.abs(house + wallbox - pv) * 0.2),
+		energie_heute: Math.round((6 + minutes / 60) * 10) / 10,
+		wallbox_kwh: Math.round((4 + (minutes % 120) / 12) * 10) / 10,
+		wallbox_minuten: Math.round(minutes % 120),
+		batterie_ladung: Math.round(65 + 30 * wave(40)),
+		temperatur: Math.round((21.5 + 1.2 * wave(30)) * 10) / 10,
+		feuchte: Math.round(48 + 6 * wave(25, 5)),
+		leistung: Math.round(120 + 40 * wave(3)),
+	};
+}

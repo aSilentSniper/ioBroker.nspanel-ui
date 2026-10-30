@@ -15,6 +15,7 @@ declare global {
 			mqttPassword: string;
 			panelTopic: string;
 			rooms: string;
+			pages: string;
 			/** floor names, e.g. EG, OG */
 			floors: string[];
 			planTitle: string;
@@ -23,6 +24,22 @@ declare global {
 			/** backlight in percent */
 			dimActive: number;
 			dimSaver: number;
+			/** switch the backlight off at night */
+			nightOff: boolean;
+			/** start and end of the night, e.g. 23:00 and 06:00 */
+			nightFrom: string;
+			nightTo: string;
+			/** seconds a touch wakes the panel at night, 0 = never */
+			nightWake: number;
+			/** relay a button switches: none, 1 or 2 */
+			button1Target: string;
+			button2Target: string;
+			/** press that switches it: single, double or long */
+			button1Gesture: string;
+			button2Gesture: string;
+			/** foreign state a button toggles, empty = none */
+			button1State: string;
+			button2State: string;
 			/** key of WEATHER_PRESETS or "custom" */
 			weatherSource: string;
 			weatherInstance: number;

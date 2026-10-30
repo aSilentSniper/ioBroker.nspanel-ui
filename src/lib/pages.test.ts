@@ -1,0 +1,44 @@
+import { expect } from 'chai';
+import { DEFAULT_PAGES, parsePages, serializePages } from './pages';
+
+describe('pages', () => {
+	it('gives the default pages for empty settings', () => {
+		expect(parsePages('').pages).to.equal(DEFAULT_PAGES);
+		expect(parsePages('[]').pages).to.deep.equal([]);
+	});
+
+	it('reads tile and trash pages', () => {
+		const { pages, error } = parsePages(
+			JSON.stringify([
+				{
+					id: 'a',
+					name: 'GERÄTE',
+					type: 'tiles',
+					tiles: [{ type: 'light', ids: ['x.y'] }, { type: 'nonsense' }],
+				},
+				{ name: 'MÜLL', type: 'trash', trash: { instance: 1, rows: 3 }, menu: false },
+			]),
+		);
+		expect(error).to.equal(undefined);
+		expect(pages[0].tiles).to.deep.equal([{ type: 'light', ids: ['x.y'] }]);
+		expect(pages[1]).to.deep.equal({
+			id: 'seite2',
+			name: 'MÜLL',
+			type: 'trash',
+			menu: false,
+			trash: { instance: 1, rows: 3 },
+		});
+	});
+
+	it('makes ids unique and reports bad settings', () => {
+		const { pages } = parsePages('[{"id":"a","name":"1","type":"tiles"},{"id":"a","name":"2","type":"tiles"}]');
+		expect(pages.map(page => page.id)).to.deep.equal(['a', 'a_']);
+		expect(parsePages('[{"name":"x","type":"foo"}]').error).to.match(/page 1/);
+		expect(parsePages('{').error).to.be.a('string');
+	});
+
+	it('writes one page per line', () => {
+		const text = serializePages(DEFAULT_PAGES);
+		expect(parsePages(text).pages).to.deep.equal(DEFAULT_PAGES);
+	});
+});

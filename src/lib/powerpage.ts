@@ -1,0 +1,363 @@
+/* eslint-disable jsdoc/require-jsdoc -- self-explanatory types */
+// Energy page (grid power, phases, today) and wallbox page (charging power, session, button), after the design.
+import type { EnergyConfig, HeroColor, WallboxConfig } from './pages';
+import { clean } from './protocol';
+import type { StateValue } from './roompage';
+
+/** colors of a box: theme colors on the panel */
+export const BOX_ROLES = { accent: 0, ok: 1, warn: 2, info: 3, tile: 4 } as const;
+
+export type Box =
+	| {
+			kind: 'hero';
+			x: number;
+			y: number;
+			w: number;
+			h: number;
+			role: number;
+			label: string;
+			value: string;
+			unit: string;
+	  }
+	| {
+			kind: 'card';
+			x: number;
+			y: number;
+			w: number;
+			h: number;
+			label: string;
+			value: string;
+	  }
+	| {
+			kind: 'row';
+			x: number;
+			y: number;
+			w: number;
+			label: string;
+			text: string;
+			percent: number;
+	  }
+	| {
+			kind: 'button';
+			x: number;
+			y: number;
+			w: number;
+			h: number;
+			role: number;
+			label: string;
+	  };
+
+export interface BoxesPage {
+	title: string;
+	chip: string;
+	boxes: Box[];
+	/** touch area of the button (design coordinates), if the page has one */
+	button?: [number, number, number, number];
+}
+
+/**
+ * Area below the header (design coordinates). The bezel hides the right edge of the display (visible: columns 0 to
+ * about 461, the panel code shifts everything 10 px to the left), so the content keeps 10 px free on both sides
+ * of the visible area: panel x 10 to 450.
+ */
+const LEFT = 20;
+const WIDTH = 440;
+const TOP = 64;
+const HEIGHT = 240;
+const GAP = 8;
+const CARD_H = 74;
+const BUTTON_H = 64;
+const DEFAULT_PHASE_MAX = 3700;
+/** above this power (watts) a wallbox without a "charging" datapoint counts as charging */
+const CHARGING_WATTS = 100;
+
+function num(value: StateValue | undefined): number | undefined {
+	const number = typeof value === 'string' ? Number(value) : value;
+	return typeof number === 'number' && Number.isFinite(number) ? number : undefined;
+}
+
+/**
+ * Number with decimal comma.
+ *
+ * @param value number
+ * @param decimals decimals
+ */
+function decimal(value: number, decimals: number): string {
+	return value.toFixed(decimals).replace('.', ',');
+}
+
+/**
+ * Whole number with a dot as thousands separator ("1.284").
+ *
+ * @param value number
+ */
+function thousands(value: number): string {
+	return Math.round(value)
+		.toString()
+		.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
+function heroRole(color: HeroColor | undefined, fallback: HeroColor): number {
+	return BOX_ROLES[color ?? fallback] ?? BOX_ROLES[fallback];
+}
+
+/**
+ * Datapoints the energy page reads.
+ *
+ * @param config settings
+ */
+export function energyIds(config: EnergyConfig | undefined): string[] {
+	return [
+		config?.gridId,
+		config?.todayId,
+		config?.costId,
+		...(config?.phases ?? []).slice(0, 3).map(phase => phase.id),
+	].filter((id): id is string => !!id);
+}
+
+/**
+ * Everything the energy page shows.
+ *
+ * @param config settings
+ * @param get current value of a datapoint
+ */
+export function buildEnergyPage(
+	config: EnergyConfig | undefined,
+	get: (id: string) => StateValue | undefined,
+): BoxesPage {
+	const grid = config?.gridId ? num(get(config.gridId)) : undefined;
+	const phases = (config?.phases ?? []).filter(phase => phase.id).slice(0, 3);
+	const today = config?.todayId ? num(get(config.todayId)) : undefined;
+	let cost = config?.costId ? num(get(config.costId)) : undefined;
+	if (cost === undefined && today !== undefined && config?.price !== undefined) {
+		cost = today * config.price;
+	}
+	const bottom: { label: string; value: string }[] = [];
+	if (config?.todayId) {
+		bottom.push({ label: 'Heute', value: today === undefined ? '--' : `${decimal(today, 1)} kWh` });
+	}
+	if (config?.costId || config?.price !== undefined) {
+		const currency = (config?.currency ?? 'EUR').trim();
+		bottom.push({
+			label: 'Kosten heute',
+			value: cost === undefined ? '--' : `ca. ${decimal(cost, 2)}${currency ? ` ${currency}` : ''}`,
+		});
+	}
+	const topHeight = bottom.length > 0 ? HEIGHT - CARD_H - GAP : HEIGHT;
+	const heroWidth = phases.length > 0 ? 220 : WIDTH;
+	const boxes: Box[] = [
+		{
+			kind: 'hero',
+			x: LEFT,
+			y: TOP,
+			w: heroWidth,
+			h: topHeight,
+			role: heroRole(config?.color, 'warn'),
+			label: grid !== undefined && grid < 0 ? 'EINSPEISUNG JETZT' : 'NETZBEZUG JETZT',
+			value: grid === undefined ? '--' : thousands(Math.abs(grid)),
+			unit: 'W',
+		},
+	];
+	if (phases.length > 0) {
+		const x = LEFT + heroWidth + GAP;
+		const w = WIDTH - heroWidth - GAP;
+		boxes.push({ kind: 'card', x, y: TOP, w, h: topHeight, label: '', value: '' });
+		const max = config?.phaseMax && config.phaseMax > 0 ? config.phaseMax : DEFAULT_PHASE_MAX;
+		const step = Math.floor((topHeight - 24) / 3);
+		phases.forEach((phase, i) => {
+			const watts = num(get(phase.id));
+			boxes.push({
+				kind: 'row',
+				x: x + 14,
+				y: TOP + 12 + i * step,
+				w: w - 28,
+				label: (phase.name ?? '').trim() || `L${i + 1}`,
+				text: watts === undefined ? '--' : `${thousands(watts)} W`,
+				percent:
+					watts === undefined ? 0 : Math.min(100, Math.max(0, Math.round((Math.abs(watts) / max) * 100))),
+			});
+		});
+	}
+	bottom.forEach((card, i) => {
+		const w = (WIDTH - (bottom.length - 1) * GAP) / bottom.length;
+		boxes.push({ kind: 'card', x: LEFT + i * (w + GAP), y: TOP + topHeight + GAP, w, h: CARD_H, ...card });
+	});
+	return { title: 'ENERGIE', chip: '', boxes };
+}
+
+/**
+ * Short status for the menu and floor plan tiles.
+ *
+ * @param config settings
+ * @param get current value of a datapoint
+ */
+export function energyStatus(
+	config: EnergyConfig | undefined,
+	get: (id: string) => StateValue | undefined,
+): { status: string; attention: boolean } {
+	const grid = config?.gridId ? num(get(config.gridId)) : undefined;
+	if (grid === undefined) {
+		return { status: 'keine Daten', attention: false };
+	}
+	return { status: `${grid < 0 ? 'Einspeisung' : 'Bezug'} ${thousands(Math.abs(grid))} W`, attention: false };
+}
+
+/**
+ * Datapoints the wallbox page reads.
+ *
+ * @param config settings
+ */
+export function wallboxIds(config: WallboxConfig | undefined): string[] {
+	return [
+		config?.powerId,
+		config?.chargingId,
+		config?.connectedId,
+		config?.energyId,
+		config?.durationId,
+		config?.enableId,
+	].filter((id): id is string => !!id);
+}
+
+function wallboxState(
+	config: WallboxConfig | undefined,
+	get: (id: string) => StateValue | undefined,
+): { kilowatts: number | undefined; charging: boolean; connected: boolean } {
+	const raw = config?.powerId ? num(get(config.powerId)) : undefined;
+	const kilowatts = raw === undefined ? undefined : config?.powerUnit === 'kW' ? raw : raw / 1000;
+	const charging = config?.chargingId
+		? get(config.chargingId) === true
+		: kilowatts !== undefined && kilowatts * 1000 > CHARGING_WATTS;
+	const connected = config?.connectedId ? get(config.connectedId) === true || charging : charging;
+	return { kilowatts, charging, connected };
+}
+
+/**
+ * Everything the wallbox page shows.
+ *
+ * @param config settings
+ * @param get current value of a datapoint
+ */
+export function buildWallboxPage(
+	config: WallboxConfig | undefined,
+	get: (id: string) => StateValue | undefined,
+): BoxesPage {
+	const { kilowatts, charging, connected } = wallboxState(config, get);
+	const cards: { label: string; value: string }[] = [];
+	if (config?.energyId) {
+		const kwh = num(get(config.energyId));
+		cards.push({ label: 'Geladen', value: kwh === undefined ? '--' : `${decimal(kwh, 1)} kWh` });
+	}
+	if (config?.durationId) {
+		const raw = num(get(config.durationId));
+		const minutes = raw === undefined ? undefined : Math.floor(config.durationUnit === 's' ? raw / 60 : raw);
+		cards.push({
+			label: 'Dauer',
+			value:
+				minutes === undefined ? '--' : `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')} h`,
+		});
+	}
+	const hasButton = !!config?.enableId;
+	const rowHeight = HEIGHT - (hasButton ? BUTTON_H + GAP : 0);
+	const heroWidth = cards.length > 0 ? WIDTH - 150 - GAP : WIDTH;
+	const boxes: Box[] = [
+		{
+			kind: 'hero',
+			x: LEFT,
+			y: TOP,
+			w: heroWidth,
+			h: rowHeight,
+			role: charging ? BOX_ROLES.ok : connected ? BOX_ROLES.info : BOX_ROLES.tile,
+			label: charging ? 'LÄDT' : connected ? 'BEREIT' : 'NICHT VERBUNDEN',
+			value: kilowatts === undefined ? '--' : decimal(kilowatts, 1),
+			unit: 'kW',
+		},
+	];
+	const cardHeight = (rowHeight - (cards.length - 1) * GAP) / Math.max(1, cards.length);
+	cards.forEach((card, i) => {
+		boxes.push({
+			kind: 'card',
+			x: LEFT + heroWidth + GAP,
+			y: TOP + i * (cardHeight + GAP),
+			w: WIDTH - heroWidth - GAP,
+			h: cardHeight,
+			...card,
+		});
+	});
+	let button: BoxesPage['button'];
+	if (hasButton) {
+		const on = get(config.enableId!) === true;
+		button = [LEFT, TOP + HEIGHT - BUTTON_H, WIDTH, BUTTON_H];
+		boxes.push({
+			kind: 'button',
+			x: button[0],
+			y: button[1],
+			w: button[2],
+			h: button[3],
+			role: BOX_ROLES.accent,
+			label: on ? 'LADEN STOPPEN' : 'LADEN STARTEN',
+		});
+	}
+	return { title: 'WALLBOX', chip: connected ? 'Auto verbunden' : 'Kein Auto', boxes, button };
+}
+
+/**
+ * Short status for the menu and floor plan tiles; attention while charging.
+ *
+ * @param config settings
+ * @param get current value of a datapoint
+ */
+export function wallboxStatus(
+	config: WallboxConfig | undefined,
+	get: (id: string) => StateValue | undefined,
+): { status: string; attention: boolean } {
+	const { kilowatts, charging, connected } = wallboxState(config, get);
+	if (charging) {
+		return { status: kilowatts === undefined ? 'lädt' : `lädt ${decimal(kilowatts, 1)} kW`, attention: true };
+	}
+	return { status: connected ? 'bereit' : 'kein Auto', attention: false };
+}
+
+/**
+ * The button of the wallbox page switches charging on or off.
+ *
+ * @param config settings
+ * @param get current value of a datapoint
+ * @returns the write, none without the datapoint
+ */
+export function wallboxToggle(
+	config: WallboxConfig | undefined,
+	get: (id: string) => StateValue | undefined,
+): { id: string; value: boolean }[] {
+	return config?.enableId ? [{ id: config.enableId, value: get(config.enableId) !== true }] : [];
+}
+
+/**
+ * Header message (same as the other pages).
+ *
+ * @param page what is shown
+ */
+export function boxesHeaderMessage(page: BoxesPage): string {
+	return `rm~hdr~${clean(page.title)}~${clean(page.chip)}`;
+}
+
+/**
+ * Messages that draw the boxes below the header.
+ *
+ * @param page what is shown
+ */
+export function boxesMessages(page: BoxesPage): string[] {
+	const round = (n: number): number => Math.round(n);
+	const messages = page.boxes.map(box => {
+		switch (box.kind) {
+			case 'hero':
+				return `bx~h~${round(box.x)}~${round(box.y)}~${round(box.w)}~${round(box.h)}~${box.role}~${clean(box.label)}~${clean(box.value)}~${clean(box.unit)}~${box.unit.length * 18 + 6}`;
+			case 'card':
+				return `bx~c~${round(box.x)}~${round(box.y)}~${round(box.w)}~${round(box.h)}~${clean(box.label)}~${clean(box.value)}`;
+			case 'row':
+				return `bx~r~${round(box.x)}~${round(box.y)}~${round(box.w)}~${clean(box.label)}~${clean(box.text)}~${box.percent}`;
+			default:
+				return `bx~k~${round(box.x)}~${round(box.y)}~${round(box.w)}~${round(box.h)}~${box.role}~${clean(box.label)}`;
+		}
+	});
+	return ['fp~clr', ...messages];
+}

@@ -1,0 +1,112 @@
+/** Something the panel hardware reports: a relay switched or a button pressed. */
+export type DeviceEvent =
+	{ kind: 'relay'; index: number; on: boolean } | { kind: 'button'; index: number; action: string };
+
+/** number of relays and buttons of the NSPanel */
+export const DEVICE_COUNT = 2;
+
+const BUTTON_ACTIONS: Record<string, string> = {
+	SINGLE: 'single',
+	DOUBLE: 'double',
+	TRIPLE: 'triple',
+	QUAD: 'quad',
+	PENTA: 'penta',
+	HOLD: 'long',
+};
+
+/**
+ * Topics with relay and button messages of a Tasmota device.
+ *
+ * @param topic Tasmota topic of the panel
+ */
+export function deviceTopics(topic: string): string[] {
+	return [
+		`stat/${topic}/RESULT`,
+		`tele/${topic}/STATE`,
+		...Array.from({ length: DEVICE_COUNT }, (_, i) => `stat/${topic}/POWER${i + 1}`),
+	];
+}
+
+/**
+ * Command that switches a relay.
+ *
+ * @param topic Tasmota topic of the panel
+ * @param index relay number, from 1
+ * @param on target state, or "toggle"
+ */
+export function relayCommand(topic: string, index: number, on: boolean | 'toggle'): { topic: string; payload: string } {
+	return { topic: `cmnd/${topic}/POWER${index}`, payload: on === 'toggle' ? 'TOGGLE' : on ? 'ON' : 'OFF' };
+}
+
+/**
+ * Which relay a button press switches (when the button is coupled to a relay).
+ *
+ * @param target relay the button switches: "none", "1" or "2"
+ * @param gesture press that switches it: single, double or long
+ * @param action press that happened
+ * @returns relay number, undefined if nothing is to be switched
+ */
+export function buttonRelay(
+	target: string | undefined,
+	gesture: string | undefined,
+	action: string,
+): number | undefined {
+	const index = Number(target);
+	if (!Number.isInteger(index) || index < 1 || index > DEVICE_COUNT) {
+		return undefined;
+	}
+	return (gesture || 'single') === action ? index : undefined;
+}
+
+function relayOf(key: string, value: unknown): DeviceEvent | undefined {
+	const match = /^POWER([1-9])$/.exec(key);
+	if (!match || (value !== 'ON' && value !== 'OFF')) {
+		return undefined;
+	}
+	const index = Number(match[1]);
+	return index <= DEVICE_COUNT ? { kind: 'relay', index, on: value === 'ON' } : undefined;
+}
+
+/**
+ * Reads relay and button messages of the panel.
+ *
+ * @param topic MQTT topic of the message
+ * @param payload payload as text
+ * @param panelTopic Tasmota topic of the panel
+ */
+export function parseDeviceMessage(topic: string, payload: string, panelTopic: string): DeviceEvent[] {
+	const single = new RegExp(`^stat/${panelTopic}/(POWER[1-9])$`).exec(topic);
+	if (single) {
+		const event = relayOf(single[1], payload.trim().toUpperCase());
+		return event ? [event] : [];
+	}
+	if (topic !== `stat/${panelTopic}/RESULT` && topic !== `tele/${panelTopic}/STATE`) {
+		return [];
+	}
+	let data: unknown;
+	try {
+		data = JSON.parse(payload);
+	} catch {
+		return [];
+	}
+	if (!data || typeof data !== 'object') {
+		return [];
+	}
+	const events: DeviceEvent[] = [];
+	for (const [key, value] of Object.entries(data)) {
+		const relay = relayOf(key, value);
+		if (relay) {
+			events.push(relay);
+			continue;
+		}
+		const button = /^Button([1-9])$/.exec(key);
+		const action =
+			button && value && typeof value === 'object' && 'Action' in value && typeof value.Action === 'string'
+				? BUTTON_ACTIONS[value.Action.toUpperCase()]
+				: undefined;
+		if (button && action && Number(button[1]) <= DEVICE_COUNT) {
+			events.push({ kind: 'button', index: Number(button[1]), action });
+		}
+	}
+	return events;
+}

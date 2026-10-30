@@ -1,0 +1,245 @@
+/* eslint-disable jsdoc/require-jsdoc -- self-explanatory types */
+// Own pages of the panel (besides the floor plan and the room pages): tile pages and special pages.
+import { MAX_ROOM_TILES, TILE_TYPES, type RoomTileConfig } from './floorplan';
+
+/** what a page shows: a free grid of tiles, or a special page */
+export const PAGE_TYPES = ['tiles', 'trash', 'departures', 'energy', 'wallbox'] as const;
+export type PageType = (typeof PAGE_TYPES)[number];
+
+export interface DeparturesConfig {
+	/** adapter that delivers the departures */
+	source?: 'dbtimetables' | 'public-transport';
+	/** instance number of that adapter, default 0 */
+	instance?: number;
+	/** dbtimetables: number of the departure board (0, 1, ...); public-transport: id of the stop */
+	station?: string;
+	/** name of the stop for the header ("ab Hauptbahnhof") */
+	label?: string;
+	/** rows 3..4, default 4 */
+	rows?: number;
+}
+
+export interface TrashConfig {
+	/** instance number of the trashschedule adapter, default 0 */
+	instance?: number;
+	/** names of the bins to show (empty = all) */
+	types?: string[];
+	/** most rows below the banner, default 4 */
+	rows?: number;
+	/** show the big card when a bin goes out today or tomorrow, default true */
+	banner?: boolean;
+	/** button "Rausgestellt" in the card, default true */
+	button?: boolean;
+	/** from this time ("HH:MM") the day before the card shows tomorrow's bin, default 18:00 */
+	remindFrom?: string;
+	/** text "bis HH:MM raus" in the card, default 06:00 */
+	outBy?: string;
+}
+
+/** colors of the big tile (theme colors on the panel) */
+export const HERO_COLORS = ['accent', 'ok', 'warn', 'info'] as const;
+export type HeroColor = (typeof HERO_COLORS)[number];
+
+export interface EnergyConfig {
+	/** power drawn from the grid in watts (negative = feed-in): the big tile */
+	gridId?: string;
+	/** up to three phases (bars) */
+	phases?: { name?: string; id: string }[];
+	/** power in watts that fills a phase bar, default 3700 */
+	phaseMax?: number;
+	/** energy used today in kWh */
+	todayId?: string;
+	/** costs of today (number); without it price * today is shown */
+	costId?: string;
+	/** price per kWh, used when there is no costId */
+	price?: number;
+	/** unit after the costs, default "EUR" (the panel fonts have no euro sign) */
+	currency?: string;
+	/** color of the big tile, default warn (yellow) */
+	color?: HeroColor;
+}
+
+export interface WallboxConfig {
+	/** charging power, the big tile */
+	powerId?: string;
+	/** unit of that datapoint, default W */
+	powerUnit?: 'W' | 'kW';
+	/** boolean: the car is charging; without it more than 100 W counts */
+	chargingId?: string;
+	/** boolean: a car is plugged in; without it "charging" counts */
+	connectedId?: string;
+	/** energy of the session in kWh */
+	energyId?: string;
+	/** duration of the session */
+	durationId?: string;
+	/** unit of that datapoint, default min */
+	durationUnit?: 'min' | 's';
+	/** boolean that allows charging: the button at the bottom switches it */
+	enableId?: string;
+}
+
+/** symbols of the menu tiles (pictures on the panel, in this order) */
+export const PAGE_ICONS = ['bin', 'car', 'bolt', 'wifi', 'train', 'note', 'grid'] as const;
+export type PageIcon = (typeof PAGE_ICONS)[number];
+
+/** line drawings of the symbols (24 x 24, Lucide style, ISC license) */
+export const PAGE_ICON_PATHS: Record<PageIcon, string> = {
+	bin: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6',
+	car: 'M5 17h14M6 17l1.5-6h9L18 17M7 17v2M17 17v2M9 14h.01M15 14h.01',
+	bolt: 'M13 3L5 14h6l-1 7 8-11h-6z',
+	wifi: 'M3 9a14 14 0 0118 0M6 12.5a9 9 0 0112 0M9 16a4.5 4.5 0 016 0M12 19.5h.01',
+	train: 'M7 3h10a2 2 0 012 2v10a3 3 0 01-3 3H8a3 3 0 01-3-3V5a2 2 0 012-2zM5 10h14M8 21l2-3M16 21l-2-3',
+	note: 'M9 18V6l10-2v12M9 18a3 3 0 11-3-3 3 3 0 013 3zM19 16a3 3 0 11-3-3 3 3 0 013 3z',
+	grid: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
+};
+
+export interface PageConfig {
+	id: string;
+	name: string;
+	type: PageType;
+	/** symbol in the menu, default depends on the type */
+	icon?: PageIcon;
+	/** opens by itself when the page has something to say (e.g. garbage tomorrow) */
+	autoOpen?: boolean;
+	/** shown in the menu, default true */
+	menu?: boolean;
+	/** tiles of a tile page */
+	tiles?: RoomTileConfig[];
+	/** settings of the trash page */
+	trash?: TrashConfig;
+	/** settings of the departure board */
+	departures?: DeparturesConfig;
+	/** settings of the energy page */
+	energy?: EnergyConfig;
+	/** settings of the wallbox page */
+	wallbox?: WallboxConfig;
+}
+
+/** pages of a new installation */
+/**
+ * Symbol of a page in the menu.
+ *
+ * @param page page
+ */
+export function iconOf(page: PageConfig): PageIcon {
+	return (
+		page.icon ??
+		(page.type === 'trash'
+			? 'bin'
+			: page.type === 'departures'
+				? 'train'
+				: page.type === 'energy'
+					? 'bolt'
+					: page.type === 'wallbox'
+						? 'car'
+						: 'grid')
+	);
+}
+
+/** demo pages on the demo datapoints; only in the dev-server */
+export const DEMO_ENERGY_PAGE: PageConfig = {
+	id: 'energie',
+	name: 'ENERGIE',
+	type: 'energy',
+	energy: {
+		gridId: 'nspanel-ui.0.demo.netz_leistung',
+		phases: [
+			{ id: 'nspanel-ui.0.demo.phase1' },
+			{ id: 'nspanel-ui.0.demo.phase2' },
+			{ id: 'nspanel-ui.0.demo.phase3' },
+		],
+		phaseMax: 2000,
+		todayId: 'nspanel-ui.0.demo.energie_heute',
+		price: 0.32,
+	},
+};
+
+export const DEMO_WALLBOX_PAGE: PageConfig = {
+	id: 'wallbox',
+	name: 'WALLBOX',
+	type: 'wallbox',
+	wallbox: {
+		powerId: 'nspanel-ui.0.demo.wallbox_leistung',
+		chargingId: 'nspanel-ui.0.demo.wallbox_laden',
+		connectedId: 'nspanel-ui.0.demo.wallbox_verbunden',
+		energyId: 'nspanel-ui.0.demo.wallbox_kwh',
+		durationId: 'nspanel-ui.0.demo.wallbox_minuten',
+		enableId: 'nspanel-ui.0.demo.wallbox_laden',
+	},
+};
+
+export const DEFAULT_PAGES: PageConfig[] = [{ id: 'muell', name: 'MÜLL', type: 'trash', trash: { banner: true } }];
+
+/** pages of a new installation in the dev-server: with the demo page */
+export const DEV_PAGES: PageConfig[] = [...DEFAULT_PAGES, DEMO_ENERGY_PAGE, DEMO_WALLBOX_PAGE];
+
+/**
+ * Reads the pages from the JSON text of the settings.
+ *
+ * @param json JSON array of pages; empty text gives the default pages
+ * @param dev running in the dev-server: the default pages include the demo page
+ * @returns pages, or an error text if the JSON is not usable
+ */
+export function parsePages(json: string, dev = false): { pages: PageConfig[]; error?: string } {
+	if (!json.trim()) {
+		return { pages: dev ? DEV_PAGES : DEFAULT_PAGES };
+	}
+	try {
+		const data: unknown = JSON.parse(json);
+		if (!Array.isArray(data)) {
+			throw new Error('expected a list of pages');
+		}
+		const ids = new Set<string>();
+		const pages = data.map((entry: unknown, index): PageConfig => {
+			const page = entry as Partial<PageConfig>;
+			if (typeof page.name !== 'string' || !PAGE_TYPES.includes(page.type as PageType)) {
+				throw new Error(`page ${index + 1}: name and a known type are required`);
+			}
+			let id = typeof page.id === 'string' && page.id !== '' ? page.id : `seite${index + 1}`;
+			while (ids.has(id)) {
+				id += '_';
+			}
+			ids.add(id);
+			const parsed: PageConfig = { id, name: page.name, type: page.type as PageType };
+			if (PAGE_ICONS.includes(page.icon as PageIcon)) {
+				parsed.icon = page.icon;
+			}
+			if (page.autoOpen === true) {
+				parsed.autoOpen = true;
+			}
+			if (page.menu === false) {
+				parsed.menu = false;
+			}
+			if (page.type === 'tiles' && Array.isArray(page.tiles)) {
+				parsed.tiles = page.tiles
+					.filter(tile => tile && TILE_TYPES.includes(tile.type))
+					.slice(0, MAX_ROOM_TILES);
+			}
+			if (page.type === 'trash') {
+				parsed.trash = { ...page.trash };
+			}
+			if (page.type === 'departures') {
+				parsed.departures = { ...page.departures };
+			}
+			if (page.type === 'energy') {
+				parsed.energy = { ...page.energy };
+			}
+			if (page.type === 'wallbox') {
+				parsed.wallbox = { ...page.wallbox };
+			}
+			return parsed;
+		});
+		return { pages };
+	} catch (error) {
+		return { pages: dev ? DEV_PAGES : DEFAULT_PAGES, error: (error as Error).message };
+	}
+}
+
+/**
+ * Writes the pages as JSON, one page per line.
+ *
+ * @param pages pages
+ */
+export function serializePages(pages: PageConfig[]): string {
+	return `[\n${pages.map(page => `\t${JSON.stringify(page)}`).join(',\n')}\n]`;
+}

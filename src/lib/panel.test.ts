@@ -1,10 +1,19 @@
 import { expect } from 'chai';
 import type { RoomView } from './floorplan';
+import type { PageTile as RoomPageTile } from './roompage';
 import { Panel } from './panel';
 import type { WeatherView } from './weather';
 
 const ROOMS: RoomView[] = [
-	{ name: 'WOHNEN', rects: [[8, 8, 200, 130]], floor: 'EG', active: true, temp: '21,5°', window: false },
+	{
+		name: 'WOHNEN',
+		rects: [[8, 8, 200, 130]],
+		floor: 'EG',
+		active: true,
+		temp: '21,5°',
+		window: false,
+		opens: 'light',
+	},
 	{
 		name: 'L',
 		rects: [
@@ -15,8 +24,17 @@ const ROOMS: RoomView[] = [
 		active: false,
 		temp: '',
 		window: true,
+		opens: 'light',
 	},
-	{ name: 'SCHLAFEN', rects: [[8, 8, 200, 130]], floor: 'OG', active: false, temp: '', window: false },
+	{
+		name: 'SCHLAFEN',
+		rects: [[8, 8, 200, 130]],
+		floor: 'OG',
+		active: false,
+		temp: '',
+		window: false,
+		opens: 'light',
+	},
 ];
 
 const WEATHER: WeatherView = {
@@ -28,7 +46,7 @@ const WEATHER: WeatherView = {
 	days: [{ label: 'HEUTE', symbol: 5, range: '9° / 3°' }],
 };
 
-function setup(extra: { dimSaver?: number; dimActive?: number } = {}): {
+function setup(extra: { dimSaver?: number; dimActive?: number; nightWake?: number } = {}): {
 	panel: Panel;
 	sent: string[][];
 	roomTaps: number[];
@@ -107,7 +125,7 @@ describe('Panel', () => {
 
 	it('maps taps to rooms, also L-shaped ones', async () => {
 		const { panel, roomTaps } = setup();
-		await panel.handleMqtt('tele/nspanel_dev/RESULT', result('xy~p2~10~10'));
+		await panel.handleMqtt('tele/nspanel_dev/RESULT', result('xy~p2~14~10'));
 		await panel.handleMqtt('tele/nspanel_dev/RESULT', result('xy~p2~70~180'));
 		await panel.handleMqtt('tele/nspanel_dev/RESULT', result('xy~p2~300~230'));
 		expect(roomTaps).to.deep.equal([0, 1]);
@@ -128,7 +146,7 @@ describe('Panel', () => {
 		expect(sent).to.have.length(1);
 		expect(sent[0]).to.contain('fp~hdr~HAUS~EG|OG~1');
 		expect(sent[0].filter(m => m.startsWith('fp~r~'))).to.have.length(1);
-		await panel.handleMqtt('tele/nspanel_dev/RESULT', result('xy~p2~10~10'));
+		await panel.handleMqtt('tele/nspanel_dev/RESULT', result('xy~p2~14~10'));
 		expect(roomTaps).to.deep.equal([2]);
 		// tapping the active tab again changes nothing
 		sent.length = 0;
@@ -166,5 +184,211 @@ describe('Panel', () => {
 		expect(panel.currentPage).to.equal('plan');
 		expect(roomTaps).to.deep.equal([]);
 		expect(sent[0]).to.contain('pg~fp~HAUS~~p2');
+	});
+});
+
+describe('Panel room page', () => {
+	it('opens the room page on a tap and goes back with the arrow', async () => {
+		const sent: string[] = [];
+		const taps: string[] = [];
+		const panel = new Panel({
+			topic: 'p',
+			publish: (_topic, payload) => {
+				sent.push(payload);
+				return Promise.resolve();
+			},
+			getRooms: () => [{ ...ROOMS[0], opens: 'room' as const }],
+			onRoomTap: () => taps.push('toggle'),
+			getRoomPage: () => ({
+				title: 'WOHNEN',
+				chip: '',
+				tiles: [
+					{
+						type: 'light',
+						slot: 0,
+						label: 'LICHT',
+						big: 'AUS',
+						sub: '',
+						active: false,
+						role: 'text',
+						buttons: 0,
+					},
+				],
+			}),
+			onTileTap: (_room, slot, part) => taps.push(`tile${slot}${part}`),
+		});
+		const result = (text: string): string => JSON.stringify({ NspRecv: text });
+		await panel.handleMqtt('tele/p/RESULT', result('xy~p2~50~50'));
+		expect(panel.currentPage).to.equal('room');
+		expect(sent[sent.length - 1]).to.contain('rm~hdr~WOHNEN');
+		expect(sent[sent.length - 1]).to.contain('rm~t~0~0~LICHT');
+		// tile 0 spans x 16..160, y 64..180 on the screen = 0..144, 0..116 relative to the drawing area + offset
+		await panel.handleMqtt('tele/p/RESULT', result('xy~p4~60~60'));
+		expect(taps).to.deep.equal(['tile0body']);
+		await panel.handleMqtt('tele/p/RESULT', result('xy~p4~-6~-40'));
+		expect(panel.currentPage).to.equal('plan');
+		expect(taps).to.have.length(1);
+	});
+
+	describe('menu and own pages', () => {
+		const own = (): { panel: Panel; sent: string[][]; actions: string[] } => {
+			const { panel, sent } = setup();
+			const actions: string[] = [];
+			const withMenu = new Panel({
+				topic: 'nspanel_dev',
+				publish: (_topic, payload) => {
+					sent.push((JSON.parse(payload) as { m: string[] }).m);
+					return Promise.resolve();
+				},
+				getRooms: () => ROOMS,
+				onRoomTap: () => undefined,
+				getMenu: () => [{ id: 'muell', name: 'Müll', icon: 0, status: 'morgen: Bio', attention: true }],
+				getPage: id =>
+					id === 'muell'
+						? { kind: 'trash', page: { title: 'MÜLLABFUHR', date: 'Di 27.10.', rows: [] } }
+						: undefined,
+				onPageAction: (id, action) => actions.push(`${id}:${action.kind}`),
+				floors: ['EG'],
+			});
+			void panel;
+			return { panel: withMenu, sent, actions };
+		};
+
+		it('opens the menu from the header and an own page from the menu', async () => {
+			const { panel, sent } = own();
+			await panel.handleMqtt('tele/nspanel_dev/RESULT', result('xy~p2~420~-30'));
+			expect(panel.currentPage).to.equal('menu');
+			expect(sent[0]).to.include('rm~hdr~SEITEN~');
+			expect(sent[0]).to.include('mn~t~0~1~0~MÜLL~morgen: Bio');
+			sent.length = 0;
+			await panel.handleMqtt('tele/nspanel_dev/RESULT', result('xy~p4~20~20'));
+			expect(panel.currentPage).to.equal('page');
+			expect(panel.shownPage).to.equal('muell');
+			expect(sent[0]).to.include('rm~hdr~MÜLLABFUHR~Di 27.10.');
+			expect(sent[0]).to.include('ls~e~Keine Termine gefunden');
+		});
+
+		it('redraws only what changed on a tile page (no flicker)', async () => {
+			const sent: string[][] = [];
+			let value = '1.284';
+			const tile = (slot: number, big: string): RoomPageTile => ({
+				type: 'value',
+				slot,
+				label: 'WERT',
+				big,
+				sub: '',
+				active: false,
+				role: 'text',
+				buttons: 0,
+			});
+			const panel = new Panel({
+				topic: 'nspanel_dev',
+				publish: (_topic, payload) => {
+					sent.push((JSON.parse(payload) as { m: string[] }).m);
+					return Promise.resolve();
+				},
+				getRooms: () => ROOMS,
+				onRoomTap: () => undefined,
+				getMenu: () => [{ id: 'e', name: 'Energie', icon: 2, status: '', attention: false }],
+				getPage: () => ({
+					kind: 'tiles',
+					page: { title: 'ENERGIE', chip: '', tiles: [tile(0, value), tile(1, '5')] },
+				}),
+				floors: ['EG'],
+			});
+			await panel.handleMqtt('tele/nspanel_dev/RESULT', result('xy~p2~420~-30'));
+			await panel.handleMqtt('tele/nspanel_dev/RESULT', result('xy~p4~20~20'));
+			expect(panel.currentPage).to.equal('page');
+			sent.length = 0;
+			await panel.sendOwnPage();
+			expect(sent).to.have.length(0);
+			value = '1.300';
+			await panel.sendOwnPage();
+			expect(sent).to.have.length(1);
+			expect(sent[0]).to.have.length(1);
+			expect(sent[0][0]).to.include('1.300');
+		});
+
+		it('goes back to the menu, then to the floor plan', async () => {
+			const { panel } = own();
+			await panel.handleMqtt('tele/nspanel_dev/RESULT', result('xy~p2~420~-30'));
+			await panel.handleMqtt('tele/nspanel_dev/RESULT', result('xy~p4~20~20'));
+			await panel.handleMqtt('tele/nspanel_dev/RESULT', result('xy~p4~-10~-10'));
+			expect(panel.currentPage).to.equal('menu');
+			await panel.handleMqtt('tele/nspanel_dev/RESULT', result('xy~p4~-10~-10'));
+			expect(panel.currentPage).to.equal('plan');
+		});
+	});
+});
+
+describe('Panel floor plan updates', () => {
+	it('redraws only the room that changed', async () => {
+		const sent: string[][] = [];
+		const rooms: RoomView[] = ROOMS.filter(room => room.floor === 'EG').map(room => ({ ...room }));
+		const panel = new Panel({
+			topic: 'nspanel_dev',
+			publish: (_topic, payload) => {
+				sent.push((JSON.parse(payload) as { m: string[] }).m);
+				return Promise.resolve();
+			},
+			getRooms: () => rooms,
+			onRoomTap: () => undefined,
+			floors: ['EG'],
+		});
+		await panel.sendPage();
+		sent.length = 0;
+		await panel.sendRooms();
+		expect(sent).to.have.length(0);
+		rooms[0] = { ...rooms[0], active: false };
+		await panel.sendRooms();
+		expect(sent).to.have.length(1);
+		expect(sent[0].some(message => message.startsWith('fp~r~8~8~'))).to.equal(true);
+		expect(sent[0].some(message => message.startsWith('fp~r~0~150~'))).to.equal(false);
+		expect(sent[0]).to.not.include('fp~clr');
+	});
+});
+
+describe('Panel night', () => {
+	it('shows the screensaver with the backlight off', async () => {
+		const { panel, sent } = setup({ dimSaver: 20 });
+		await panel.setNight(true);
+		expect(panel.isNight).to.equal(true);
+		expect(panel.currentPage).to.equal('saver');
+		expect(sent[0]).to.include('dim~0');
+	});
+
+	it('is woken by a touch when a wake time is set', async () => {
+		const { panel, sent } = setup({ dimActive: 80, nightWake: 20 });
+		await panel.setNight(true);
+		sent.length = 0;
+		await panel.handleMqtt('tele/nspanel_dev/RESULT', result('xy~p3~10~10'));
+		expect(panel.currentPage).to.equal('plan');
+		expect(sent[0]).to.include('dim~80');
+	});
+
+	it('stays dark without wake time', async () => {
+		const { panel, sent } = setup({ nightWake: 0 });
+		await panel.setNight(true);
+		sent.length = 0;
+		await panel.handleMqtt('tele/nspanel_dev/RESULT', result('xy~p3~10~10'));
+		await panel.handleMqtt('tele/nspanel_dev/RESULT', result('wake'));
+		expect(panel.currentPage).to.equal('saver');
+		expect(sent).to.have.length(0);
+	});
+
+	it('returns to the normal saver brightness in the morning', async () => {
+		const { panel, sent } = setup({ dimSaver: 25 });
+		await panel.setNight(true);
+		sent.length = 0;
+		await panel.setNight(false);
+		expect(panel.isNight).to.equal(false);
+		expect(sent[0]).to.include('dim~25');
+	});
+
+	it('does not draw before the connection is up', async () => {
+		const { panel, sent } = setup();
+		await panel.setNight(true, false);
+		expect(panel.currentPage).to.equal('saver');
+		expect(sent).to.have.length(0);
 	});
 });

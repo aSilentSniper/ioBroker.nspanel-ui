@@ -1,17 +1,12 @@
-import React, { useState } from 'react';
-import Button from '@material-ui/core/Button';
-import MenuItem from '@material-ui/core/MenuItem';
-import Tab from '@material-ui/core/Tab';
-import Tabs from '@material-ui/core/Tabs';
-import TextField from '@material-ui/core/TextField';
-import Typography from '@material-ui/core/Typography';
-import { useTheme } from '@material-ui/core/styles';
+import React, { useEffect, useState } from 'react';
 import SelectID from '@iobroker/adapter-react/Dialogs/SelectID';
 import type Connection from '@iobroker/adapter-react/Connection';
 import { floorNames, floorOf, MAX_FLOORS, parseRooms, type RoomConfig } from '../../../src/lib/floorplan';
 import { serializeRooms } from '../../../src/lib/editor-model';
 import { resolveWeather, WEATHER_DAYS, WEATHER_PRESETS } from '../../../src/lib/weather';
+import { parsePages, serializePages } from '../../../src/lib/pages';
 import FloorplanEditor from './floorplan-editor';
+import PagesEditor from './pages-editor';
 
 interface WeatherDay {
 	iconId: string;
@@ -26,26 +21,64 @@ interface SettingsProps {
 	socket: Connection;
 	themeName: string;
 	themeType: string;
+	adapterName: string;
+	instance: number;
 }
 
 const CUSTOM = 'custom';
 
+const SECTIONS = [
+	{ key: 'connection', label: 'Verbindung', icon: '🔌', sub: 'MQTT & Panel' },
+	{ key: 'plan', label: 'Grundriss', icon: '🏠', sub: 'Etagen & Kacheln' },
+	{ key: 'pages', label: 'Seiten', icon: '📄', sub: 'Menü, Müll, eigene Seiten' },
+	{ key: 'saver', label: 'Screensaver', icon: '🌤', sub: 'Uhr, Wetter, Helligkeit' },
+	{ key: 'backup', label: 'Import / Export', icon: '💾', sub: 'Sichern & Teilen' },
+] as const;
+
+type Section = (typeof SECTIONS)[number]['key'];
+
 /**
- * The adapter settings page with tabs: connection, floor plan, screensaver.
+ * The adapter settings page: header with connection status, navigation on the left, content cards on the right.
  *
- * @param props native config and change handler
+ * @param props native config and change handlers
  */
 export default function Settings(props: SettingsProps): React.JSX.Element {
 	const { native, onChange, onChangeMany } = props;
-	const textColor = useTheme().palette.text.primary;
-	const section: React.CSSProperties = { margin: '8px 0', color: textColor, fontWeight: 600 };
-	const [tab, setTab] = useState(0);
+	const [section, setSection] = useState<Section>('plan');
 	const [floorIndex, setFloorIndex] = useState(0);
+	// the dev-server creates demo datapoints: then demo pages can be added
+	const [demo, setDemo] = useState(false);
+	const [pageFocus, setPageFocus] = useState<string | undefined>();
 	const [pick, setPick] = useState<{ current: string; apply: (id: string) => void } | null>(null);
+	const [connected, setConnected] = useState<boolean | null>(null);
+
+	// connection state of the adapter (MQTT broker reachable), refreshed every few seconds
+	useEffect(() => {
+		props.socket
+			.getObject(`${props.adapterName}.${props.instance}.demo.wallbox_leistung`)
+			.then(object => setDemo(!!object))
+			.catch(() => setDemo(false));
+	}, []);
+
+	useEffect(() => {
+		const id = `${props.adapterName}.${props.instance}.info.connection`;
+		let alive = true;
+		const read = (): void => {
+			props.socket
+				.getState(id)
+				.then(state => alive && setConnected(state ? !!state.val : null))
+				.catch(() => alive && setConnected(null));
+		};
+		read();
+		const timer = setInterval(read, 5000);
+		return () => {
+			alive = false;
+			clearInterval(timer);
+		};
+	}, [props.socket, props.adapterName, props.instance]);
 
 	const rooms = parseRooms(native.rooms ?? '');
-
-	// floors: the rooms of one floor are edited at a time
+	const pages = parsePages(native.pages ?? '');
 	const floors = floorNames(native.floors ?? ['EG', 'OG'], rooms.rooms);
 	const floor = floors[Math.min(floorIndex, floors.length - 1)];
 	const onFloor = (room: RoomConfig): boolean => floorOf(room, floors) === floor;
@@ -86,238 +119,386 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 		);
 
 	const text = (attr: string, label: string, help?: string, type?: string): React.JSX.Element => (
-		<TextField
-			label={label}
-			helperText={help}
-			type={type}
-			value={native[attr] ?? ''}
-			style={{ marginRight: 16, marginBottom: 8, minWidth: 280 }}
-			onChange={e => onChange(attr, e.target.value)}
-		/>
+		<label className="ns-field">
+			{label}
+			<input
+				type={type}
+				value={native[attr] ?? ''}
+				onChange={e => onChange(attr, type === 'number' ? Number(e.target.value) : e.target.value)}
+			/>
+			{help && <small>{help}</small>}
+		</label>
 	);
 
-	// text field with a button that opens the datapoint dialog; read-only for presets
-	const idField = (label: string, value: string, set: (id: string) => void, width = 300): React.JSX.Element => (
-		<div style={{ display: 'flex', alignItems: 'flex-end', gap: 4, marginRight: 12, marginBottom: 6 }}>
-			<TextField
-				label={label}
-				value={value}
-				disabled={!custom}
-				style={{ width }}
-				onChange={e => set(e.target.value)}
-			/>
-			{custom && (
-				<Button
-					size="small"
-					variant="outlined"
-					onClick={() => setPick({ current: value, apply: set })}
-				>
-					…
-				</Button>
-			)}
-		</div>
+	// text field with a button for the datapoint dialog; read-only for presets
+	const idField = (label: string, value: string, set: (id: string) => void): React.JSX.Element => (
+		<label className="ns-field">
+			{label}
+			<div className="ns-pick">
+				<input
+					value={value}
+					disabled={!custom}
+					onChange={e => set(e.target.value)}
+				/>
+				{custom && (
+					<button
+						type="button"
+						className="ns-btn"
+						onClick={() => setPick({ current: value, apply: set })}
+					>
+						…
+					</button>
+				)}
+			</div>
+		</label>
 	);
 
 	const connection = (
+		<div className="ns-card">
+			<h2>Verbindung</h2>
+			<p className="ns-hint">Der MQTT-Broker, über den Adapter und Panel (Tasmota) miteinander sprechen.</p>
+			<div className="ns-grid">
+				{text('mqttUrl', 'MQTT-Broker (URL)', 'z. B. mqtt://192.168.1.10:1883')}
+				{text('panelTopic', 'Panel-Topic', 'Tasmota-Topic des Panels, im Simulator nspanel_dev')}
+				{text('mqttUser', 'Benutzer')}
+				{text('mqttPassword', 'Passwort', undefined, 'password')}
+			</div>
+		</div>
+	);
+
+	const floorBar = (
 		<>
-			{text('mqttUrl', 'MQTT-Broker (URL)', 'z. B. mqtt://192.168.1.10:1883')}
-			{text('panelTopic', 'Panel-Topic', 'Tasmota-Topic des Panels, im Simulator nspanel_dev')}
-			<br />
-			{text('mqttUser', 'Benutzer')}
-			{text('mqttPassword', 'Passwort', undefined, 'password')}
+			{floors.map((name, i) => (
+				<button
+					key={i}
+					type="button"
+					className={`ns-btn${name === floor ? ' on' : ''}`}
+					onClick={() => setFloorIndex(i)}
+				>
+					{name}
+				</button>
+			))}
+			<button
+				type="button"
+				className="ns-btn"
+				disabled={floors.length >= MAX_FLOORS}
+				onClick={() => {
+					onChange('floors', [...floors, `Etage ${floors.length + 1}`]);
+					setFloorIndex(floors.length);
+				}}
+			>
+				＋ Etage
+			</button>
 		</>
 	);
 
-	const floorplan = (
+	const floorSettings = (
 		<>
-			{text('planTitle', 'Titel der Seite', 'Steht links oben, z. B. HAUS')}
-			<div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', gap: 8, margin: '8px 0 16px' }}>
-				{floors.map((name, i) => (
-					<Button
-						key={i}
-						variant={name === floor ? 'contained' : 'outlined'}
-						color="primary"
-						size="small"
-						onClick={() => setFloorIndex(i)}
-					>
-						{name}
-					</Button>
-				))}
-				<Button
-					size="small"
-					variant="outlined"
-					disabled={floors.length >= MAX_FLOORS}
-					onClick={() => {
-						onChange('floors', [...floors, `Etage ${floors.length + 1}`]);
-						setFloorIndex(floors.length);
-					}}
-				>
-					+ Etage
-				</Button>
-				<TextField
-					label="Name dieser Etage"
+			<h4>Etage „{floor}“</h4>
+			<label className="ns-field">
+				Name der Etage (max. 4 Zeichen)
+				<input
 					value={floor}
-					style={{ width: 160, marginLeft: 16 }}
-					onChange={e => renameFloor(e.target.value)}
+					maxLength={4}
+					onChange={e => renameFloor(e.target.value.slice(0, 4))}
 				/>
-				<Button
-					size="small"
-					variant="outlined"
-					disabled={floors.length <= 1 || floorRooms.length > 0}
-					title="Nur möglich, wenn die Etage keine Räume hat"
-					onClick={() => {
-						onChange(
-							'floors',
-							floors.filter(f => f !== floor),
-						);
-						setFloorIndex(0);
-					}}
-				>
-					Etage löschen
-				</Button>
-			</div>
+			</label>
+			<label className="ns-field">
+				Titel der Seite (links oben)
+				<input
+					value={native.planTitle ?? ''}
+					onChange={e => onChange('planTitle', e.target.value)}
+				/>
+			</label>
+			<button
+				type="button"
+				className="ns-btn danger"
+				disabled={floors.length <= 1 || floorRooms.length > 0}
+				title="Nur möglich, wenn die Etage keine Kacheln hat"
+				onClick={() => {
+					onChange(
+						'floors',
+						floors.filter(f => f !== floor),
+					);
+					setFloorIndex(0);
+				}}
+			>
+				Etage löschen
+			</button>
+		</>
+	);
+
+	const plan = (
+		<div className="ns-card">
+			<h2>Grundriss</h2>
+			<p className="ns-hint">
+				So sieht die Seite auf dem Panel aus (440 × 240 px). Kacheln zeichnen, anklicken und rechts ihre
+				Datenpunkte festlegen.
+			</p>
 			{rooms.error && (
-				<Typography
-					color="error"
-					variant="body2"
-				>
+				<div className="ns-error">
 					Der gespeicherte Grundriss ist ungültig ({rooms.error}). Es wird der Beispiel-Grundriss gezeigt;
 					sobald du etwas änderst, wird er überschrieben.
-				</Typography>
+				</div>
 			)}
 			<FloorplanEditor
-				key={floor}
+				key={floorIndex}
 				rooms={floorRooms}
+				pages={pages.pages}
+				onOpenPage={id => {
+					setPageFocus(id);
+					setSection('pages');
+				}}
 				onChange={editFloor}
-				socket={props.socket}
-				themeName={props.themeName}
-				themeType={props.themeType}
+				onPick={(current, apply) => setPick({ current, apply })}
+				toolbarStart={floorBar}
+				idlePanel={floorSettings}
 			/>
-			<details style={{ marginTop: 16, color: textColor }}>
-				<summary style={{ color: textColor, cursor: 'pointer', padding: '4px 0' }}>
-					Grundriss als JSON (für Fortgeschrittene, Sichern und Teilen)
-				</summary>
-				<TextField
-					multiline
-					minRows={8}
-					fullWidth
-					variant="outlined"
-					value={native.rooms ?? ''}
-					helperText="Leer = Beispiel-Grundriss. Räume: {id, name, floor, rects: [[x, y, b, h]], stateId, tempId, windowIds: []}; Fläche 448 × 244 Pixel."
-					inputProps={{ style: { fontFamily: 'monospace', fontSize: 12 } }}
-					onChange={e => onChange('rooms', e.target.value)}
-				/>
-			</details>
-		</>
+		</div>
+	);
+
+	const pagesSection = (
+		<PagesEditor
+			pages={pages.pages}
+			rooms={rooms.rooms}
+			focusId={pageFocus}
+			demo={demo}
+			onChange={next => onChange('pages', serializePages(next))}
+			onPick={(current, apply) => setPick({ current, apply })}
+		/>
 	);
 
 	const saver = (
 		<>
-			{text('saverTimeout', 'Start nach (Sekunden)', '0 = nie', 'number')}
-			{text('dimActive', 'Helligkeit in Benutzung (%)', undefined, 'number')}
-			{text('dimSaver', 'Helligkeit im Schoner (%)', undefined, 'number')}
-
-			<Typography
-				variant="subtitle1"
-				style={{ ...section, marginTop: 24 }}
-			>
-				Wetter
-			</Typography>
-			<TextField
-				select
-				label="Quelle"
-				value={source}
-				style={{ marginRight: 16, marginBottom: 8, minWidth: 280 }}
-				onChange={e => onChange('weatherSource', e.target.value)}
-			>
-				{Object.entries(WEATHER_PRESETS).map(([key, preset]) => (
-					<MenuItem
-						key={key}
-						value={key}
-					>
-						{preset.label}
-					</MenuItem>
-				))}
-				<MenuItem value={CUSTOM}>Benutzerdefiniert (eigene Datenpunkte)</MenuItem>
-			</TextField>
-			{!custom && (
-				<TextField
-					label="Instanz"
-					type="number"
-					value={instance}
-					style={{ marginBottom: 8, width: 100 }}
-					onChange={e => onChange('weatherInstance', Number(e.target.value))}
-				/>
-			)}
-			<Typography
-				variant="body2"
-				style={{ color: textColor, margin: '4px 0 12px' }}
-			>
-				{custom
-					? 'Datenpunkte selbst wählen. Das Icon sollte ein Name wie clear-day, rain oder cloudy sein.'
-					: 'Die Datenpunkte ergeben sich aus der Quelle. Für einen anderen Wetter-Adapter „Benutzerdefiniert“ wählen.'}
-			</Typography>
-			<div style={{ display: 'flex', flexWrap: 'wrap' }}>
-				{idField('Temperatur jetzt', shown.tempId, id => onChange('weatherTempId', id))}
-				{idField('Icon jetzt', shown.iconId, id => onChange('weatherIconId', id))}
-				{idField('Text jetzt (optional)', shown.textId, id => onChange('weatherTextId', id))}
-			</div>
-			<div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end' }}>
-				{idField('Gefühlte Temperatur (optional)', shown.feelsId, id => onChange('weatherFeelsId', id))}
-				{idField('Windgeschwindigkeit (optional)', shown.windId, id => onChange('weatherWindId', id))}
-				<TextField
-					select
-					label="Einheit des Winddatenpunkts"
-					value={shown.windUnit}
-					style={{ marginBottom: 6, minWidth: 220 }}
-					onChange={e => onChange('weatherWindUnit', e.target.value)}
-				>
-					<MenuItem value="ms">m/s</MenuItem>
-					<MenuItem value="kmh">km/h</MenuItem>
-					<MenuItem value="mph">mph</MenuItem>
-				</TextField>
-			</div>
-			<Typography
-				variant="body2"
-				style={{ color: textColor, margin: '8px 0' }}
-			>
-				Vorhersage: Tag 1 ist heute, danach folgen die nächsten Tage.
-			</Typography>
-			{(custom ? customDays : shown.days).map((day, i) => (
-				<div
-					key={i}
-					style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end' }}
-				>
-					<Typography
-						variant="body2"
-						style={{ color: textColor, width: 48, marginBottom: 12 }}
-					>
-						Tag {i + 1}
-					</Typography>
-					{idField('Icon', day.iconId, id => setDay(i, 'iconId', id), 260)}
-					{idField('Minimum', day.minId, id => setDay(i, 'minId', id), 260)}
-					{idField('Maximum', day.maxId, id => setDay(i, 'maxId', id), 260)}
+			<div className="ns-card">
+				<h2>Bildschirmschoner</h2>
+				<p className="ns-hint">Uhr und Wetter, wenn niemand das Panel benutzt.</p>
+				<div className="ns-grid">
+					{text('saverTimeout', 'Start nach (Sekunden)', '0 = nie', 'number')}
+					{text('dimActive', 'Helligkeit in Benutzung (%)', undefined, 'number')}
+					{text('dimSaver', 'Helligkeit im Schoner (%)', undefined, 'number')}
 				</div>
-			))}
+			</div>
+			<div className="ns-card">
+				<h2>Nachtabschaltung</h2>
+				<p className="ns-hint">
+					Zwischen den beiden Uhrzeiten ist die Anzeige aus. Ein Antippen weckt das Panel kurz auf, die Tasten
+					und Relais laufen weiter.
+				</p>
+				<div className="ns-switchrow">
+					<span>Nachtabschaltung benutzen</span>
+					<button
+						type="button"
+						role="switch"
+						aria-checked={native.nightOff === true}
+						aria-label="Nachtabschaltung benutzen"
+						className={`ns-switch${native.nightOff === true ? ' on' : ''}`}
+						onClick={() => onChange('nightOff', native.nightOff !== true)}
+					>
+						<span />
+					</button>
+				</div>
+				<div className="ns-grid">
+					{text('nightFrom', 'Aus ab (Uhrzeit)', 'z. B. 23:00', 'time')}
+					{text('nightTo', 'An ab (Uhrzeit)', 'z. B. 06:00', 'time')}
+					{text('nightWake', 'Antippen weckt für (Sekunden)', '0 = bleibt dunkel', 'number')}
+				</div>
+			</div>
+			<div className="ns-card">
+				<h2>Tasten und Relais</h2>
+				<p className="ns-hint">
+					Tasten und Relais laufen getrennt: Eine Taste schaltet kein Relais von allein. Unter dieser Instanz
+					liegen die Datenpunkte <code>button1</code>, <code>button2</code> (Wert single, double, triple oder
+					long) und <code>relay1</code>, <code>relay2</code> (schaltbar). Wer will, koppelt hier eine Taste an
+					ein Relais und/oder einen beliebigen Datenpunkt. Die Taste und die Geste (kurz, doppelt, lang)
+					gelten für beides.
+				</p>
+				<div className="ns-grid">
+					{[1, 2].map(index => (
+						<React.Fragment key={index}>
+							<label className="ns-field">
+								{`Taste ${index} schaltet`}
+								<select
+									value={native[`button${index}Target`] ?? 'none'}
+									onChange={e => onChange(`button${index}Target`, e.target.value)}
+								>
+									<option value="none">nichts (nur Datenpunkt)</option>
+									<option value="1">Relais 1</option>
+									<option value="2">Relais 2</option>
+								</select>
+							</label>
+							<label className="ns-field">
+								{`bei Taste ${index}`}
+								<select
+									value={native[`button${index}Gesture`] ?? 'single'}
+									onChange={e => onChange(`button${index}Gesture`, e.target.value)}
+								>
+									<option value="single">kurz drücken</option>
+									<option value="double">zweimal drücken</option>
+									<option value="long">lang drücken</option>
+								</select>
+							</label>
+							<div
+								className="ns-field"
+								style={{ gridColumn: '1 / -1' }}
+							>
+								{`Taste ${index} schaltet zusätzlich Datenpunkt (umschalten)`}
+								<div className="ns-pick">
+									<input
+										value={native[`button${index}State`] ?? ''}
+										placeholder="leer = keiner"
+										onChange={e => onChange(`button${index}State`, e.target.value)}
+									/>
+									<button
+										type="button"
+										onClick={() =>
+											setPick({
+												current: native[`button${index}State`] ?? '',
+												apply: id => onChange(`button${index}State`, id),
+											})
+										}
+									>
+										…
+									</button>
+								</div>
+							</div>
+						</React.Fragment>
+					))}
+				</div>
+			</div>
+			<div className="ns-card">
+				<h2>Wetter</h2>
+				<p className="ns-hint">
+					{custom
+						? 'Datenpunkte selbst wählen. Das Icon sollte ein Name wie clear-day, rain oder cloudy sein.'
+						: 'Die Datenpunkte ergeben sich aus der Quelle. Für einen anderen Wetter-Adapter „Benutzerdefiniert“ wählen.'}
+				</p>
+				<div className="ns-grid">
+					<label className="ns-field">
+						Quelle
+						<select
+							value={source}
+							onChange={e => onChange('weatherSource', e.target.value)}
+						>
+							{Object.entries(WEATHER_PRESETS).map(([key, preset]) => (
+								<option
+									key={key}
+									value={key}
+								>
+									{preset.label}
+								</option>
+							))}
+							<option value={CUSTOM}>Benutzerdefiniert (eigene Datenpunkte)</option>
+						</select>
+					</label>
+					{!custom && (
+						<label className="ns-field">
+							Instanz
+							<input
+								type="number"
+								value={instance}
+								onChange={e => onChange('weatherInstance', Number(e.target.value))}
+							/>
+						</label>
+					)}
+				</div>
+				{custom && (
+					<>
+						<h3>Jetzt</h3>
+						<div className="ns-grid">
+							{idField('Temperatur', shown.tempId, id => onChange('weatherTempId', id))}
+							{idField('Icon', shown.iconId, id => onChange('weatherIconId', id))}
+							{idField('Text (optional)', shown.textId, id => onChange('weatherTextId', id))}
+							{idField('Gefühlte Temperatur (optional)', shown.feelsId, id =>
+								onChange('weatherFeelsId', id),
+							)}
+							{idField('Windgeschwindigkeit (optional)', shown.windId, id =>
+								onChange('weatherWindId', id),
+							)}
+							<label className="ns-field">
+								Einheit des Winddatenpunkts
+								<select
+									value={shown.windUnit}
+									onChange={e => onChange('weatherWindUnit', e.target.value)}
+								>
+									<option value="ms">m/s</option>
+									<option value="kmh">km/h</option>
+									<option value="mph">mph</option>
+								</select>
+							</label>
+						</div>
+						<h3>Vorhersage (Tag 1 = heute)</h3>
+						{(custom ? customDays : shown.days).map((day, i) => (
+							<div
+								key={i}
+								className="ns-day"
+							>
+								<strong style={{ paddingBottom: 8 }}>Tag {i + 1}</strong>
+								{idField('Icon', day.iconId, id => setDay(i, 'iconId', id))}
+								{idField('Minimum', day.minId, id => setDay(i, 'minId', id))}
+								{idField('Maximum', day.maxId, id => setDay(i, 'maxId', id))}
+							</div>
+						))}
+					</>
+				)}
+			</div>
 		</>
 	);
 
-	const pages = [connection, floorplan, saver];
+	const backup = (
+		<div className="ns-card">
+			<h2>Import / Export</h2>
+			<p className="ns-hint">
+				Der Grundriss als JSON zum Sichern und Teilen. Leer = Beispiel-Grundriss. Kacheln: id, name, floor,
+				rects [[x, y, b, h]], stateId, tempId, windowIds.
+			</p>
+			<textarea
+				rows={16}
+				value={native.rooms ?? ''}
+				onChange={e => onChange('rooms', e.target.value)}
+			/>
+		</div>
+	);
+
+	const content: Record<Section, React.JSX.Element> = { connection, plan, pages: pagesSection, saver, backup };
 
 	return (
-		<div style={{ padding: '0 16px 120px', maxWidth: 1000 }}>
-			<Tabs
-				value={tab}
-				onChange={(_, value: number) => setTab(value)}
-				indicatorColor="primary"
-				textColor="primary"
-				style={{ marginBottom: 16 }}
-			>
-				<Tab label="Verbindung" />
-				<Tab label="Grundriss" />
-				<Tab label="Bildschirmschoner" />
-			</Tabs>
-			{pages[tab]}
+		<div className={`ns${props.themeType === 'dark' ? ' dark' : ''}`}>
+			<header className="ns-head">
+				<h1>NSPanel UI</h1>
+				<small>
+					{props.adapterName}.{props.instance} · Panel {native.panelTopic || '—'}
+				</small>
+				<div className="ns-status">
+					<span className={`ns-dot${connected === true ? ' ok' : connected === false ? ' bad' : ''}`} />
+					{connected === true
+						? 'Broker verbunden'
+						: connected === false
+							? 'Broker getrennt'
+							: 'Status unbekannt'}
+				</div>
+			</header>
+			<div className="ns-body">
+				<div className="ns-nav">
+					{SECTIONS.map(s => (
+						<div
+							key={s.key}
+							role="button"
+							tabIndex={0}
+							className={`ns-nav-item${section === s.key ? ' active' : ''}`}
+							onClick={() => setSection(s.key)}
+							onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && setSection(s.key)}
+						>
+							<span className="ns-nav-icon">{s.icon}</span>
+							<span>
+								<b>{s.label}</b>
+								<small>{s.sub}</small>
+							</span>
+						</div>
+					))}
+				</div>
+				<main>{content[section]}</main>
+			</div>
 			{pick !== null && (
 				<SelectID
 					key="select-any-state"

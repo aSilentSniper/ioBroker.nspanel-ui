@@ -43,8 +43,8 @@ describe('editor-model', () => {
 
 	it('clamps into the drawing area', () => {
 		expect(clampRect([-10, -10, 50, 50])).to.deep.equal([0, 0, 50, 50]);
-		expect(clampRect([430, 230, 50, 50])).to.deep.equal([398, 194, 50, 50]);
-		expect(clampRect([0, 0, 1000, 1000])).to.deep.equal([0, 0, 448, 244]);
+		expect(clampRect([430, 230, 50, 50])).to.deep.equal([390, 190, 50, 50]);
+		expect(clampRect([0, 0, 1000, 1000])).to.deep.equal([0, 0, 440, 240]);
 	});
 
 	it('builds a rectangle from a drag in any direction', () => {
@@ -55,14 +55,14 @@ describe('editor-model', () => {
 
 	it('moves with snapping and stays inside', () => {
 		expect(moveRect([8, 8, 100, 50], 10, 3)).to.deep.equal([20, 12, 100, 50]);
-		expect(moveRect([8, 8, 100, 50], -100, 1000)).to.deep.equal([0, 194, 100, 50]);
+		expect(moveRect([8, 8, 100, 50], -100, 1000)).to.deep.equal([0, 190, 100, 50]);
 	});
 
 	it('resizes by one handle and keeps the opposite side', () => {
 		expect(resizeRect([20, 20, 100, 60], 'e', 20, 0)).to.deep.equal([20, 20, 120, 60]);
 		expect(resizeRect([20, 20, 100, 60], 'nw', 8, 8)).to.deep.equal([28, 28, 92, 52]);
 		expect(resizeRect([20, 20, 100, 60], 'w', 500, 0)).to.deep.equal([104, 20, 16, 60]);
-		expect(resizeRect([20, 20, 100, 60], 's', 0, 1000)).to.deep.equal([20, 20, 100, 224]);
+		expect(resizeRect([20, 20, 100, 60], 's', 0, 1000)).to.deep.equal([20, 20, 100, 220]);
 		expect(resizeRect([20, 20, 100, 60], 'n', 0, -1000)).to.deep.equal([20, 0, 100, 80]);
 	});
 

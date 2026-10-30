@@ -1,15 +1,21 @@
-import React, { useRef, useState } from 'react';
-import Button from '@material-ui/core/Button';
-import TextField from '@material-ui/core/TextField';
-import Typography from '@material-ui/core/Typography';
-import { useTheme } from '@material-ui/core/styles';
-import SelectID from '@iobroker/adapter-react/Dialogs/SelectID';
-import type Connection from '@iobroker/adapter-react/Connection';
+import React, { useEffect, useRef, useState } from 'react';
 import { DEFAULT_THEME } from '../../../src/lib/protocol';
-import { BORDER, PLAN_HEIGHT, PLAN_WIDTH, seamBridges, type Rect, type RoomConfig } from '../../../src/lib/floorplan';
+import {
+	BORDER,
+	PLAN_HEIGHT,
+	PLAN_WIDTH,
+	seamBridges,
+	type Rect,
+	type RoomConfig,
+	type RoomOpens,
+} from '../../../src/lib/floorplan';
+import { opensOf, tilesOf } from '../../../src/lib/roompage';
+import { iconOf, PAGE_ICON_PATHS, type PageConfig } from '../../../src/lib/pages';
+import RoomPageEditor from './roompage-editor';
 import {
 	addRect,
 	addRoom,
+	clampRect,
 	deleteRect,
 	findRectAt,
 	handleEdges,
@@ -33,15 +39,23 @@ type Drag =
 	| { kind: 'move'; ref: RectRef; orig: Rect; x0: number; y0: number }
 	| { kind: 'resize'; ref: RectRef; handle: Handle; orig: Rect; x0: number; y0: number };
 
+type Tool = 'select' | 'room' | 'part';
+
 interface Props {
 	rooms: RoomConfig[];
+	/** own pages a tap on a tile can open */
+	pages?: PageConfig[];
+	/** jumps to the page in the page settings */
+	onOpenPage?: (id: string) => void;
 	onChange: (rooms: RoomConfig[]) => void;
-	socket: Connection;
-	themeName: string;
-	themeType: string;
+	/** opens the datapoint dialog; `apply` receives the chosen id */
+	onPick: (current: string, apply: (id: string) => void) => void;
+	/** shown in the toolbar before the tools (floor buttons) */
+	toolbarStart?: React.ReactNode;
+	/** shown in the side panel while nothing is selected (floor settings) */
+	idlePanel?: React.ReactNode;
 }
 
-// Editor view: same layout as on the panel, but with more contrast so rooms stay visible in dark and light admin themes
 const COLORS = {
 	bg: DEFAULT_THEME.bg,
 	on: DEFAULT_THEME.accent,
@@ -49,24 +63,24 @@ const COLORS = {
 	border: '#5B6577',
 	text: DEFAULT_THEME.text,
 	muted: DEFAULT_THEME.muted,
-	select: DEFAULT_THEME.info,
+	select: '#3b82f6',
+	attention: DEFAULT_THEME.accent,
 };
 
 /**
- * Draws and edits the floor plan the way it appears on the panel (448 x 244 pixels).
+ * Draws and edits the floor plan the way it appears on the panel (440 x 240 pixels), with a properties panel.
  *
- * @param props rooms, change handler and the connection for the datapoint dialog
+ * @param props rooms, change handler and the datapoint picker
  */
 export default function FloorplanEditor(props: Props): React.JSX.Element {
-	const { rooms, onChange } = props;
-	const textColor = useTheme().palette.text.primary;
+	const { rooms, onChange, onPick } = props;
 	const svgRef = useRef<SVGSVGElement>(null);
 	const drag = useRef<Drag | null>(null);
 	const [selected, setSelected] = useState<RectRef | null>(null);
 	const [draft, setDraft] = useState<Rect | null>(null);
-	const [addMode, setAddMode] = useState(false);
+	const [tool, setTool] = useState<Tool>('select');
 	const [preview, setPreview] = useState(false);
-	const [pickFor, setPickFor] = useState<{ room: number; field: 'stateId' | 'tempId' | 'windowIds' } | null>(null);
+	const [view, setView] = useState<'plan' | 'room'>('plan');
 
 	const point = (event: React.PointerEvent): { x: number; y: number } => {
 		const box = svgRef.current!.getBoundingClientRect();
@@ -86,7 +100,7 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 			drag.current = { kind: 'resize', ref: selected, handle, orig, x0: x, y0: y };
 			return;
 		}
-		if (addMode && selected) {
+		if (tool !== 'select') {
 			drag.current = { kind: 'create', x0: x, y0: y };
 			setDraft(rectFromDrag(x, y, x, y));
 			return;
@@ -102,11 +116,7 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 		setDraft(rectFromDrag(x, y, x, y));
 	};
 
-	/**
-	 * other rectangles of the same room, the magnet targets
-	 *
-	 * @param ref
-	 */
+	// other rectangles of the same room are the magnet targets
 	const others = (ref: RectRef): Rect[] => rooms[ref.room].rects.filter((_, j) => j !== ref.rect);
 
 	const onPointerMove = (event: React.PointerEvent<SVGSVGElement>): void => {
@@ -117,7 +127,7 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 		const { x, y } = point(event);
 		if (current.kind === 'create') {
 			let next = rectFromDrag(current.x0, current.y0, x, y);
-			if (addMode && selected) {
+			if (tool === 'part' && selected) {
 				next = snapEdges(next, rooms[selected.room].rects, {
 					left: true,
 					right: true,
@@ -140,14 +150,14 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 		drag.current = null;
 		if (current?.kind === 'create' && draft) {
 			if (draft[2] >= MIN_SIZE && draft[3] >= MIN_SIZE) {
-				if (addMode && selected) {
+				if (tool === 'part' && selected) {
 					onChange(addRect(rooms, selected.room, draft));
 					setSelected({ room: selected.room, rect: rooms[selected.room].rects.length });
 				} else {
 					onChange(addRoom(rooms, draft));
 					setSelected({ room: rooms.length, rect: 0 });
 				}
-				setAddMode(false);
+				setTool('select');
 			}
 			setDraft(null);
 		}
@@ -180,311 +190,504 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 		}
 	};
 
-	// text field plus datapoint button for one field of a room
-	const field = (
-		r: RoomConfig,
-		i: number,
-		attr: 'stateId' | 'tempId' | 'windowIds',
-		label: string,
-		value: string,
-		width: number,
-	): React.JSX.Element => (
-		<div style={{ display: 'flex', alignItems: 'flex-end', gap: 4 }}>
-			<TextField
-				label={label}
-				value={value}
-				style={{ width }}
-				onChange={e =>
-					onChange(
-						patchRoom(
-							rooms,
-							i,
-							attr === 'windowIds'
-								? {
-										windowIds: e.target.value
-											.split(',')
-											.map(id => id.trim())
-											.filter(id => id !== ''),
-									}
-								: { [attr]: e.target.value },
-						),
-					)
-				}
-			/>
-			<Button
-				size="small"
-				variant="outlined"
-				onClick={() => setPickFor({ room: i, field: attr })}
-			>
-				…
-			</Button>
-		</div>
-	);
-
 	const room = selected ? rooms[selected.room] : undefined;
 	const rect = selected && room ? room.rects[selected.rect] : undefined;
+	const index = selected?.room ?? 0;
+
+	const idField = (label: string, attr: 'stateId' | 'tempId', hint?: string): React.JSX.Element => (
+		<label className="ns-field">
+			{label}
+			<div className="ns-pick">
+				<input
+					value={room?.[attr] ?? ''}
+					placeholder="kein Datenpunkt"
+					onChange={e => onChange(patchRoom(rooms, index, { [attr]: e.target.value }))}
+				/>
+				<button
+					type="button"
+					className="ns-btn"
+					title="Datenpunkt wählen"
+					onClick={() => onPick(room?.[attr] ?? '', id => onChange(patchRoom(rooms, index, { [attr]: id })))}
+				>
+					…
+				</button>
+			</div>
+			{hint && <small>{hint}</small>}
+		</label>
+	);
+
+	const setNumber = (position: 0 | 1 | 2 | 3, value: string): void => {
+		if (!selected || !rect) {
+			return;
+		}
+		const next = [...rect] as Rect;
+		next[position] = Number(value) || 0;
+		onChange(setRect(rooms, selected, clampRect(next)));
+	};
+
+	const windowIds = room?.windowIds ?? [];
+
+	useEffect(() => {
+		if (!selected) {
+			setView('plan');
+		}
+	}, [selected]);
+
+	if (view === 'room' && selected && room) {
+		return (
+			<RoomPageEditor
+				heading={`Raumseite: ${room.name}`}
+				title={room.name}
+				chipText={[room.tempId ? '21,5°' : '', room.humId ? '48 %' : ''].filter(part => part !== '').join('  ')}
+				tiles={tilesOf(room)}
+				onTiles={next => onChange(patchRoom(rooms, selected.room, { tiles: next }))}
+				onPick={onPick}
+				backLabel="← Grundriss"
+				onBack={() => setView('plan')}
+				extra={idField => (
+					<>
+						<h4>Kopfzeile</h4>
+						{idField('Temperatur', room.tempId ?? '', id =>
+							onChange(patchRoom(rooms, selected.room, { tempId: id })),
+						)}
+						{idField('Luftfeuchtigkeit', room.humId ?? '', id =>
+							onChange(patchRoom(rooms, selected.room, { humId: id })),
+						)}
+					</>
+				)}
+			/>
+		);
+	}
 
 	return (
 		<div>
-			<div style={{ maxWidth: PLAN_WIDTH * 1.6, marginBottom: 8 }}>
-				<svg
-					ref={svgRef}
-					data-testid="plan"
-					shapeRendering="crispEdges"
-					viewBox={`0 0 ${PLAN_WIDTH} ${PLAN_HEIGHT}`}
-					style={{
-						width: '100%',
-						background: COLORS.bg,
-						border: '1px solid #5B6577',
-						borderRadius: 8,
-						touchAction: 'none',
-						fontFamily: 'Manrope, Arial, sans-serif',
-						outline: 'none',
-						cursor: addMode ? 'crosshair' : 'default',
-						display: 'block',
-					}}
-					tabIndex={0}
-					onPointerDown={onPointerDown}
-					onPointerMove={onPointerMove}
-					onPointerUp={onPointerUp}
-					onKeyDown={onKeyDown}
+			<div className="ns-toolbar">
+				{props.toolbarStart}
+				{props.toolbarStart && <span className="ns-sep" />}
+				<button
+					type="button"
+					className={`ns-btn${tool === 'room' ? ' on' : ''}`}
+					onClick={() => setTool(tool === 'room' ? 'select' : 'room')}
 				>
-					{rooms.map((r, i) => {
-						const on = preview && !!r.stateId;
-						return (
-							<g key={r.id + i}>
-								{r.rects.map(([x, y, w, h], j) => (
-									<rect
-										key={`b${j}`}
-										data-testid={`rect-${i}-${j}`}
-										x={x}
-										y={y}
-										width={w}
-										height={h}
-										fill={COLORS.border}
-									/>
-								))}
-								{r.rects.map(([x, y, w, h], j) => (
-									<rect
-										key={`f${j}`}
-										x={x + BORDER}
-										y={y + BORDER}
-										width={w - 2 * BORDER}
-										height={h - 2 * BORDER}
-										fill={on ? COLORS.on : COLORS.off}
-									/>
-								))}
-								{seamBridges(r.rects).map(([x, y, w, h], j) => (
-									<rect
-										key={`s${j}`}
-										x={x}
-										y={y}
-										width={w}
-										height={h}
-										fill={on ? COLORS.on : COLORS.off}
-									/>
-								))}
-								<text
-									x={r.rects[0][0] + r.rects[0][2] / 2}
-									y={r.rects[0][1] + 18}
-									textAnchor="middle"
-									fontSize={12}
-									fontWeight={700}
-									fill={COLORS.text}
-									style={{ pointerEvents: 'none' }}
-								>
-									{r.name}
-								</text>
-								{r.stateId && (
-									<text
-										x={r.rects[0][0] + r.rects[0][2] / 2}
-										y={r.rects[0][1] + 34}
-										textAnchor="middle"
-										fontSize={11}
-										fill={COLORS.muted}
-										style={{ pointerEvents: 'none' }}
-									>
-										{preview ? 'AN' : 'AUS'}
-									</text>
-								)}
-							</g>
-						);
-					})}
-					{room?.rects.map(([x, y, w, h], j) => (
-						<rect
-							key={`sel${j}`}
-							x={x}
-							y={y}
-							width={w}
-							height={h}
-							fill="none"
-							stroke={COLORS.select}
-							strokeWidth={j === selected!.rect ? 2 : 1}
-							strokeDasharray={j === selected!.rect ? undefined : '4 3'}
-							style={{ pointerEvents: 'none' }}
-						/>
-					))}
-					{rect &&
-						handlePositions(rect).map(h => (
-							<rect
-								key={h.handle}
-								data-handle={h.handle}
-								x={h.x - 4}
-								y={h.y - 4}
-								width={8}
-								height={8}
-								fill={COLORS.select}
-								stroke={COLORS.bg}
-								style={{ cursor: `${h.handle}-resize` }}
-							/>
-						))}
-					{draft && (
-						<rect
-							x={draft[0]}
-							y={draft[1]}
-							width={draft[2]}
-							height={draft[3]}
-							fill="none"
-							stroke={COLORS.select}
-							strokeDasharray="4 3"
-						/>
-					)}
-				</svg>
-			</div>
-
-			<div style={{ marginBottom: 12 }}>
-				<Typography
-					variant="caption"
-					style={{ display: 'block', marginBottom: 8, color: textColor, opacity: 0.9, fontSize: 13 }}
-				>
-					Auf leere Fläche ziehen = neuer Raum · Raum anklicken = verschieben · Punkte ziehen = Größe ·
-					Pfeiltasten schieben · Entf löscht das Rechteck
-				</Typography>
-				<Button
-					variant={addMode ? 'contained' : 'outlined'}
-					color="primary"
-					size="small"
+					▭ Neue Kachel
+				</button>
+				<button
+					type="button"
+					className={`ns-btn${tool === 'part' ? ' on' : ''}`}
 					disabled={!selected}
-					onClick={() => setAddMode(!addMode)}
-					style={{ marginRight: 8 }}
+					title="Fügt der gewählten Kachel ein weiteres Rechteck hinzu (L-Form)"
+					onClick={() => setTool(tool === 'part' ? 'select' : 'part')}
 				>
-					Rechteck zum Raum hinzufügen (L-Form)
-				</Button>
-				<Button
-					variant="outlined"
-					size="small"
-					disabled={!selected}
-					onClick={removeSelectedRect}
-					style={{ marginRight: 8 }}
-				>
-					Rechteck löschen
-				</Button>
-				<Button
-					variant={preview ? 'contained' : 'outlined'}
-					size="small"
+					＋ Teil (L-Form)
+				</button>
+				<button
+					type="button"
+					className={`ns-btn${preview ? ' on' : ''}`}
 					onClick={() => setPreview(!preview)}
 				>
-					Vorschau: {preview ? 'AN' : 'AUS'}
-				</Button>
+					Licht-Vorschau
+				</button>
 			</div>
 
-			{rooms.map((r, i) => (
-				<div
-					key={r.id + i}
-					data-testid={`room-${i}`}
-					style={{
-						display: 'flex',
-						flexWrap: 'wrap',
-						alignItems: 'center',
-						gap: 8,
-						marginBottom: 16,
-						padding: '2px 4px',
-						borderLeft: `4px solid ${selected?.room === i ? COLORS.select : 'transparent'}`,
-					}}
-					onClick={() => setSelected({ room: i, rect: 0 })}
-				>
-					<TextField
-						label="Name"
-						value={r.name}
-						style={{ width: 200 }}
-						inputProps={{ 'data-testid': `name-${i}` }}
-						onChange={e => onChange(patchRoom(rooms, i, { name: e.target.value }))}
-					/>
-					<Button
-						size="small"
-						disabled={i === 0}
-						onClick={e => {
-							e.stopPropagation();
-							onChange(reorderRoom(rooms, i, -1));
-							setSelected(null);
-						}}
-						title="Nach hinten"
-					>
-						▼
-					</Button>
-					<Button
-						size="small"
-						disabled={i === rooms.length - 1}
-						onClick={e => {
-							e.stopPropagation();
-							onChange(reorderRoom(rooms, i, 1));
-							setSelected(null);
-						}}
-						title="Nach vorne"
-					>
-						▲
-					</Button>
-					<Button
-						size="small"
-						onClick={e => {
-							e.stopPropagation();
-							onChange(rooms.filter((_, j) => j !== i));
-							setSelected(null);
-						}}
-						title="Raum löschen"
-					>
-						✕
-					</Button>
-					<div style={{ flexBasis: '100%', display: 'flex', flexWrap: 'wrap', gap: 12 }}>
-						{field(r, i, 'stateId', 'Licht (boolean, schaltet beim Antippen)', r.stateId ?? '', 280)}
-						{field(r, i, 'tempId', 'Temperatur', r.tempId ?? '', 220)}
-						{field(
-							r,
-							i,
-							'windowIds',
-							'Fenster (true = offen, mehrere mit Komma)',
-							(r.windowIds ?? []).join(', '),
-							320,
-						)}
+			<div className="ns-editor">
+				<div>
+					<div className="ns-canvas">
+						<svg
+							ref={svgRef}
+							data-testid="plan"
+							shapeRendering="crispEdges"
+							viewBox={`0 0 ${PLAN_WIDTH} ${PLAN_HEIGHT}`}
+							style={{
+								background: COLORS.bg,
+								touchAction: 'none',
+								outline: 'none',
+								cursor: tool === 'select' ? 'default' : 'crosshair',
+							}}
+							tabIndex={0}
+							onPointerDown={onPointerDown}
+							onPointerMove={onPointerMove}
+							onPointerUp={onPointerUp}
+							onKeyDown={onKeyDown}
+						>
+							{rooms.map((r, i) => {
+								const target = opensOf(r).startsWith('page:')
+									? (props.pages ?? []).find(entry => entry.id === opensOf(r).slice(5))
+									: undefined;
+								// a tile of a page: the trash page "needs attention" in the preview
+								const attention = !!target && preview && target.type === 'trash';
+								const on = target ? attention : preview && !!r.stateId;
+								const fill = on ? (target ? COLORS.attention : COLORS.on) : COLORS.off;
+								const [rx, ry, rw, rh] = r.rects[0];
+								const status = target
+									? target.type === 'trash'
+										? 'morgen: Gelber Sack'
+										: `${(target.tiles ?? []).length} Kacheln`
+									: '';
+								const ink = attention ? '#111111' : COLORS.text;
+								const inkMuted = attention ? '#111111' : COLORS.muted;
+								return (
+									<g key={r.id + i}>
+										{r.rects.map(([x, y, w, h], j) => (
+											<rect
+												key={`b${j}`}
+												data-testid={`rect-${i}-${j}`}
+												x={x}
+												y={y}
+												width={w}
+												height={h}
+												fill={COLORS.border}
+											/>
+										))}
+										{r.rects.map(([x, y, w, h], j) => (
+											<rect
+												key={`f${j}`}
+												x={x + BORDER}
+												y={y + BORDER}
+												width={w - 2 * BORDER}
+												height={h - 2 * BORDER}
+												fill={fill}
+											/>
+										))}
+										{seamBridges(r.rects).map(([x, y, w, h], j) => (
+											<rect
+												key={`s${j}`}
+												x={x}
+												y={y}
+												width={w}
+												height={h}
+												fill={fill}
+											/>
+										))}
+										{target && (
+											<g style={{ pointerEvents: 'none' }}>
+												{rh - 4 >= 64 && (
+													<svg
+														x={rx + 8}
+														y={ry + 6}
+														width={28}
+														height={28}
+														viewBox="0 0 24 24"
+														fill="none"
+														stroke={inkMuted}
+														strokeWidth={2}
+														strokeLinecap="round"
+														strokeLinejoin="round"
+													>
+														<path d={PAGE_ICON_PATHS[iconOf(target)]} />
+													</svg>
+												)}
+												<text
+													x={rx + 8}
+													y={
+														rh - 4 >= 64
+															? rw >= 100 && rh - 4 >= 88
+																? ry + rh - 34
+																: ry + rh - 12
+															: ry + 20
+													}
+													fontSize={14}
+													fontWeight={700}
+													fill={ink}
+												>
+													{r.name}
+												</text>
+												{rw >= 100 && rh - 4 >= 88 && (
+													<text
+														x={rx + 8}
+														y={ry + rh - 10}
+														fontSize={12}
+														fontWeight={600}
+														fill={inkMuted}
+													>
+														{status}
+													</text>
+												)}
+											</g>
+										)}
+										{!target && (
+											<text
+												x={r.rects[0][0] + r.rects[0][2] / 2}
+												y={r.rects[0][1] + 18}
+												textAnchor="middle"
+												fontSize={12}
+												fontWeight={700}
+												fill={COLORS.text}
+												style={{ pointerEvents: 'none' }}
+											>
+												{r.name}
+											</text>
+										)}
+										{!target && r.tempId && (
+											<text
+												x={r.rects[0][0] + r.rects[0][2] / 2}
+												y={r.rects[0][1] + 34}
+												textAnchor="middle"
+												fontSize={11}
+												fill={COLORS.muted}
+												style={{ pointerEvents: 'none' }}
+											>
+												21,5°
+											</text>
+										)}
+									</g>
+								);
+							})}
+							{room?.rects.map(([x, y, w, h], j) => (
+								<rect
+									key={`sel${j}`}
+									x={x}
+									y={y}
+									width={w}
+									height={h}
+									fill="none"
+									stroke={COLORS.select}
+									strokeWidth={j === selected!.rect ? 2 : 1}
+									strokeDasharray={j === selected!.rect ? undefined : '4 3'}
+									style={{ pointerEvents: 'none' }}
+								/>
+							))}
+							{rect &&
+								handlePositions(rect).map(h => (
+									<rect
+										key={h.handle}
+										data-handle={h.handle}
+										x={h.x - 4}
+										y={h.y - 4}
+										width={8}
+										height={8}
+										fill="#fff"
+										stroke={COLORS.select}
+										strokeWidth={2}
+										style={{ cursor: `${h.handle}-resize` }}
+									/>
+								))}
+							{draft && (
+								<rect
+									x={draft[0]}
+									y={draft[1]}
+									width={draft[2]}
+									height={draft[3]}
+									fill="rgba(59,130,246,.15)"
+									stroke={COLORS.select}
+									strokeDasharray="4 3"
+								/>
+							)}
+						</svg>
 					</div>
+					<p className="ns-help">
+						Kachel anklicken = auswählen und verschieben · Punkte ziehen = Größe · Pfeiltasten schieben ·
+						Entf löscht das Rechteck · auf leere Fläche ziehen = neue Kachel
+					</p>
 				</div>
-			))}
 
-			{pickFor !== null && (
-				<SelectID
-					key="select-room-state"
-					socket={props.socket}
-					themeName={props.themeName}
-					themeType={props.themeType}
-					title="Datenpunkt wählen"
-					selected={pickFor.field === 'windowIds' ? '' : (rooms[pickFor.room]?.[pickFor.field] ?? '')}
-					onClose={() => setPickFor(null)}
-					onOk={selectedId => {
-						const id = (Array.isArray(selectedId) ? selectedId[0] : selectedId) ?? '';
-						const ids = rooms[pickFor.room]?.windowIds ?? [];
-						if (pickFor.field === 'windowIds') {
-							onChange(
-								patchRoom(rooms, pickFor.room, {
-									windowIds: id && !ids.includes(id) ? [...ids, id] : ids,
-								}),
-							);
-						} else {
-							onChange(patchRoom(rooms, pickFor.room, { [pickFor.field]: id }));
-						}
-						setPickFor(null);
-					}}
-				/>
-			)}
+				<div className="ns-props">
+					{room && rect && selected ? (
+						<>
+							<h4>Kachel: {room.name || '—'}</h4>
+							<label className="ns-field">
+								Anzeigename
+								<input
+									data-testid={`name-${index}`}
+									value={room.name}
+									onChange={e => onChange(patchRoom(rooms, index, { name: e.target.value }))}
+								/>
+							</label>
+							{room.rects.length > 1 && (
+								<div className="ns-chips">
+									{room.rects.map((_, j) => (
+										<button
+											key={j}
+											type="button"
+											className={`ns-btn${j === selected.rect ? ' on' : ''}`}
+											onClick={() => setSelected({ room: selected.room, rect: j })}
+										>
+											Teil {j + 1}
+										</button>
+									))}
+								</div>
+							)}
+							<div className="ns-row">
+								{(['X', 'Y', 'Breite', 'Höhe'] as const).map((label, k) => (
+									<label
+										key={label}
+										className="ns-field"
+									>
+										{label}
+										<input
+											type="number"
+											step={GRID}
+											value={rect[k]}
+											onChange={e => setNumber(k as 0 | 1 | 2 | 3, e.target.value)}
+										/>
+									</label>
+								))}
+							</div>
+							{room.rects.length > 1 && (
+								<button
+									type="button"
+									className="ns-btn danger"
+									onClick={removeSelectedRect}
+								>
+									Dieses Teil löschen
+								</button>
+							)}
+							{!opensOf(room).startsWith('page:') && (
+								<>
+									<h4>Datenpunkte</h4>
+									{idField('Licht (Indikator, Antippen schaltet)', 'stateId')}
+									{idField('Temperatur', 'tempId')}
+									<div className="ns-field">
+										Fenster offen (true = offen)
+										<div className="ns-chips">
+											{windowIds.map(id => (
+												<span
+													key={id}
+													className="ns-chip"
+													title={id}
+												>
+													<span>{id}</span>
+													<button
+														type="button"
+														title="Entfernen"
+														onClick={() =>
+															onChange(
+																patchRoom(rooms, index, {
+																	windowIds: windowIds.filter(w => w !== id),
+																}),
+															)
+														}
+													>
+														×
+													</button>
+												</span>
+											))}
+											<button
+												type="button"
+												className="ns-btn"
+												onClick={() =>
+													onPick('', id =>
+														onChange(
+															patchRoom(rooms, index, {
+																windowIds:
+																	id && !windowIds.includes(id)
+																		? [...windowIds, id]
+																		: windowIds,
+															}),
+														),
+													)
+												}
+											>
+												＋ Fenster
+											</button>
+										</div>
+									</div>
+								</>
+							)}
+							<h4>Beim Antippen</h4>
+							<label className="ns-field">
+								Antippen im Grundriss
+								<select
+									value={opensOf(room)}
+									onChange={e =>
+										onChange(patchRoom(rooms, index, { opens: e.target.value as RoomOpens }))
+									}
+								>
+									<option value="room">öffnet die Raumseite</option>
+									<option value="light">schaltet nur das Licht</option>
+									{(props.pages ?? []).map(entry => (
+										<option
+											key={entry.id}
+											value={`page:${entry.id}`}
+										>
+											öffnet die Seite „{entry.name}“
+										</option>
+									))}
+								</select>
+							</label>
+							{opensOf(room) === 'room' && (
+								<button
+									type="button"
+									className="ns-btn primary"
+									onClick={() => setView('room')}
+								>
+									Raumseite gestalten →
+								</button>
+							)}
+							{opensOf(room).startsWith('page:') && (
+								<button
+									type="button"
+									className="ns-btn primary"
+									onClick={() => props.onOpenPage?.(opensOf(room).slice(5))}
+								>
+									Seite bearbeiten →
+								</button>
+							)}
+							<div className="ns-chips">
+								<button
+									type="button"
+									className="ns-btn"
+									disabled={index === 0}
+									title="In der Reihenfolge nach hinten"
+									onClick={() => {
+										onChange(reorderRoom(rooms, index, -1));
+										setSelected(null);
+									}}
+								>
+									▼ Hinten
+								</button>
+								<button
+									type="button"
+									className="ns-btn"
+									disabled={index === rooms.length - 1}
+									title="In der Reihenfolge nach vorne"
+									onClick={() => {
+										onChange(reorderRoom(rooms, index, 1));
+										setSelected(null);
+									}}
+								>
+									▲ Vorne
+								</button>
+								<button
+									type="button"
+									className="ns-btn danger"
+									onClick={() => {
+										onChange(rooms.filter((_, j) => j !== index));
+										setSelected(null);
+									}}
+								>
+									Kachel löschen
+								</button>
+							</div>
+						</>
+					) : (
+						<>
+							{props.idlePanel}
+							<h4>Kacheln dieser Etage ({rooms.length})</h4>
+							<div className="ns-list">
+								{rooms.map((r, i) => (
+									<button
+										key={r.id + i}
+										type="button"
+										data-testid={`room-${i}`}
+										onClick={() => setSelected({ room: i, rect: 0 })}
+									>
+										{r.name || '—'}
+										<small>
+											{[
+												r.stateId && 'Licht',
+												r.tempId && 'Temp.',
+												r.windowIds?.length && 'Fenster',
+											]
+												.filter(Boolean)
+												.join(' · ')}
+										</small>
+									</button>
+								))}
+							</div>
+						</>
+					)}
+				</div>
+			</div>
 		</div>
 	);
 }

@@ -2,13 +2,52 @@
 import { clean, DEFAULT_THEME, hexToRgb565 } from './protocol';
 
 /** area on the panel in pixels, see docs/protocol.md */
-export const PLAN_WIDTH = 448;
-export const PLAN_HEIGHT = 244;
+export const PLAN_WIDTH = 440;
+export const PLAN_HEIGHT = 240;
 /** width of the room border in pixels, drawn inside each rectangle */
 export const BORDER = 2;
 
 /** x, y, width, height relative to the top left corner of the drawing area */
 export type Rect = [number, number, number, number];
+
+/** kinds of tiles on the room page */
+export const TILE_TYPES = [
+	'light',
+	'socket',
+	'shutter',
+	'heating',
+	'music',
+	'screen',
+	'window',
+	'value',
+	'switch',
+] as const;
+export type TileType = (typeof TILE_TYPES)[number];
+/** the room page has 3 x 2 tiles */
+export const MAX_ROOM_TILES = 6;
+
+export interface RoomTileConfig {
+	type: TileType;
+	/** place on the room page 0..5 (left to right, top to bottom); free places stay empty */
+	slot?: number;
+	/** one datapoint: shutter level 0-100 (100 = open), heating setpoint, music playing, screen down */
+	id?: string;
+	/** several datapoints: lights (boolean) or window contacts (true = open) */
+	ids?: string[];
+	/** power in watts, shown on socket tiles (optional) */
+	powerId?: string;
+	/** own title of the tile (any type), e.g. "WALLBOX" */
+	name?: string;
+	/** unit after the number of a value tile, e.g. "kW", "%" (W switches to kW from 1000) */
+	unit?: string;
+	/** second line of the tile, e.g. "Ladeleistung" */
+	sub?: string;
+	/** decimals of a value tile, default automatic */
+	decimals?: number;
+}
+
+/** what a tap on the room in the floor plan does */
+export type RoomOpens = 'room' | 'light' | `page:${string}`;
 
 export interface RoomConfig {
 	id: string;
@@ -23,6 +62,12 @@ export interface RoomConfig {
 	tempId?: string;
 	/** window contacts, true = open (optional) */
 	windowIds?: string[];
+	/** humidity datapoint for the room page (optional) */
+	humId?: string;
+	/** tap on the floor plan: open the room page or only switch the light; default depends on the tiles */
+	opens?: RoomOpens;
+	/** tiles of the room page; without them the light and the windows of the room are shown */
+	tiles?: RoomTileConfig[];
 }
 
 export interface RoomView {
@@ -35,6 +80,10 @@ export interface RoomView {
 	temp: string;
 	/** a window is open */
 	window: boolean;
+	/** a tap opens the room page (otherwise it switches the light) */
+	opens: RoomOpens;
+	/** tile of a page: symbol number 0..6, status text; `active` then means "needs attention" (orange) */
+	page?: { icon: number; status: string };
 }
 
 /** fill of a room with the light on (dark orange) */
@@ -44,13 +93,41 @@ const TEMP_MIN_WIDTH = 72;
 const TEMP_MIN_HEIGHT = 64;
 
 export const DEFAULT_ROOMS: RoomConfig[] = [
-	{ id: 'wohnen', name: 'WOHNEN', rects: [[8, 8, 200, 130]], stateId: 'nspanel-ui.0.demo.licht' },
-	{ id: 'kueche', name: 'KÜCHE', rects: [[212, 8, 110, 130]], stateId: 'nspanel-ui.0.demo.steckdose' },
+	{
+		id: 'wohnen',
+		name: 'WOHNEN',
+		rects: [[8, 8, 200, 130]],
+		stateId: 'nspanel-ui.0.demo.licht',
+		tempId: 'nspanel-ui.0.demo.temperatur',
+		humId: 'nspanel-ui.0.demo.feuchte',
+		windowIds: ['nspanel-ui.0.demo.fenster1', 'nspanel-ui.0.demo.fenster2'],
+		tiles: [
+			{
+				type: 'light',
+				ids: ['nspanel-ui.0.demo.licht', 'nspanel-ui.0.demo.licht2', 'nspanel-ui.0.demo.licht3'],
+			},
+			{ type: 'shutter', id: 'nspanel-ui.0.demo.rollo' },
+			{ type: 'heating', id: 'nspanel-ui.0.demo.heizung' },
+			{ type: 'music', id: 'nspanel-ui.0.demo.musik' },
+			{ type: 'screen', id: 'nspanel-ui.0.demo.leinwand' },
+			{ type: 'window', ids: ['nspanel-ui.0.demo.fenster1', 'nspanel-ui.0.demo.fenster2'] },
+		],
+	},
+	{
+		id: 'kueche',
+		name: 'KÜCHE',
+		rects: [[212, 8, 110, 130]],
+		stateId: 'nspanel-ui.0.demo.steckdose',
+		tiles: [{ type: 'socket', ids: ['nspanel-ui.0.demo.steckdose'], powerId: 'nspanel-ui.0.demo.leistung' }],
+	},
 	{ id: 'bad', name: 'BAD', rects: [[326, 8, 114, 70]] },
 	{ id: 'flur', name: 'FLUR', rects: [[326, 82, 114, 56]] },
 	{ id: 'schlafen', name: 'SCHLAFEN', rects: [[8, 142, 200, 94]] },
 	{ id: 'kind', name: 'KIND', rects: [[212, 142, 228, 94]] },
 ];
+
+/** the default plan without datapoints: the start on a real installation (the demo datapoints exist in the dev-server only) */
+export const PLAIN_ROOMS: RoomConfig[] = DEFAULT_ROOMS.map(({ id, name, rects }) => ({ id, name, rects }));
 
 /**
  * Reads the rooms from the JSON text of the settings.
@@ -92,6 +169,56 @@ export function parseRooms(json: string): { rooms: RoomConfig[]; error?: string 
 				const ids = room.windowIds.map(String).filter(id => id !== '');
 				if (ids.length > 0) {
 					parsedRoom.windowIds = ids;
+				}
+			}
+			if (room.humId) {
+				parsedRoom.humId = room.humId;
+			}
+			if (
+				room.opens === 'room' ||
+				room.opens === 'light' ||
+				(typeof room.opens === 'string' && /^page:.+/.test(room.opens))
+			) {
+				parsedRoom.opens = room.opens;
+			}
+			if (Array.isArray(room.tiles)) {
+				const tiles = room.tiles.slice(0, MAX_ROOM_TILES).flatMap((entry): RoomTileConfig[] => {
+					const tile = entry as Partial<RoomTileConfig>;
+					if (!(TILE_TYPES as readonly string[]).includes(tile.type as string)) {
+						return [];
+					}
+					const parsedTile: RoomTileConfig = { type: tile.type as TileType };
+					if (Number.isInteger(tile.slot) && tile.slot! >= 0 && tile.slot! < MAX_ROOM_TILES) {
+						parsedTile.slot = tile.slot;
+					}
+					if (tile.id) {
+						parsedTile.id = String(tile.id);
+					}
+					if (tile.powerId) {
+						parsedTile.powerId = String(tile.powerId);
+					}
+					if (typeof tile.name === 'string' && tile.name.trim() !== '') {
+						parsedTile.name = tile.name.trim().slice(0, 20);
+					}
+					if (typeof tile.unit === 'string' && tile.unit.trim() !== '') {
+						parsedTile.unit = tile.unit.trim().slice(0, 6);
+					}
+					if (typeof tile.sub === 'string' && tile.sub.trim() !== '') {
+						parsedTile.sub = tile.sub.trim().slice(0, 28);
+					}
+					if (Number.isInteger(tile.decimals) && tile.decimals! >= 0 && tile.decimals! <= 3) {
+						parsedTile.decimals = tile.decimals;
+					}
+					if (Array.isArray(tile.ids)) {
+						const ids = tile.ids.map(String).filter(id => id !== '');
+						if (ids.length > 0) {
+							parsedTile.ids = ids;
+						}
+					}
+					return [parsedTile];
+				});
+				if (tiles.length > 0) {
+					parsedRoom.tiles = tiles;
 				}
 			}
 			return parsedRoom;
@@ -211,6 +338,16 @@ export function tabAt(x: number, y: number, count: number): number {
  *
  * @param rooms rooms of the shown floor with their current state
  */
+/**
+ * Cuts a rectangle at the edge of the drawing area.
+ *
+ * @param rect rectangle
+ */
+export function fitRect(rect: Rect): Rect {
+	const [x, y] = rect;
+	return [x, y, Math.max(1, Math.min(rect[2], PLAN_WIDTH - x)), Math.max(1, Math.min(rect[3], PLAN_HEIGHT - y))];
+}
+
 export function floorplanMessages(rooms: RoomView[]): string[] {
 	const idle = hexToRgb565(DEFAULT_THEME.tile);
 	const lit = hexToRgb565(ROOM_ON_FILL);
@@ -218,9 +355,12 @@ export function floorplanMessages(rooms: RoomView[]): string[] {
 	const litBorder = hexToRgb565(DEFAULT_THEME.accent);
 	const messages = ['fp~clr'];
 	for (const room of rooms) {
-		const fill = room.active ? lit : idle;
+		const pageTile = room.page !== undefined;
+		const fill = room.active ? (pageTile ? litBorder : lit) : idle;
 		const border = room.active ? litBorder : idleBorder;
-		room.rects.forEach(([x, y, w, h], index) => {
+		room.rects.forEach((rect, index) => {
+			// rooms drawn for the old, wider area are cut at the visible edge
+			const [x, y, w, h] = fitRect(rect);
 			// name, temperature and the dots only on the first rectangle
 			const first = index === 0;
 			const name = first ? clean(room.name) : '';
@@ -229,7 +369,8 @@ export function floorplanMessages(rooms: RoomView[]): string[] {
 				first && roomsize[2] >= TEMP_MIN_WIDTH && roomsize[3] >= TEMP_MIN_HEIGHT ? clean(room.temp) : '';
 			const light = first && room.active ? 1 : 0;
 			const window = first && room.window ? 1 : 0;
-			messages.push(`fp~r~${x}~${y}~${w}~${h}~${fill}~${border}~${name}~${temp}~${light}~${window}~`);
+			const tail = first && room.page ? `${room.page.icon + 1}~${clean(room.page.status)}` : '';
+			messages.push(`fp~r~${x}~${y}~${w}~${h}~${fill}~${border}~${name}~${temp}~${light}~${window}~${tail}`);
 		});
 		for (const [x, y, w, h] of seamBridges(room.rects)) {
 			messages.push(`fp~b~${x}~${y}~${w}~${h}~${fill}`);

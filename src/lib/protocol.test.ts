@@ -8,7 +8,6 @@ import {
 	parseResult,
 	sendPayload,
 	themeMessage,
-	tileMessage,
 	timeMessage,
 } from './protocol';
 
@@ -28,15 +27,6 @@ describe('protocol', () => {
 	it('replaces separators in user text', () => {
 		expect(clean('a~b|c')).to.equal('a-b-c');
 		expect(pageMessage('grid6', 'Wohn~zimmer', '21,5°', 'p1')).to.equal('pg~grid6~Wohn-zimmer~21,5°~p1');
-	});
-
-	it('builds tile messages with the color role', () => {
-		expect(tileMessage(2, { label: 'LICHT', value: 'AN', active: true })).to.equal(
-			'tile~2~toggle~accent~0~LICHT~AN~',
-		);
-		expect(tileMessage(0, { label: 'LICHT', value: 'AUS', active: false })).to.equal(
-			'tile~0~toggle~tile~0~LICHT~AUS~',
-		);
 	});
 
 	it('builds the time message', () => {

@@ -1,0 +1,250 @@
+/* eslint-disable jsdoc/require-jsdoc -- self-explanatory types */
+// The departure board, fed by the adapters dbtimetables (Deutsche Bahn) or public-transport (HAFAS, EFA, ...).
+import type { DeparturesConfig } from './pages';
+import { clean, hexToRgb565 } from './protocol';
+import type { StateValue } from './roompage';
+
+export interface DepartureRow {
+	/** line as shown in the badge, e.g. "RE 5" */
+	line: string;
+	direction: string;
+	/** RGB565 color of the badge */
+	color: number;
+	/** minutes until the departure, 0 = now */
+	minutes: number;
+	/** delay in minutes, 0 = none */
+	delay: number;
+	cancelled: boolean;
+	/** "Gleis 2 · 17:05" or "Fällt aus" */
+	sub: string;
+	/** text on the right: "6 min", "jetzt" or the time when it is far away */
+	when: string;
+}
+
+export interface DeparturesPage {
+	title: string;
+	/** "ab Hauptbahnhof" for the chip in the header */
+	chip: string;
+	rows: DepartureRow[];
+}
+
+/** what a departure looks like after reading, whatever adapter it came from */
+interface Reading {
+	line: string;
+	direction: string;
+	product: string;
+	planned: number | undefined;
+	actual: number | undefined;
+	delaySeconds: number | undefined;
+	platform: string;
+	cancelled: boolean;
+}
+
+export const SOURCES = ['dbtimetables', 'public-transport'] as const;
+export const DEFAULT_ROWS = 4;
+const MIN_ROWS = 3;
+const MAX_ROWS = 4;
+/** rows are laid out like on the garbage page */
+export const ROW_TOP = 64;
+export const ROW_STEP = 60;
+const FAR_MINUTES = 100;
+const DEFAULT_COLOR = '#5A6270';
+
+/** badge colors by product, see the design: regional red, S-Bahn green */
+const COLORS: [RegExp, string][] = [
+	[/^(S\d*|suburban)\b/i, '#00764A'],
+	[/^(RE|RB|IRE|RS|regional|regionalExpress)/i, '#C8102E'],
+	[/^(U\d*|subway)\b/i, '#0067B1'],
+	[/^(ICE|IC|EC|TGV|nationalExpress|national)/i, '#5A6270'],
+	[/^(bus|BUS)/i, '#7B2D8E'],
+	[/^(tram|STR|str)/i, '#D97706'],
+];
+
+/**
+ * Datapoint with the departure list.
+ *
+ * @param config settings of the page
+ */
+export function departuresId(config: DeparturesConfig | undefined): string {
+	const instance = config?.instance ?? 0;
+	const station = config?.station ?? '0';
+	return config?.source === 'public-transport'
+		? `public-transport.${instance}.Stations.${station}.json`
+		: `dbtimetables.${instance}.DepartureTimetable${station}.JSON`;
+}
+
+function text(value: unknown): string {
+	return typeof value === 'string' ? value : typeof value === 'number' ? String(value) : '';
+}
+
+function time(value: unknown): number | undefined {
+	if (typeof value === 'number' && Number.isFinite(value) && value > 0) {
+		return value;
+	}
+	if (typeof value === 'string' && value !== '') {
+		const ms = Date.parse(value);
+		return Number.isNaN(ms) ? undefined : ms;
+	}
+	return undefined;
+}
+
+/**
+ * Reads one entry of the list. Understands the dbtimetables format (line, destination, plannedTime, actualTime,
+ * delayMinutes, platform, cancelled, category) and the HAFAS format of public-transport (line.name, direction,
+ * plannedWhen, when, delay in seconds, platform, cancelled, line.product).
+ *
+ * @param entry one entry of the JSON list
+ */
+function readEntry(entry: Record<string, unknown>): Reading | undefined {
+	const line = entry.line;
+	const lineObject = line && typeof line === 'object' ? (line as Record<string, unknown>) : undefined;
+	const name = lineObject ? text(lineObject.name) : text(line) || text(entry.Name) || text(entry.name);
+	if (name === '') {
+		return undefined;
+	}
+	const delayMinutes = typeof entry.delayMinutes === 'number' ? entry.delayMinutes : undefined;
+	return {
+		line: name,
+		direction: text(entry.direction) || text(entry.destination) || text(entry.Direction),
+		product: (lineObject ? text(lineObject.product) || text(lineObject.mode) : '') || text(entry.category) || name,
+		planned: time(entry.plannedWhen ?? entry.plannedTime ?? entry.DeparturePlanned),
+		actual: time(entry.when ?? entry.actualTime ?? entry.Departure),
+		delaySeconds:
+			typeof entry.delay === 'number' ? entry.delay : delayMinutes !== undefined ? delayMinutes * 60 : undefined,
+		platform: text(entry.platform) || text(entry.Platform),
+		cancelled: entry.cancelled === true || entry.Cancelled === true,
+	};
+}
+
+/**
+ * Badge color for a product or line name.
+ *
+ * @param product category, product key or line name
+ */
+export function productColor(product: string, line = ''): number {
+	// the product first, then the line name ("S5", "RE 5") when the product is missing or unknown
+	const match = COLORS.find(([pattern]) => pattern.test(product)) ?? COLORS.find(([pattern]) => pattern.test(line));
+	return hexToRgb565(match ? match[1] : DEFAULT_COLOR);
+}
+
+const pad = (n: number): string => String(n).padStart(2, '0');
+
+function clock(ms: number): string {
+	const date = new Date(ms);
+	return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+/**
+ * Departures from the JSON of the adapter, the next ones first.
+ *
+ * @param value content of the JSON datapoint
+ * @param now current time
+ */
+export function parseDepartures(value: StateValue | undefined, now: Date): DepartureRow[] {
+	let data: unknown;
+	try {
+		data = typeof value === 'string' && value !== '' ? JSON.parse(value) : undefined;
+	} catch {
+		data = undefined;
+	}
+	if (!Array.isArray(data)) {
+		return [];
+	}
+	const rows: { at: number; row: DepartureRow }[] = [];
+	for (const entry of data as unknown[]) {
+		const reading = entry && typeof entry === 'object' ? readEntry(entry as Record<string, unknown>) : undefined;
+		const planned = reading?.planned ?? reading?.actual;
+		if (!reading || planned === undefined) {
+			continue;
+		}
+		const actual = reading.actual ?? planned + (reading.delaySeconds ?? 0) * 1000;
+		const delay = Math.max(0, Math.round((actual - planned) / 60_000));
+		const minutes = Math.max(0, Math.ceil((actual - now.getTime()) / 60_000));
+		if (actual < now.getTime() - 60_000) {
+			continue;
+		}
+		const platform = reading.platform === '' ? '' : `Gleis ${reading.platform} · `;
+		rows.push({
+			at: actual,
+			row: {
+				line: reading.line,
+				direction: reading.direction,
+				color: productColor(reading.product, reading.line),
+				minutes,
+				delay,
+				cancelled: reading.cancelled,
+				sub: reading.cancelled ? 'Fällt aus' : `${platform}${clock(actual)}`,
+				when: minutes === 0 ? 'jetzt' : minutes >= FAR_MINUTES ? clock(actual) : `${minutes} min`,
+			},
+		});
+	}
+	return rows.sort((a, b) => a.at - b.at).map(entry => entry.row);
+}
+
+/**
+ * Everything the departure page shows.
+ *
+ * @param config settings of the page
+ * @param value content of the JSON datapoint
+ * @param now current time
+ */
+export function buildDeparturesPage(
+	config: DeparturesConfig | undefined,
+	value: StateValue | undefined,
+	now: Date,
+): DeparturesPage {
+	const limit = Math.min(MAX_ROWS, Math.max(MIN_ROWS, config?.rows ?? DEFAULT_ROWS));
+	const label = (config?.label ?? '').trim();
+	return {
+		title: 'ABFAHRTEN',
+		chip: label === '' ? '' : `ab ${label}`.slice(0, 13),
+		rows: parseDepartures(value, now).slice(0, limit),
+	};
+}
+
+/**
+ * Short status for the menu and floor plan tiles, e.g. "S 1 in 6 min".
+ *
+ * @param config settings of the page
+ * @param value content of the JSON datapoint
+ * @param now current time
+ */
+export function departuresStatus(
+	config: DeparturesConfig | undefined,
+	value: StateValue | undefined,
+	now: Date,
+): { status: string; attention: boolean } {
+	const next = parseDepartures(value, now).find(row => !row.cancelled);
+	if (!next) {
+		return { status: 'keine Abfahrt', attention: false };
+	}
+	return {
+		status: `${next.line} ${next.minutes === 0 ? 'jetzt' : next.when.includes(':') ? `um ${next.when}` : `in ${next.when}`}`,
+		attention: false,
+	};
+}
+
+/**
+ * Header message (same as the other pages).
+ *
+ * @param page what is shown
+ */
+export function departuresHeaderMessage(page: DeparturesPage): string {
+	return `rm~hdr~${clean(page.title)}~${clean(page.chip)}`;
+}
+
+/**
+ * Messages that draw the rows.
+ *
+ * @param page what is shown
+ */
+export function departuresMessages(page: DeparturesPage): string[] {
+	if (page.rows.length === 0) {
+		return ['fp~clr', 'ab~e~Keine Abfahrten'];
+	}
+	const rows = page.rows.map(
+		(row, i) =>
+			`ab~r~${ROW_TOP + i * ROW_STEP}~${row.color}~${clean(row.line)}~${clean(row.direction)}~${clean(row.sub)}~${row.delay > 0 ? `+${row.delay}` : ''}~${clean(row.when)}~${row.cancelled ? 1 : 0}`,
+	);
+	return ['fp~clr', ...rows];
+}

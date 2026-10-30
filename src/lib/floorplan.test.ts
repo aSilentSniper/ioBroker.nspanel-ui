@@ -55,6 +55,7 @@ describe('floorplan', () => {
 				active: false,
 				temp: '21,5°',
 				window: false,
+				opens: 'light',
 			})),
 		);
 		expect(messages[0]).to.equal('fp~clr');
@@ -127,6 +128,7 @@ describe('floorplan', () => {
 				active: false,
 				temp: '',
 				window: false,
+				opens: 'light',
 			},
 		]);
 		expect(messages).to.deep.equal([
@@ -180,10 +182,44 @@ describe('floorplan', () => {
 
 	it('shows temperature only in rooms with enough space and marks lit rooms', () => {
 		const messages = floorplanMessages([
-			{ name: 'A', rects: [[0, 0, 100, 100]], floor: 'EG', active: true, temp: '20,0°', window: true },
-			{ name: 'B', rects: [[0, 0, 100, 40]], floor: 'EG', active: false, temp: '20,0°', window: false },
+			{
+				name: 'A',
+				rects: [[0, 0, 100, 100]],
+				floor: 'EG',
+				active: true,
+				temp: '20,0°',
+				window: true,
+				opens: 'light',
+			},
+			{
+				name: 'B',
+				rects: [[0, 0, 100, 40]],
+				floor: 'EG',
+				active: false,
+				temp: '20,0°',
+				window: false,
+				opens: 'light',
+			},
 		]);
 		expect(messages[1]).to.match(/~A~20,0°~1~1~$/);
 		expect(messages[2]).to.match(/~B~~0~0~$/);
+	});
+
+	it('draws tiles of a page with symbol and status, orange when attention is needed', () => {
+		const tile = (active: boolean): string[] =>
+			floorplanMessages([
+				{
+					name: 'Müll',
+					rects: [[0, 0, 136, 96]],
+					floor: '',
+					active,
+					temp: '',
+					window: false,
+					opens: 'page:muell',
+					page: { icon: 0, status: 'morgen: Gelber Sack' },
+				},
+			]);
+		expect(tile(false)[1]).to.equal('fp~r~0~0~136~96~6372~8518~Müll~~0~0~1~morgen: Gelber Sack');
+		expect(tile(true)[1]).to.equal('fp~r~0~0~136~96~64325~64325~Müll~~1~0~1~morgen: Gelber Sack');
 	});
 });

@@ -66,6 +66,8 @@ class App extends GenericApp {
 					onChange={(attr, value) => this.updateNativeValue(attr, value)}
 					onChangeMany={entries => this.updateMany(entries)}
 					socket={this.socket}
+					adapterName={this.adapterName}
+					instance={this.instance}
 					themeName={this.state.themeName}
 					themeType={this.state.themeType}
 				/>

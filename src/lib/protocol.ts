@@ -1,12 +1,6 @@
 /* eslint-disable jsdoc/require-jsdoc -- self-explanatory types */
 // Text protocol between adapter and panel, see docs/protocol.md.
 
-export interface TileView {
-	label: string;
-	value: string;
-	active: boolean;
-}
-
 export type PanelEvent =
 	| {
 			type: 'hello';
@@ -94,7 +88,7 @@ export function timeMessage(date: Date): string {
 /**
  * Builds the page header message.
  *
- * @param template page template, e.g. "grid6"
+ * @param template page template, "fp" or "saver"
  * @param title page title
  * @param info text on the right of the title bar
  * @param pageId id the panel reports back in events
@@ -110,26 +104,6 @@ export function pageMessage(template: string, title: string, info: string, pageI
  */
 export function dimMessage(percent: number): string {
 	return `dim~${Math.min(100, Math.max(0, Math.round(percent)))}`;
-}
-
-/**
- * Builds the message for one tile.
- *
- * @param slot slot number, starting at 0
- * @param tile what to show
- */
-export function tileMessage(slot: number, tile: TileView): string {
-	const role = tile.active ? 'accent' : 'tile';
-	return `tile~${slot}~toggle~${role}~0~${clean(tile.label)}~${clean(tile.value)}~`;
-}
-
-/**
- * Message that blanks an unused tile slot.
- *
- * @param slot slot number, starting at 0
- */
-export function emptyTileMessage(slot: number): string {
-	return `tile~${slot}~off~tile~0~~~`;
 }
 
 /**
