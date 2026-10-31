@@ -21,6 +21,7 @@ import {
 } from './roompage';
 import { departureChange, departuresHeaderMessage, departuresMessages, type DeparturesPage } from './departurepage';
 import { boxesHeaderMessage, boxesMessages, type BoxesPage } from './powerpage';
+import { screenHeaderMessage, screenMessages, screenTapAt, type ScreenCommand, type ScreenPage } from './screenpage';
 import {
 	nextShutterPage,
 	shuttersHeaderMessage,
@@ -67,13 +68,15 @@ export type PageView =
 	| { kind: 'trash'; page: TrashPage }
 	| { kind: 'departures'; page: DeparturesPage }
 	| { kind: 'boxes'; page: BoxesPage }
-	| { kind: 'shutters'; page: ShuttersPage };
+	| { kind: 'shutters'; page: ShuttersPage }
+	| { kind: 'screen'; page: ScreenPage };
 /** what was done on an own page */
 export type PageAction =
 	| { kind: 'tile'; slot: number; part: TilePart }
 	| { kind: 'done' }
 	| { kind: 'button' }
-	| { kind: 'shutters'; items: number[]; command: ShutterCommand };
+	| { kind: 'shutters'; items: number[]; command: ShutterCommand }
+	| { kind: 'screen'; command: ScreenCommand };
 
 /** menu button in the header of the floor plan (screen coordinates) */
 const MENU_BUTTON = { x: 408, width: 72, height: 56 };
@@ -143,6 +146,8 @@ export class Panel {
 	private shutters: ShutterView = { filter: 0, page: 0 };
 	/** where the back arrow of an own page leads */
 	private backTo: 'plan' | 'menu' = 'plan';
+	/** a page opened from a tile: where the back arrow leads instead */
+	private returnTo: { page: PageName; ownPage: string; backTo: 'plan' | 'menu' } | undefined;
 	/** night: the backlight is off, a touch wakes the panel only for a while */
 	private night = false;
 
@@ -385,6 +390,34 @@ export class Panel {
 		this.backTo = from;
 		this.page = 'page';
 		this.shutters = { filter: 0, page: 0 };
+		this.returnTo = undefined;
+	}
+
+	/** Leaves an own page with the back arrow. */
+	private async goBack(): Promise<void> {
+		const target = this.returnTo;
+		this.returnTo = undefined;
+		this.page = target?.page ?? this.backTo;
+		if (target) {
+			this.ownPage = target.ownPage;
+			this.backTo = target.backTo;
+		}
+		await this.sendPage();
+	}
+
+	/**
+	 * Opens a page from a tile; the back arrow leads back to where the tile is.
+	 *
+	 * @param id page id
+	 */
+	public async showPage(id: string): Promise<void> {
+		if (!this.options.getPage?.(id)) {
+			return;
+		}
+		const from = { page: this.page, ownPage: this.ownPage, backTo: this.backTo };
+		this.openPage(id, 'plan');
+		this.returnTo = from;
+		await this.sendPage();
 	}
 
 	/** entries of the shown menu page, with a tile each (for hit testing) */
@@ -455,18 +488,25 @@ export class Panel {
 		if (view.kind === 'tiles') {
 			const tap = roomTapAt(view.page.tiles, x, y);
 			if (tap?.kind === 'back') {
-				this.page = this.backTo;
-				await this.sendPage();
+				await this.goBack();
 			} else if (tap?.kind === 'tile') {
 				this.options.onPageAction?.(this.ownPage, { kind: 'tile', slot: tap.slot, part: tap.part });
+			}
+			return;
+		}
+		if (view.kind === 'screen') {
+			const tap = screenTapAt(view.page, x, y);
+			if (tap?.kind === 'back') {
+				await this.goBack();
+			} else if (tap?.kind === 'command') {
+				this.options.onPageAction?.(this.ownPage, { kind: 'screen', command: tap.command });
 			}
 			return;
 		}
 		if (view.kind === 'shutters') {
 			const tap = shutterTapAt(view.page, this.shutters, x, y);
 			if (tap?.kind === 'back') {
-				this.page = this.backTo;
-				await this.sendPage();
+				await this.goBack();
 			} else if (tap?.kind === 'next') {
 				this.shutters = nextShutterPage(view.page, this.shutters);
 				await this.sendPage();
@@ -480,16 +520,14 @@ export class Panel {
 		}
 		if (view.kind === 'departures') {
 			if (x < 76 && y < 60) {
-				this.page = this.backTo;
-				await this.sendPage();
+				await this.goBack();
 			}
 			return;
 		}
 		if (view.kind === 'boxes') {
 			const button = view.page.button;
 			if (x < 76 && y < 60) {
-				this.page = this.backTo;
-				await this.sendPage();
+				await this.goBack();
 			} else if (
 				button &&
 				x >= button[0] &&
@@ -503,8 +541,7 @@ export class Panel {
 		}
 		const tap = trashTapAt(view.page, x, y);
 		if (tap === 'back') {
-			this.page = this.backTo;
-			await this.sendPage();
+			await this.goBack();
 		} else if (tap === 'done') {
 			this.options.onPageAction?.(this.ownPage, { kind: 'done' });
 		}
@@ -648,6 +685,8 @@ export class Panel {
 				return departuresHeaderMessage(view.page);
 			case 'shutters':
 				return shuttersHeaderMessage(view.page, this.shutters);
+			case 'screen':
+				return screenHeaderMessage(view.page);
 			default:
 				return trashHeaderMessage(view.page);
 		}
@@ -668,6 +707,8 @@ export class Panel {
 				return departuresMessages(view.page);
 			case 'shutters':
 				return shuttersMessages(view.page, this.shutters);
+			case 'screen':
+				return screenMessages(view.page);
 			default:
 				return trashMessages(view.page);
 		}

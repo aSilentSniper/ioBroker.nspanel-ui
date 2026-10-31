@@ -57,6 +57,20 @@ function roleColor(role: number): { fill: string; ink: string } {
 	};
 }
 
+/**
+ * Size of the big number. The panel font is much narrower than the one of the admin, here the number has to shrink
+ * to leave the unit free.
+ *
+ * @param box the big tile
+ * @param box.w width
+ * @param box.value number
+ * @param box.unit unit
+ */
+function heroFontSize(box: { w: number; value: string; unit: string }): number {
+	const free = box.w - 28 - box.unit.length * 20 - 6;
+	return Math.min(76, free / (box.value.length * 0.62));
+}
+
 function BoxShape(props: { box: Box }): React.JSX.Element {
 	const { box } = props;
 	if (box.kind === 'hero') {
@@ -84,7 +98,7 @@ function BoxShape(props: { box: Box }): React.JSX.Element {
 				<text
 					x={box.x + 14}
 					y={box.y + box.h - 14}
-					fontSize={76}
+					fontSize={heroFontSize(box)}
 					fontWeight={800}
 					fill={ink}
 				>

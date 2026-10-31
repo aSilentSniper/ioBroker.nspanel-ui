@@ -32,6 +32,7 @@ export const DEMO_STATES: DemoState[] = [
 	{ name: 'feuchte', type: 'number', role: 'value.humidity', def: 48 },
 	{ name: 'musik', type: 'boolean', role: 'switch', def: true },
 	{ name: 'leinwand', type: 'boolean', role: 'switch', def: false },
+	{ name: 'leinwand_stopp', type: 'boolean', role: 'button', def: false },
 	{ name: 'fenster1', type: 'boolean', role: 'sensor.window', def: false },
 	{ name: 'fenster2', type: 'boolean', role: 'sensor.window', def: true },
 	{ name: 'wallbox_leistung', type: 'number', role: 'value.power', def: 7400 },

@@ -68,6 +68,8 @@ const GAP = 8;
 const CARD_H = 74;
 const BUTTON_H = 64;
 const DEFAULT_PHASE_MAX = 3700;
+/** from this power (watts) the energy page shows kilowatts */
+const KILOWATTS_FROM = 10000;
 /** above this power (watts) a wallbox without a "charging" datapoint counts as charging */
 const CHARGING_WATTS = 100;
 
@@ -95,6 +97,21 @@ function thousands(value: number): string {
 	return Math.round(value)
 		.toString()
 		.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
+/**
+ * Power on the big tile: watts, from five digits on kilowatts, they would run into the unit.
+ *
+ * @param watts power, the sign is shown by the title
+ */
+function gridPower(watts: number | undefined): { value: string; unit: string } {
+	if (watts === undefined) {
+		return { value: '--', unit: 'W' };
+	}
+	const power = Math.abs(watts);
+	return power >= KILOWATTS_FROM
+		? { value: decimal(power / 1000, 1), unit: 'kW' }
+		: { value: thousands(power), unit: 'W' };
 }
 
 function heroRole(color: HeroColor | undefined, fallback: HeroColor): number {
@@ -154,8 +171,7 @@ export function buildEnergyPage(
 			h: topHeight,
 			role: heroRole(config?.color, 'warn'),
 			label: grid !== undefined && grid < 0 ? 'EINSPEISUNG JETZT' : 'NETZBEZUG JETZT',
-			value: grid === undefined ? '--' : thousands(Math.abs(grid)),
-			unit: 'W',
+			...gridPower(grid),
 		},
 	];
 	if (phases.length > 0) {

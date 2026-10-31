@@ -199,6 +199,12 @@ Abfahrten: `ab~w~<y>~<zeit>~<fällt aus>` ersetzt nur die Minuten einer Zeile, d
 - `rl~bar~<filter, mit | getrennt>~<aktiv>`: Leiste y 64..122 mit Filtern und den Knöpfen alle hoch, stopp, runter.
 - `rl~t~<platz>~<name>~<text>~<farbe>~<fährt>~<stopp>`: Kachel 0..3 (216 × 83). `farbe` 0 Text, 1 Info, 2 gedämpft, 3 Akzent; `fährt` 0 nein, 1 hoch, 2 runter; `stopp` 1 = Stopp-Datenpunkt vorhanden, dann wird der Runter-Knopf beim Fahren zum Stopp-Knopf. `rl~t~<platz>~` leert den Platz.
 
+Leinwand-Seite: Kopfzeile wie die Raumseite (`rm~hdr~<titel>~<raum>`).
+
+- `sc~st~<beschriftung>~<wert>`: Statuskarte links.
+- `sc~b~<nummer>~<da>`: Knopf 0 HOCH, 1 STOPP, 2 RUNTER, `da` 0 leert den Platz.
+- `sc~k~<titel>~<text>`: großer Szenen-Knopf unten, `sc~k~` leert den Platz.
+
 `fp~hdr` zeichnet zusätzlich den Menü-Knopf (x 420..464, y 16..48); Tippen bei x ≥ 408 im Kopf öffnet das Menü.
 
 ## Abfahrtstafel

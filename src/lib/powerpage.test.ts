@@ -32,6 +32,10 @@ describe('energy page', () => {
 	it('shows grid power, phases and today like the design', () => {
 		const page = buildEnergyPage(config, getter(values));
 		expect(page.boxes[0]).to.include({ kind: 'hero', label: 'NETZBEZUG JETZT', value: '1.284', unit: 'W' });
+		const big = (watts: number): unknown => buildEnergyPage({ gridId: 'g' }, () => watts).boxes[0];
+		expect(big(9999)).to.include({ value: '9.999', unit: 'W' });
+		expect(big(10000)).to.include({ value: '10,0', unit: 'kW' });
+		expect(big(-11040)).to.include({ label: 'EINSPEISUNG JETZT', value: '11,0', unit: 'kW' });
 		const rows = page.boxes.filter(box => box.kind === 'row');
 		expect(rows).to.have.length(3);
 		expect(rows[0]).to.include({ label: 'L1', text: '612 W', percent: 61 });

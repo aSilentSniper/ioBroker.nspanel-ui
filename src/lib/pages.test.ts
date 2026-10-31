@@ -2,6 +2,12 @@ import { expect } from 'chai';
 import { DEFAULT_PAGES, parsePages, serializePages } from './pages';
 
 describe('pages', () => {
+	it('keeps the settings of a screen page', () => {
+		const screen = { stateId: 'a.b', scene: [{ id: 'c', value: 1 }] };
+		const { pages } = parsePages(JSON.stringify([{ id: 'l', name: 'L', type: 'screen', screen }]));
+		expect(pages[0].screen).to.deep.equal(screen);
+	});
+
 	it('keeps the shutters of a shutter page', () => {
 		const items = [{ name: 'Bad', levelId: 'a.b' }];
 		const { pages } = parsePages(JSON.stringify([{ id: 'r', name: 'R', type: 'shutters', shutters: { items } }]));

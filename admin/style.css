@@ -974,3 +974,39 @@ html {
 		margin-left: 70%;
 	}
 }
+
+/* ---------- Settings in even columns ---------- */
+.ns .ns-props-head {
+	grid-column: 1 / -1;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px 16px;
+}
+.ns .ns-props-head h4 {
+	margin: 0;
+}
+.ns .ns-fields {
+	grid-column: 1 / -1;
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 12px 20px;
+	align-items: start;
+}
+.ns .ns-field-action {
+	display: flex;
+	align-self: end;
+	min-height: 36px;
+}
+.ns .ns-fields .ns-chips {
+	align-items: center;
+}
+.ns .ns-chip {
+	min-width: 0;
+}
+@media (max-width: 800px) {
+	.ns .ns-fields {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}

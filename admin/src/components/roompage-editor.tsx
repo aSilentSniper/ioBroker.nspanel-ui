@@ -14,6 +14,8 @@ interface Props {
 	tiles: (RoomTileConfig & { slot: number })[];
 	onTiles: (tiles: RoomTileConfig[]) => void;
 	onPick: (current: string, apply: (id: string) => void) => void;
+	/** screen pages a screen tile can open */
+	screenPages?: { id: string; name: string }[];
 	/** label of the back button */
 	backLabel: string;
 	onBack: () => void;
@@ -31,7 +33,7 @@ const HINTS: Record<TileType, string> = {
 	shutter: 'Position 0–100 (100 = offen). Die Pfeile setzen 100 oder 0.',
 	heating: 'Solltemperatur (Zahl). − und + ändern in 0,5-Schritten.',
 	music: 'Wiedergabe (boolean). Antippen schaltet um.',
-	screen: 'Leinwand unten (boolean). Antippen schaltet um.',
+	screen: 'Mit Leinwand-Seite: Antippen öffnet sie. Ohne: Antippen schaltet den Datenpunkt um (true = unten).',
 	window: 'Fensterkontakte (true = offen). Nur Anzeige.',
 	value: 'Beliebiger Datenpunkt als Anzeige (Zahl, Text oder boolean), z. B. Wallbox-Leistung. Einheit und Titel unten.',
 	switch: 'Beliebiger boolescher Datenpunkt, z. B. Wallbox laden. Antippen schaltet um.',
@@ -376,6 +378,7 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 											powerId: undefined,
 											unit: undefined,
 											decimals: undefined,
+											pageId: undefined,
 										})
 									}
 								>
@@ -390,6 +393,28 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 								</select>
 								<small>{HINTS[tile.type]}</small>
 							</label>
+							{tile.type === 'screen' && (
+								<label className="ns-field">
+									Öffnet die Seite
+									<select
+										value={tile.pageId ?? ''}
+										onChange={e => patchTile({ pageId: e.target.value || undefined })}
+									>
+										<option value="">keine (nur umschalten)</option>
+										{(props.screenPages ?? []).map(page => (
+											<option
+												key={page.id}
+												value={page.id}
+											>
+												{page.name}
+											</option>
+										))}
+									</select>
+									{!(props.screenPages ?? []).length && (
+										<small>Noch keine Leinwand-Seite angelegt (unter Seiten).</small>
+									)}
+								</label>
+							)}
 							{MULTI.includes(tile.type) ? (
 								<div className="ns-field">
 									Datenpunkte
@@ -544,8 +569,8 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 					) : (
 						<p className="ns-hint">Noch keine Kachel. Einen leeren Platz im Bild anklicken.</p>
 					)}
-					{props.extra?.(idField)}
 				</div>
+				{props.extra && <div className="ns-props">{props.extra(idField)}</div>}
 			</div>
 		</div>
 	);

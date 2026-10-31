@@ -124,6 +124,11 @@ describe('floorplan', () => {
 		expect(parseRooms('  ').rooms).to.equal(DEFAULT_ROOMS);
 	});
 
+	it('keeps the page a screen tile opens', () => {
+		const json = '[{"name":"A","rects":[[0,0,10,10]],"tiles":[{"type":"screen","pageId":"kino"}]}]';
+		expect(parseRooms(json).rooms[0].tiles?.[0]).to.deep.equal({ type: 'screen', pageId: 'kino' });
+	});
+
 	it('reads rooms from JSON', () => {
 		const { rooms, error } = parseRooms('[{"name":"A","rects":[[0,0,10,10]],"stateId":"x.y"}]');
 		expect(error).to.equal(undefined);

@@ -44,6 +44,10 @@ export interface RoomTileConfig {
 	sub?: string;
 	/** decimals of a value tile, default automatic */
 	decimals?: number;
+	/** screen tile: the screen page it opens; it then shows the status of that page */
+	pageId?: string;
+	/** screen tile: the datapoint counts the other way round, taken from the page */
+	invert?: boolean;
 }
 
 /** what a tap on the room in the floor plan does */
@@ -205,6 +209,9 @@ export function parseRooms(json: string): { rooms: RoomConfig[]; error?: string 
 					}
 					if (tile.powerId) {
 						parsedTile.powerId = String(tile.powerId);
+					}
+					if (tile.pageId) {
+						parsedTile.pageId = String(tile.pageId);
 					}
 					if (typeof tile.name === 'string' && tile.name.trim() !== '') {
 						parsedTile.name = tile.name.trim().slice(0, 20);

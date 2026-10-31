@@ -1,5 +1,6 @@
 /* eslint-disable jsdoc/require-jsdoc -- self-explanatory types */
 // The room page: 3 x 2 tiles (light, shutter, heating, music, screen, window), drawn by the adapter.
+import { screenText } from './screenpage';
 import {
 	MAX_ROOM_TILES,
 	type Rect,
@@ -313,8 +314,12 @@ export function buildTile(tile: RoomTileConfig, get: (id: string) => Value): Pag
 			};
 		}
 		case 'screen': {
-			const down = tile.id ? get(tile.id) === true : false;
-			return { ...base, big: down ? 'UNTEN' : 'OBEN', sub: 'Tippen zum Wechseln', buttons: 0 };
+			return {
+				...base,
+				big: tile.id ? screenText(get(tile.id) ?? null, tile.invert) : 'OBEN',
+				sub: tile.pageId ? 'Tippen: Steuerung' : 'Tippen zum Wechseln',
+				buttons: 0,
+			};
 		}
 		default: {
 			const open = ids.filter(id => get(id) === true).length;

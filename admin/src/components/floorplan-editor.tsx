@@ -243,13 +243,14 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 				title={room.name}
 				chipText={[room.tempId ? '21,5°' : '', room.humId ? '48 %' : ''].filter(part => part !== '').join('  ')}
 				tiles={tilesOf(room)}
+				screenPages={(props.pages ?? []).filter(page => page.type === 'screen')}
 				onTiles={next => onChange(patchRoom(rooms, selected.room, { tiles: next }))}
 				onPick={onPick}
 				backLabel="← Grundriss"
 				onBack={() => setView('plan')}
 				extra={idField => (
 					<>
-						<h4>Kopfzeile</h4>
+						<h4>Kopfzeile der Raumseite</h4>
 						{idField('Temperatur', room.tempId ?? '', id =>
 							onChange(patchRoom(rooms, selected.room, { tempId: id })),
 						)}
@@ -495,26 +496,161 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 				<div className="ns-props">
 					{room && rect && selected ? (
 						<>
-							<h4>Kachel: {room.name || '—'}</h4>
-							<label className="ns-field">
-								Anzeigename
-								<input
-									data-testid={`name-${index}`}
-									value={room.name}
-									onChange={e => onChange(patchRoom(rooms, index, { name: e.target.value }))}
-								/>
-								{!nameFits(room.rects, room.name, !!room.tempId) && (
-									<small className="ns-warn">
-										⚠ Zu lang für diese Kachel, wird auf dem Panel abgeschnitten.
-									</small>
-								)}
-							</label>
+							<div className="ns-props-head">
+								<h4>Kachel: {room.name || '—'}</h4>
+								<div className="ns-actions">
+									<button
+										type="button"
+										className="ns-btn"
+										disabled={index === 0}
+										title="In der Reihenfolge nach hinten"
+										onClick={() => {
+											onChange(reorderRoom(rooms, index, -1));
+											setSelected(null);
+										}}
+									>
+										▼ Hinten
+									</button>
+									<button
+										type="button"
+										className="ns-btn"
+										disabled={index === rooms.length - 1}
+										title="In der Reihenfolge nach vorne"
+										onClick={() => {
+											onChange(reorderRoom(rooms, index, 1));
+											setSelected(null);
+										}}
+									>
+										▲ Vorne
+									</button>
+									<button
+										type="button"
+										className="ns-btn danger"
+										onClick={() => {
+											onChange(rooms.filter((_, j) => j !== index));
+											setSelected(null);
+										}}
+									>
+										Kachel löschen
+									</button>
+								</div>
+							</div>
+							<div className="ns-fields">
+								<label className="ns-field">
+									Anzeigename
+									<input
+										data-testid={`name-${index}`}
+										value={room.name}
+										onChange={e => onChange(patchRoom(rooms, index, { name: e.target.value }))}
+									/>
+									{!nameFits(room.rects, room.name, !!room.tempId) && (
+										<small className="ns-warn">
+											⚠ Zu lang für diese Kachel, wird auf dem Panel abgeschnitten.
+										</small>
+									)}
+								</label>
+								<label className="ns-field">
+									Antippen im Grundriss
+									<select
+										value={opensOf(room)}
+										onChange={e =>
+											onChange(patchRoom(rooms, index, { opens: e.target.value as RoomOpens }))
+										}
+									>
+										<option value="room">öffnet die Raumseite</option>
+										<option value="light">schaltet nur das Licht</option>
+										{(props.pages ?? []).map(entry => (
+											<option
+												key={entry.id}
+												value={`page:${entry.id}`}
+											>
+												öffnet die Seite „{entry.name}“
+											</option>
+										))}
+									</select>
+								</label>
+								<div className="ns-field-action">
+									{opensOf(room) === 'room' && (
+										<button
+											type="button"
+											className="ns-btn primary"
+											onClick={() => setView('room')}
+										>
+											Raumseite gestalten →
+										</button>
+									)}
+									{opensOf(room).startsWith('page:') && (
+										<button
+											type="button"
+											className="ns-btn primary"
+											onClick={() => props.onOpenPage?.(opensOf(room).slice(5))}
+										>
+											Seite bearbeiten →
+										</button>
+									)}
+								</div>
+							</div>
 							{!roomHasFunction(room) && !opensOf(room).startsWith('page:') && (
 								<p className="ns-hint">
 									Keine Funktion: Tippen bewirkt nichts, die Kachel erscheint auf dem Panel
 									abgedunkelt. Licht-Datenpunkt, Kacheln oder eine Seite festlegen.
 								</p>
 							)}
+							{!opensOf(room).startsWith('page:') && (
+								<>
+									<h4>Datenpunkte</h4>
+									<div className="ns-fields">
+										{idField('Licht (Indikator, Antippen schaltet)', 'stateId')}
+										{idField('Temperatur', 'tempId')}
+										<div className="ns-field">
+											Fenster offen (true = offen)
+											<div className="ns-chips">
+												{windowIds.map(id => (
+													<span
+														key={id}
+														className="ns-chip"
+														title={id}
+													>
+														<span>{id}</span>
+														<button
+															type="button"
+															title="Entfernen"
+															onClick={() =>
+																onChange(
+																	patchRoom(rooms, index, {
+																		windowIds: windowIds.filter(w => w !== id),
+																	}),
+																)
+															}
+														>
+															×
+														</button>
+													</span>
+												))}
+												<button
+													type="button"
+													className="ns-btn"
+													onClick={() =>
+														onPick('', id =>
+															onChange(
+																patchRoom(rooms, index, {
+																	windowIds:
+																		id && !windowIds.includes(id)
+																			? [...windowIds, id]
+																			: windowIds,
+																}),
+															),
+														)
+													}
+												>
+													＋ Fenster
+												</button>
+											</div>
+										</div>
+									</div>
+								</>
+							)}
+							<h4>Position und Größe</h4>
 							{room.rects.length > 1 && (
 								<div className="ns-chips">
 									{room.rects.map((_, j) => (
@@ -554,133 +690,6 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 									Dieses Teil löschen
 								</button>
 							)}
-							{!opensOf(room).startsWith('page:') && (
-								<>
-									<h4>Datenpunkte</h4>
-									{idField('Licht (Indikator, Antippen schaltet)', 'stateId')}
-									{idField('Temperatur', 'tempId')}
-									<div className="ns-field">
-										Fenster offen (true = offen)
-										<div className="ns-chips">
-											{windowIds.map(id => (
-												<span
-													key={id}
-													className="ns-chip"
-													title={id}
-												>
-													<span>{id}</span>
-													<button
-														type="button"
-														title="Entfernen"
-														onClick={() =>
-															onChange(
-																patchRoom(rooms, index, {
-																	windowIds: windowIds.filter(w => w !== id),
-																}),
-															)
-														}
-													>
-														×
-													</button>
-												</span>
-											))}
-											<button
-												type="button"
-												className="ns-btn"
-												onClick={() =>
-													onPick('', id =>
-														onChange(
-															patchRoom(rooms, index, {
-																windowIds:
-																	id && !windowIds.includes(id)
-																		? [...windowIds, id]
-																		: windowIds,
-															}),
-														),
-													)
-												}
-											>
-												＋ Fenster
-											</button>
-										</div>
-									</div>
-								</>
-							)}
-							<h4>Beim Antippen</h4>
-							<label className="ns-field">
-								Antippen im Grundriss
-								<select
-									value={opensOf(room)}
-									onChange={e =>
-										onChange(patchRoom(rooms, index, { opens: e.target.value as RoomOpens }))
-									}
-								>
-									<option value="room">öffnet die Raumseite</option>
-									<option value="light">schaltet nur das Licht</option>
-									{(props.pages ?? []).map(entry => (
-										<option
-											key={entry.id}
-											value={`page:${entry.id}`}
-										>
-											öffnet die Seite „{entry.name}“
-										</option>
-									))}
-								</select>
-							</label>
-							{opensOf(room) === 'room' && (
-								<button
-									type="button"
-									className="ns-btn primary"
-									onClick={() => setView('room')}
-								>
-									Raumseite gestalten →
-								</button>
-							)}
-							{opensOf(room).startsWith('page:') && (
-								<button
-									type="button"
-									className="ns-btn primary"
-									onClick={() => props.onOpenPage?.(opensOf(room).slice(5))}
-								>
-									Seite bearbeiten →
-								</button>
-							)}
-							<div className="ns-chips">
-								<button
-									type="button"
-									className="ns-btn"
-									disabled={index === 0}
-									title="In der Reihenfolge nach hinten"
-									onClick={() => {
-										onChange(reorderRoom(rooms, index, -1));
-										setSelected(null);
-									}}
-								>
-									▼ Hinten
-								</button>
-								<button
-									type="button"
-									className="ns-btn"
-									disabled={index === rooms.length - 1}
-									title="In der Reihenfolge nach vorne"
-									onClick={() => {
-										onChange(reorderRoom(rooms, index, 1));
-										setSelected(null);
-									}}
-								>
-									▲ Vorne
-								</button>
-								<button
-									type="button"
-									className="ns-btn danger"
-									onClick={() => {
-										onChange(rooms.filter((_, j) => j !== index));
-										setSelected(null);
-									}}
-								>
-									Kachel löschen
-								</button>
-							</div>
 						</>
 					) : (
 						<>

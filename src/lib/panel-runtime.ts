@@ -12,7 +12,7 @@ import {
 	statusRequests,
 	type PanelStatus,
 } from './device';
-import { parseRooms, PLAIN_ROOMS, type RoomConfig, type RoomView } from './floorplan';
+import { parseRooms, PLAIN_ROOMS, type RoomConfig, type RoomTileConfig, type RoomView } from './floorplan';
 import { isNight } from './night';
 import { Panel, type MenuEntry, type PageAction, type PageView } from './panel';
 import { iconOf, PAGE_ICONS, parsePages, type PageConfig } from './pages';
@@ -41,6 +41,7 @@ import {
 	tileWrites,
 	type TilePart,
 } from './roompage';
+import { buildScreenPage, linkScreenTiles, screenIds, screenStatus, screenWrites } from './screenpage';
 import {
 	buildShuttersPage,
 	DIRECTION,
@@ -128,7 +129,12 @@ export class PanelRuntime {
 				`${entry.name}: page settings invalid, using the default pages: ${parsedPages.error}`,
 			);
 		}
-		this.pages = parsedPages.pages;
+		this.pages = parsedPages.pages.map(page =>
+			page.tiles ? { ...page, tiles: linkScreenTiles(page.tiles, parsedPages.pages) } : page,
+		);
+		this.rooms = this.rooms.map(room =>
+			room.tiles ? { ...room, tiles: linkScreenTiles(room.tiles, parsedPages.pages) } : room,
+		);
 		this.weather = resolveWeather(
 			settings.weatherSource ?? 'pirate-weather',
 			Number(settings.weatherInstance ?? 0),
@@ -488,6 +494,9 @@ export class PanelRuntime {
 		if (page.type === 'shutters') {
 			return shutterIds(page.shutters);
 		}
+		if (page.type === 'screen') {
+			return screenIds(page.screen);
+		}
 		return page.type === 'trash' ? trashIds(page.trash) : tileIds(page.tiles ?? []);
 	}
 
@@ -508,6 +517,9 @@ export class PanelRuntime {
 		}
 		if (page.type === 'wallbox') {
 			return { kind: 'boxes', page: buildWallboxPage(page.wallbox, get) };
+		}
+		if (page.type === 'screen') {
+			return { kind: 'screen', page: buildScreenPage(page.name, page.screen, id => get(id) ?? null) };
 		}
 		if (page.type === 'shutters') {
 			return {
@@ -578,10 +590,15 @@ export class PanelRuntime {
 			writes = trashDoneWrites(page.trash, view.page);
 		} else if (action.kind === 'button' && page.type === 'wallbox') {
 			writes = wallboxToggle(page.wallbox, stateId => values.get(stateId));
+		} else if (action.kind === 'screen' && page.type === 'screen') {
+			writes = screenWrites(page.screen, action.command, stateId => values.get(stateId) ?? null);
 		} else if (action.kind === 'shutters' && page.type === 'shutters') {
 			writes = shutterWrites(page.shutters, action.items, action.command);
 		} else if (action.kind === 'tile') {
 			const tile = normalizeTiles(page.tiles ?? []).find(entry => entry.slot === action.slot);
+			if (tile && this.openedByTile(tile, action.part)) {
+				return;
+			}
 			writes = tile ? tileWrites(tile, action.part, stateId => values.get(stateId)) : [];
 		}
 		for (const write of writes) {
@@ -606,6 +623,9 @@ export class PanelRuntime {
 		}
 		if (page.type === 'wallbox') {
 			return { icon, ...wallboxStatus(page.wallbox, stateId => values.get(stateId)) };
+		}
+		if (page.type === 'screen') {
+			return { icon, ...screenStatus(page.screen, stateId => values.get(stateId) ?? null) };
 		}
 		if (page.type === 'shutters') {
 			return { icon, ...shuttersStatus(page.shutters, stateId => values.get(stateId) ?? null) };
@@ -666,10 +686,30 @@ export class PanelRuntime {
 		if (!room || !tile) {
 			return;
 		}
+		if (this.openedByTile(tile, part)) {
+			return;
+		}
 		for (const write of tileWrites(tile, part, id => this.host.values.get(id))) {
 			this.adapter.log.debug(`Tap on "${room.name}" ${tile.type} -> ${write.id} = ${write.value}`);
 			await this.adapter.setForeignStateAsync(write.id, write.value);
 		}
+	}
+
+	/**
+	 * A screen tile with a page opens it instead of switching.
+	 *
+	 * @param tile the tile
+	 * @param part touched part of the tile
+	 */
+	private openedByTile(tile: RoomTileConfig, part: TilePart): boolean {
+		if (tile.type !== 'screen' || !tile.pageId || part !== 'body') {
+			return false;
+		}
+		const page = this.pages.find(entry => entry.id === tile.pageId && entry.type === 'screen');
+		if (page) {
+			void this.panel.showPage(page.id);
+		}
+		return !!page;
 	}
 
 	private async toggle(stateId: string | undefined, label: string | undefined): Promise<void> {

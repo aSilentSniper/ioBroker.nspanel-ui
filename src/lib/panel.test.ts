@@ -478,4 +478,23 @@ describe('Panel night', () => {
 		await panel.handleMqtt('tele/nspanel_dev/RESULT', result('bad~r'));
 		expect(sent).to.have.length(1);
 	});
+
+	it('opens a page from a tile, the back arrow returns to the tiles', async () => {
+		const tiles: PageView = { kind: 'tiles', page: { title: 'T', chip: '', tiles: [] } };
+		const screen: PageView = {
+			kind: 'screen',
+			page: { title: 'L', chip: '', status: 'OBEN', canStop: false },
+		};
+		const { panel } = setup({ startPage: 'page:raum', getPage: id => (id === 'kino' ? screen : tiles) });
+		await panel.showPage('kino');
+		expect(panel.shownPage).to.equal('kino');
+		await panel.handleMqtt('tele/nspanel_dev/RESULT', result('xy~p4~20~-30'));
+		expect(panel.shownPage).to.equal('raum');
+	});
+
+	it('ignores a tile whose page is gone', async () => {
+		const { panel } = setup({ getPage: () => undefined });
+		await panel.showPage('weg');
+		expect(panel.currentPage).to.equal('plan');
+	});
 });

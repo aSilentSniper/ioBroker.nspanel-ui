@@ -4,7 +4,7 @@ import { DEMO_SHUTTERS } from './demo';
 import { MAX_ROOM_TILES, TILE_TYPES, type RoomTileConfig } from './floorplan';
 
 /** what a page shows: a free grid of tiles, or a special page */
-export const PAGE_TYPES = ['tiles', 'trash', 'departures', 'energy', 'wallbox', 'shutters'] as const;
+export const PAGE_TYPES = ['tiles', 'trash', 'departures', 'energy', 'wallbox', 'shutters', 'screen'] as const;
 export type PageType = (typeof PAGE_TYPES)[number];
 
 export interface DeparturesConfig {
@@ -97,6 +97,27 @@ export interface ShuttersConfig {
 	items?: ShutterConfig[];
 }
 
+/** what a scene writes into a datapoint */
+export type SceneValue = string | number | boolean | null;
+
+export interface ScreenConfig {
+	/** name of the room in the header */
+	room?: string;
+	/** true = down, or position 0..100 with 100 = down */
+	stateId?: string;
+	/** the status counts the other way round */
+	invert?: boolean;
+	/** set to true by the buttons; without them the buttons write the status */
+	upId?: string;
+	downId?: string;
+	/** set to true to stop; without it there is no stop button */
+	stopId?: string;
+	/** big button: what it says and what it sets */
+	sceneTitle?: string;
+	sceneText?: string;
+	scene?: { id: string; value: SceneValue }[];
+}
+
 /** symbols of the menu tiles (pictures on the panel, in this order) */
 export const PAGE_ICONS = ['bin', 'car', 'bolt', 'wifi', 'train', 'note', 'grid'] as const;
 export type PageIcon = (typeof PAGE_ICONS)[number];
@@ -134,6 +155,8 @@ export interface PageConfig {
 	wallbox?: WallboxConfig;
 	/** settings of the shutter page */
 	shutters?: ShuttersConfig;
+	/** settings of the projection screen page */
+	screen?: ScreenConfig;
 }
 
 /** pages of a new installation */
@@ -204,6 +227,24 @@ export const DEMO_SHUTTERS_PAGE: PageConfig = {
 	},
 };
 
+export const DEMO_SCREEN_PAGE: PageConfig = {
+	id: 'leinwand',
+	name: 'LEINWAND',
+	type: 'screen',
+	screen: {
+		room: 'Wohnzimmer',
+		stateId: 'nspanel-ui.0.demo.leinwand',
+		stopId: 'nspanel-ui.0.demo.leinwand_stopp',
+		sceneTitle: 'KINOMODUS',
+		sceneText: 'Leinwand runter · Licht aus · Rollo zu',
+		scene: [
+			{ id: 'nspanel-ui.0.demo.leinwand', value: true },
+			{ id: 'nspanel-ui.0.demo.licht', value: false },
+			{ id: 'nspanel-ui.0.demo.rollo_wohnen_soll', value: 0 },
+		],
+	},
+};
+
 export const DEFAULT_PAGES: PageConfig[] = [{ id: 'muell', name: 'MÜLL', type: 'trash', trash: { banner: true } }];
 
 /** pages of a new installation in the dev-server: with the demo page */
@@ -259,6 +300,9 @@ export function parsePages(json: string, dev = false): { pages: PageConfig[]; er
 			}
 			if (page.type === 'energy') {
 				parsed.energy = { ...page.energy };
+			}
+			if (page.type === 'screen') {
+				parsed.screen = { ...page.screen };
 			}
 			if (page.type === 'shutters') {
 				parsed.shutters = { items: Array.isArray(page.shutters?.items) ? page.shutters.items : [] };
