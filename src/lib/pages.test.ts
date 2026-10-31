@@ -26,6 +26,13 @@ describe('pages', () => {
 		expect(iconOf(pages[0])).to.equal('note');
 	});
 
+	it('keeps the PIN switch of a page and the long press of the service page', () => {
+		const { pages } = parsePages(
+			JSON.stringify([{ id: 's', name: 'S', type: 'service', pin: true, longPress: true }]),
+		);
+		expect(pages[0]).to.include({ pin: true, longPress: true });
+	});
+
 	it('keeps the settings of a screen page', () => {
 		const screen = { stateId: 'a.b', scene: [{ id: 'c', value: 1 }] };
 		const { pages } = parsePages(JSON.stringify([{ id: 'l', name: 'L', type: 'screen', screen }]));

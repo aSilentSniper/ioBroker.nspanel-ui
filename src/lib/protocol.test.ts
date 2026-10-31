@@ -48,6 +48,10 @@ describe('protocol', () => {
 		expect(nextBatch(['y'.repeat(2000), 'b']).batch).to.have.length(1);
 	});
 
+	it('reads the start of a press', () => {
+		expect(parseEvent('dn~0')).to.deep.equal({ type: 'press' });
+	});
+
 	it('reads a damaged message the panel reports', () => {
 		expect(parseEvent('bad~b')).to.deep.equal({ type: 'bad', command: 'b' });
 	});

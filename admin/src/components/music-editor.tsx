@@ -5,8 +5,11 @@ import {
 	alexaPlayer,
 	buildMusicPage,
 	MAX_MUSIC_CHIPS,
+	mpdPlayer,
 	musicMessages,
+	sonosPlayer,
 	spotifyPlayer,
+	squeezeboxPlayer,
 	type MusicPage,
 } from '../../../src/lib/musicpage';
 import type { MusicPlayerConfig, PageConfig } from '../../../src/lib/pages';
@@ -209,7 +212,7 @@ export default function MusicEditor(props: Props): React.JSX.Element {
 	const { page, onPatch, onBack, onPick } = props;
 	const players = page.music?.players ?? [];
 	const [selected, setSelected] = useState(0);
-	const [source, setSource] = useState<'alexa2' | 'spotify' | 'custom'>('alexa2');
+	const [source, setSource] = useState<'alexa2' | 'spotify' | 'sonos' | 'squeezebox' | 'mpd' | 'custom'>('alexa2');
 	const [instance, setInstance] = useState(0);
 	const [serial, setSerial] = useState('');
 	const [devices, setDevices] = useState<{ serial: string; name: string }[]>([]);
@@ -253,13 +256,26 @@ export default function MusicEditor(props: Props): React.JSX.Element {
 		players.some(entry => entry.titleId === alexaPlayer('', instance, found.serial).titleId);
 
 	const add = (): void => {
-		const name = source === 'spotify' ? 'Spotify' : `Player ${players.length + 1}`;
+		const name =
+			source === 'spotify'
+				? 'Spotify'
+				: source === 'mpd'
+					? 'MPD'
+					: source === 'squeezebox'
+						? serial.trim()
+						: `Player ${players.length + 1}`;
 		const next =
 			source === 'alexa2'
 				? alexaPlayer(name, instance, serial.trim())
 				: source === 'spotify'
 					? spotifyPlayer(name, instance)
-					: { name };
+					: source === 'sonos'
+						? sonosPlayer(name, instance, serial)
+						: source === 'squeezebox'
+							? squeezeboxPlayer(name, instance, serial)
+							: source === 'mpd'
+								? mpdPlayer(name, instance)
+								: { name };
 		setPlayers([...players, next]);
 		setSelected(players.length);
 		setSerial('');
@@ -333,6 +349,9 @@ export default function MusicEditor(props: Props): React.JSX.Element {
 							>
 								<option value="alexa2">Alexa (alexa2)</option>
 								<option value="spotify">Spotify (spotify-premium)</option>
+								<option value="sonos">Sonos (sonos)</option>
+								<option value="squeezebox">Squeezebox (squeezeboxrpc)</option>
+								<option value="mpd">MPD (mpd)</option>
 								<option value="custom">Frei (eigene Datenpunkte)</option>
 							</select>
 						</label>
@@ -358,12 +377,36 @@ export default function MusicEditor(props: Props): React.JSX.Element {
 								<small>In dieser Instanz wurden keine Geräte gefunden.</small>
 							</label>
 						)}
+						{(source === 'sonos' || source === 'squeezebox') && (
+							<label className="ns-field">
+								{source === 'sonos' ? 'IP des Lautsprechers' : 'Name des Players'}
+								<input
+									value={serial}
+									placeholder={source === 'sonos' ? '192.168.1.55' : 'Wohnzimmer'}
+									onChange={e => setSerial(e.target.value)}
+								/>
+								<small>
+									{source === 'sonos'
+										? 'Wie im Objektbaum unter sonos.0.root'
+										: 'Wie im Objektbaum unter squeezeboxrpc.0.Players'}
+								</small>
+							</label>
+						)}
+						{source === 'mpd' && (
+							<p className="ns-hint">
+								Die Datenpunkte des MPD-Adapters sind vorbelegt, aber nicht an einem echten Gerät
+								geprüft. Bitte unten mit dem Objektbaum vergleichen.
+							</p>
+						)}
 						{!(source === 'alexa2' && devices.length > 0) && (
 							<div className="ns-field-action">
 								<button
 									type="button"
 									className="ns-btn primary"
-									disabled={source === 'alexa2' && !serial.trim()}
+									disabled={
+										(source === 'alexa2' || source === 'sonos' || source === 'squeezebox') &&
+										!serial.trim()
+									}
 									onClick={add}
 								>
 									＋ Player

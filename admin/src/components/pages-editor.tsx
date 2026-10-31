@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { isPin } from '../../../src/lib/pinpage';
 import type Connection from '@iobroker/adapter-react/Connection';
 import type { RoomConfig } from '../../../src/lib/floorplan';
 import {
@@ -13,13 +14,22 @@ import {
 	type PageType,
 	type DeparturesConfig,
 	type TrashConfig,
+	DEMO_ALARM_PAGE,
+	DEMO_CHART_PAGE,
+	DEMO_CLIMATE_PAGE,
+	DEMO_DETAILS_PAGE,
 	DEMO_ENERGY_PAGE,
 	DEMO_MUSIC_PAGE,
+	DEMO_SCHEDULE_PAGE,
 	DEMO_NETWORK_PAGE,
+	DEMO_SERVICE_PAGE,
 	DEMO_SCREEN_PAGE,
 	DEMO_SHUTTERS_PAGE,
 	DEMO_WALLBOX_PAGE,
 } from '../../../src/lib/pages';
+import { symbolGlyph } from '../../../src/lib/symbols';
+import SymbolPicker from './symbol-picker';
+import DrawnEditor from './drawn-editor';
 import MusicEditor from './music-editor';
 import NetworkEditor from './network-editor';
 import PowerEditor from './power-editor';
@@ -57,10 +67,15 @@ interface Props {
 	/** the demo datapoints exist (dev-server): offer the demo pages */
 	demo?: boolean;
 	socket: Connection;
+	/** PIN of the protected pages, the encrypted setting */
+	pin?: string;
+	onPin?: (pin: string) => void;
 	/** passwords of the guest networks, the encrypted setting */
 	secrets?: string;
 	/** changes pages and passwords together */
 	onSecrets?: (pages: PageConfig[], secrets: string) => void;
+	/** accent color for the previews */
+	accent: string;
 }
 
 const C = { ...DEFAULT_THEME, accent: 'var(--panel-accent)' };
@@ -79,6 +94,11 @@ const TYPE_INFO: Record<PageType, { label: string; sub: string; kind: string }> 
 	screen: { label: 'Leinwand', sub: 'Hoch, Runter, Kino-Szene', kind: 'Leinwandseite' },
 	network: { label: 'Netzwerk', sub: 'Speed, Geräte, Gast-WLAN-QR', kind: 'Netzwerkseite' },
 	music: { label: 'Musik', sub: 'Alexa, Spotify oder frei', kind: 'Musikseite' },
+	service: { label: 'Service', sub: 'Update, Info, Relais, Neustart, mit PIN', kind: 'Serviceseite' },
+	climate: { label: 'Thermostat', sub: 'Heizkreise, Soll, Betriebsart', kind: 'Thermostatseite' },
+	alarm: { label: 'Alarm', sub: 'Scharf, unscharf, mit PIN', kind: 'Alarmseite' },
+	chart: { label: 'Diagramm', sub: 'Säulen oder Linie aus dem Verlauf', kind: 'Diagrammseite' },
+	schedule: { label: 'Zeitplan', sub: 'Schaltzeiten, am Panel änderbar', kind: 'Zeitplanseite' },
 };
 
 /** page types of the design that do not exist yet */
@@ -658,15 +678,39 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 				? (entry.departures?.source ?? 'dbtimetables')
 				: entry.type === 'energy' || entry.type === 'wallbox'
 					? TYPE_INFO[entry.type].label
-					: entry.type === 'music'
-						? `${(entry.music?.players ?? []).length} Player`
-						: entry.type === 'network'
-							? entry.network?.ssid || 'Netzwerk'
-							: entry.type === 'screen'
-								? entry.screen?.room || 'Leinwand'
-								: entry.type === 'shutters'
-									? `${(entry.shutters?.items ?? []).length} Rollos`
-									: `${(entry.tiles ?? []).length} von 6 Kacheln`;
+					: entry.type === 'service'
+						? 'mit PIN'
+						: entry.type === 'music'
+							? `${(entry.music?.players ?? []).length} Player`
+							: entry.type === 'network'
+								? entry.network?.ssid || 'Netzwerk'
+								: entry.type === 'screen'
+									? entry.screen?.room || 'Leinwand'
+									: entry.type === 'shutters'
+										? `${(entry.shutters?.items ?? []).length} Rollos`
+										: entry.type === 'climate'
+											? `${(entry.climate?.zones ?? []).length} Heizkreise`
+											: entry.type === 'schedule'
+												? `${(entry.schedule?.items ?? []).length} Zeiten`
+												: entry.type === 'alarm' || entry.type === 'chart'
+													? TYPE_INFO[entry.type].label
+													: `${(entry.tiles ?? []).length} von 6 Kacheln`;
+
+	if (
+		designing &&
+		page &&
+		(page.type === 'climate' || page.type === 'alarm' || page.type === 'chart' || page.type === 'schedule')
+	) {
+		return (
+			<DrawnEditor
+				page={page}
+				accent={props.accent}
+				onPatch={patch}
+				onBack={() => setDesigning(false)}
+				onPick={onPick}
+			/>
+		);
+	}
 
 	if (designing && page && (page.type === 'energy' || page.type === 'wallbox')) {
 		return (
@@ -1047,6 +1091,34 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 						＋ Demo: Musik
 					</button>
 				)}
+				{props.demo &&
+					[
+						{ label: 'Thermostat', page: DEMO_CLIMATE_PAGE },
+						{ label: 'Alarm', page: DEMO_ALARM_PAGE },
+						{ label: 'Diagramm', page: DEMO_CHART_PAGE },
+						{ label: 'Zeitplan', page: DEMO_SCHEDULE_PAGE },
+						{ label: 'Details', page: DEMO_DETAILS_PAGE },
+					].map(entry => (
+						<button
+							key={entry.label}
+							type="button"
+							className="ns-btn"
+							title="Dev-Server: Seite mit Demo-Datenpunkten"
+							onClick={() => addDemo(entry.page)}
+						>
+							＋ Demo: {entry.label}
+						</button>
+					))}
+				{props.demo && (
+					<button
+						type="button"
+						className="ns-btn"
+						title="Dev-Server: Service-Seite"
+						onClick={() => addDemo(DEMO_SERVICE_PAGE)}
+					>
+						＋ Demo: Service
+					</button>
+				)}
 			</div>
 			<p className="ns-hint">
 				Seiten sind alles außer den Räumen: Müll, Wallbox, Energie und so weiter. Sie erscheinen im Seitenmenü
@@ -1065,7 +1137,11 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 							onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && setSelected(i)}
 						>
 							<span className="ns-pageicon">
-								<Icon icon={iconOf(entry)} />
+								{entry.symbol ? (
+									<span className="ns-mdi">{symbolGlyph(entry.symbol)}</span>
+								) : (
+									<Icon icon={iconOf(entry)} />
+								)}
 							</span>
 							<span className="ns-pagename">
 								<strong>{entry.name}</strong>
@@ -1160,11 +1236,51 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 									))}
 								</select>
 							</label>
+							<SymbolPicker
+								label="Eigenes Symbol (optional)"
+								value={page.symbol}
+								none="wie oben"
+								onChange={name => patch({ symbol: name })}
+							/>
 							<Switch
 								label="Im Seitenmenü zeigen"
 								on={page.menu !== false}
 								onChange={on => patch({ menu: on ? undefined : false })}
 							/>
+							{page.type === 'service' ? (
+								<>
+									<Switch
+										label="Mit langem Druck öffnen (Titel im Grundriss, 1 Sekunde)"
+										on={page.longPress === true}
+										onChange={on => patch({ longPress: on ? true : undefined })}
+									/>
+									<label className="ns-field">
+										PIN (4 Ziffern)
+										<input
+											type="password"
+											inputMode="numeric"
+											maxLength={4}
+											value={props.pin ?? ''}
+											onChange={e => props.onPin?.(e.target.value.replace(/\D/g, ''))}
+										/>
+										<small>Gilt für alle geschützten Seiten, wird verschlüsselt gespeichert.</small>
+										{!isPin(props.pin) && (
+											<small className="ns-warn">
+												⚠ Ohne PIN öffnet sich die Service-Seite für jeden.
+											</small>
+										)}
+									</label>
+								</>
+							) : (
+								<Switch
+									label="PIN verlangen"
+									on={page.pin === true}
+									onChange={on => patch({ pin: on ? true : undefined })}
+								/>
+							)}
+							{page.pin === true && !isPin(props.pin) && (
+								<p className="ns-warn">⚠ Noch keine PIN gesetzt, das geht auf der Service-Seite.</p>
+							)}
 							{page.type === 'trash' && (
 								<Switch
 									label="Bei Ereignis automatisch öffnen (z. B. Müll morgen)"
@@ -1180,13 +1296,15 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 								))}
 								<small>Im Grundriss: Kachel wählen, „Beim Antippen“ → Seite.</small>
 							</div>
-							<button
-								type="button"
-								className="ns-btn primary"
-								onClick={() => setDesigning(true)}
-							>
-								Seite gestalten →
-							</button>
+							{page.type !== 'service' && (
+								<button
+									type="button"
+									className="ns-btn primary"
+									onClick={() => setDesigning(true)}
+								>
+									Seite gestalten →
+								</button>
+							)}
 							<div className="ns-chips">
 								<button
 									type="button"

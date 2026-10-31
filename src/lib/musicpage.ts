@@ -65,6 +65,11 @@ export function clock(seconds: number | undefined): string {
 	return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
 }
 
+function isPlaying(player: MusicPlayerConfig, get: Getter): boolean {
+	const value = player.playingId ? (get(player.playingId) ?? null) : null;
+	return player.playingValue === undefined ? value === true : String(value) === player.playingValue;
+}
+
 function viewOf(player: MusicPlayerConfig, get: Getter): MusicPlayerView {
 	const value = (id: string | undefined): StateValue => (id ? (get(id) ?? null) : null);
 	const scale = player.timeUnit === 'ms' ? 1000 : 1;
@@ -76,7 +81,7 @@ function viewOf(player: MusicPlayerConfig, get: Getter): MusicPlayerView {
 		name: player.name,
 		title: text(value(player.titleId)) || 'Keine Wiedergabe',
 		sub: [text(value(player.artistId)), text(value(player.albumId))].filter(part => part !== '').join(' · '),
-		playing: value(player.playingId) === true,
+		playing: isPlaying(player, get),
 		percent:
 			duration && position !== undefined
 				? Math.min(100, Math.max(0, Math.round((position / duration) * 100)))
@@ -225,10 +230,13 @@ function writesOf(
 		return id ? [{ id, value: true }] : [];
 	}
 	if (command === 'toggle') {
-		const playing = player.playingId ? get(player.playingId) === true : false;
+		const playing = isPlaying(player, get);
 		const button = playing ? player.pauseId : player.playId;
 		if (button) {
 			return [{ id: button, value: true }];
+		}
+		if (player.playingId && player.playValue !== undefined) {
+			return [{ id: player.playingId, value: playing ? (player.pauseValue ?? 0) : player.playValue }];
 		}
 		return player.playingId ? [{ id: player.playingId, value: !playing }] : [];
 	}
@@ -309,6 +317,83 @@ export function alexaPlayer(name: string, instance: number, serial: string): Mus
 		pauseId: `${base}.controlPause`,
 		nextId: `${base}.controlNext`,
 		prevId: `${base}.controlPrevious`,
+	};
+}
+
+/**
+ * Settings of a speaker of the sonos adapter.
+ *
+ * @param name name of the player
+ * @param instance adapter instance
+ * @param ip address of the speaker, with dots or underscores
+ */
+export function sonosPlayer(name: string, instance: number, ip: string): MusicPlayerConfig {
+	const base = `sonos.${instance}.root.${ip.trim().replace(/\./g, '_')}`;
+	return {
+		name,
+		titleId: `${base}.current_title`,
+		artistId: `${base}.current_artist`,
+		albumId: `${base}.current_album`,
+		playingId: `${base}.state_simple`,
+		positionId: `${base}.current_elapsed`,
+		durationId: `${base}.current_duration`,
+		timeUnit: 's',
+		volumeId: `${base}.volume`,
+		nextId: `${base}.next`,
+		prevId: `${base}.prev`,
+	};
+}
+
+/**
+ * Settings of a player of the squeezeboxrpc adapter (Logitech Media Server).
+ *
+ * @param name name of the player
+ * @param instance adapter instance
+ * @param player name of the player in the object tree
+ */
+export function squeezeboxPlayer(name: string, instance: number, player: string): MusicPlayerConfig {
+	const base = `squeezeboxrpc.${instance}.Players.${player.trim()}`;
+	return {
+		name,
+		titleId: `${base}.Title`,
+		artistId: `${base}.Artist`,
+		albumId: `${base}.Album`,
+		playingId: `${base}.state`,
+		playingValue: '1',
+		playValue: 1,
+		pauseValue: 0,
+		positionId: `${base}.Time`,
+		durationId: `${base}.Duration`,
+		timeUnit: 's',
+		volumeId: `${base}.Volume`,
+		nextId: `${base}.btnForward`,
+		prevId: `${base}.btnRewind`,
+	};
+}
+
+/**
+ * Settings of the mpd adapter.
+ *
+ * @param name name of the player
+ * @param instance adapter instance
+ */
+export function mpdPlayer(name: string, instance: number): MusicPlayerConfig {
+	const base = `mpd.${instance}`;
+	return {
+		name,
+		titleId: `${base}.title`,
+		artistId: `${base}.artist`,
+		albumId: `${base}.album`,
+		playingId: `${base}.state`,
+		playingValue: 'play',
+		positionId: `${base}.elapsed`,
+		durationId: `${base}.duration`,
+		timeUnit: 's',
+		volumeId: `${base}.volume`,
+		playId: `${base}.play`,
+		pauseId: `${base}.pause`,
+		nextId: `${base}.next`,
+		prevId: `${base}.previous`,
 	};
 }
 

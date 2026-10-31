@@ -313,7 +313,7 @@ export function buildWallboxPage(
 			label: on ? 'LADEN STOPPEN' : 'LADEN STARTEN',
 		});
 	}
-	return { title: 'WALLBOX', chip: connected ? 'Auto verbunden' : 'Kein Auto', boxes, button };
+	return { title: 'WALLBOX', chip: connected ? 'Verbunden' : 'Kein Auto', boxes, button };
 }
 
 /**

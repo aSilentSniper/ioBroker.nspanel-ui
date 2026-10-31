@@ -85,7 +85,9 @@
 		"updateHost": "",
 		"updatePort": 8099,
 		"wifiPasswords": "",
+		"pinCode": "",
 		"accent": "#FF6B2C",
+		"noticeRules": [],
 		"rooms": "",
 		"pages": "",
 		"floors": ["EG", "OG"],
@@ -108,8 +110,8 @@
 		"weatherWindUnit": "ms",
 		"weatherDays": []
 	},
-	"protectedNative": ["mqttPassword", "wifiPasswords"],
-	"encryptedNative": ["mqttPassword", "wifiPasswords"],
+	"protectedNative": ["mqttPassword", "wifiPasswords", "pinCode"],
+	"encryptedNative": ["mqttPassword", "wifiPasswords", "pinCode"],
 	"objects": [],
 	"instanceObjects": [
 		{

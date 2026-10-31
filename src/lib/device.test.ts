@@ -15,6 +15,7 @@ describe('device', () => {
 			'stat/nsp/RESULT',
 			'tele/nsp/STATE',
 			'tele/nsp/INFO2',
+			'tele/nsp/SENSOR',
 			'stat/nsp/STATUS5',
 			'stat/nsp/POWER1',
 			'stat/nsp/POWER2',
@@ -32,6 +33,10 @@ describe('device', () => {
 		expect(parseStatusMessage('tele/nsp/LWT', 'Online', 'nsp')).to.deep.equal({ online: true });
 		expect(parseStatusMessage('tele/nsp/LWT', 'Offline', 'nsp')).to.deep.equal({ online: false });
 		expect(parseStatusMessage('tele/other/LWT', 'Online', 'nsp')).to.deep.equal({});
+	});
+
+	it('reads the signal strength', () => {
+		expect(parseStatusMessage('tele/nsp/STATE', '{"Wifi":{"Signal":-58}}', 'nsp')).to.deep.equal({ rssi: -58 });
 	});
 
 	it('reads the address from both status messages', () => {

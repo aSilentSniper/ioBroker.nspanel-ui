@@ -14,6 +14,11 @@ export const PAGE_TYPES = [
 	'screen',
 	'network',
 	'music',
+	'service',
+	'climate',
+	'alarm',
+	'chart',
+	'schedule',
 ] as const;
 export type PageType = (typeof PAGE_TYPES)[number];
 
@@ -101,6 +106,8 @@ export interface ShutterConfig {
 	stopId?: string;
 	/** the datapoint counts the other way round: 100 = closed */
 	invert?: boolean;
+	/** slats 0..100, a long press on the shutter sets them */
+	tiltId?: string;
 }
 
 export interface ShuttersConfig {
@@ -146,6 +153,73 @@ export interface NetworkConfig {
 	password?: string;
 }
 
+export interface ClimateMode {
+	label: string;
+	value: string;
+}
+
+export interface ClimateZone {
+	name: string;
+	tempId?: string;
+	/** target temperature */
+	setId?: string;
+	humId?: string;
+	/** boolean, or a valve position above 0: the circuit is heating */
+	heatingId?: string;
+	modeId?: string;
+	modes?: ClimateMode[];
+	/** target limits and step, default 5..30 in steps of 0.5 */
+	min?: number;
+	max?: number;
+	step?: number;
+}
+
+export interface ClimateConfig {
+	zones?: ClimateZone[];
+}
+
+export type AlarmMode = 'off' | 'home' | 'night' | 'away';
+
+export interface AlarmConfig {
+	/** mode of the alarm system, read and written */
+	modeId?: string;
+	/** what the datapoint holds per mode; default the names of the modes */
+	values?: Partial<Record<AlarmMode, string>>;
+	/** boolean: the alarm went off */
+	triggeredId?: string;
+	/** arming asks for the PIN too, disarming always does */
+	pinToArm?: boolean;
+}
+
+export interface ChartConfig {
+	/** datapoint recorded by a history adapter */
+	id?: string;
+	/** instance of that adapter, default history.0 (influxdb.0 and sql.0 work the same way) */
+	history?: string;
+	/** or a JSON datapoint: numbers, [label, value] or { label, value } */
+	jsonId?: string;
+	unit?: string;
+	kind?: 'bars' | 'line';
+	decimals?: number;
+}
+
+export interface ScheduleItem {
+	name: string;
+	/** HH:MM */
+	time: string;
+	/** 0 = Monday; empty = every day */
+	days?: number[];
+	/** datapoint and what it gets */
+	id: string;
+	value?: string;
+	/** off for now, default on */
+	active?: boolean;
+}
+
+export interface ScheduleConfig {
+	items?: ScheduleItem[];
+}
+
 export interface MusicPlayerConfig {
 	/** name on the chip at the bottom */
 	name: string;
@@ -154,6 +228,11 @@ export interface MusicPlayerConfig {
 	albumId?: string;
 	/** true = playing */
 	playingId?: string;
+	/** the datapoint is no boolean: this value means playing */
+	playingValue?: string;
+	/** what play and pause write into playingId, if there are no buttons */
+	playValue?: number;
+	pauseValue?: number;
 	positionId?: string;
 	durationId?: string;
 	/** unit of position and duration, default seconds */
@@ -194,10 +273,16 @@ export interface PageConfig {
 	type: PageType;
 	/** symbol in the menu, default depends on the type */
 	icon?: PageIcon;
+	/** any symbol of the panel font instead of icon */
+	symbol?: string;
 	/** opens by itself when the page has something to say (e.g. garbage tomorrow) */
 	autoOpen?: boolean;
 	/** shown in the menu, default true */
 	menu?: boolean;
+	/** the panel asks for the PIN first; a service page always does */
+	pin?: boolean;
+	/** service page: opens with a long press on the title of the floor plan */
+	longPress?: boolean;
 	/** tiles of a tile page */
 	tiles?: RoomTileConfig[];
 	/** settings of the trash page */
@@ -216,6 +301,14 @@ export interface PageConfig {
 	network?: NetworkConfig;
 	/** settings of the music page */
 	music?: MusicConfig;
+	/** settings of the thermostat page */
+	climate?: ClimateConfig;
+	/** settings of the alarm page */
+	alarm?: AlarmConfig;
+	/** settings of the chart page */
+	chart?: ChartConfig;
+	/** settings of the schedule page */
+	schedule?: ScheduleConfig;
 }
 
 /** pages of a new installation */
@@ -308,6 +401,8 @@ export const DEMO_SCREEN_PAGE: PageConfig = {
 	},
 };
 
+export const DEMO_SERVICE_PAGE: PageConfig = { id: 'service', name: 'SERVICE', type: 'service' };
+
 export const DEMO_MUSIC_PAGE: PageConfig = {
 	id: 'musik',
 	name: 'MUSIK',
@@ -340,6 +435,136 @@ export const DEMO_NETWORK_PAGE: PageConfig = {
 		devicesId: 'nspanel-ui.0.demo.net_geraete',
 		ssid: 'Demo-Gast',
 	},
+};
+
+export const DEMO_CLIMATE_PAGE: PageConfig = {
+	id: 'heizung',
+	name: 'HEIZUNG',
+	type: 'climate',
+	climate: {
+		zones: [
+			{
+				name: 'WOHNEN',
+				tempId: 'nspanel-ui.0.demo.temperatur',
+				setId: 'nspanel-ui.0.demo.heizung',
+				humId: 'nspanel-ui.0.demo.feuchte',
+				heatingId: 'nspanel-ui.0.demo.heizt',
+				modeId: 'nspanel-ui.0.demo.heizmodus',
+				modes: [
+					{ label: 'AUTO', value: 'auto' },
+					{ label: 'KOMFORT', value: 'comfort' },
+					{ label: 'ECO', value: 'eco' },
+					{ label: 'AUS', value: 'off' },
+				],
+			},
+			{
+				name: 'BAD',
+				tempId: 'nspanel-ui.0.demo.temperatur_bad',
+				setId: 'nspanel-ui.0.demo.heizung_bad',
+			},
+		],
+	},
+};
+
+export const DEMO_ALARM_PAGE: PageConfig = {
+	id: 'alarm',
+	name: 'ALARM',
+	type: 'alarm',
+	alarm: { modeId: 'nspanel-ui.0.demo.alarm_modus', triggeredId: 'nspanel-ui.0.demo.alarm_ausgeloest' },
+};
+
+export const DEMO_CHART_PAGE: PageConfig = {
+	id: 'verlauf',
+	name: 'VERLAUF',
+	type: 'chart',
+	chart: { jsonId: 'nspanel-ui.0.demo.verlauf', unit: 'kWh' },
+};
+
+export const DEMO_SCHEDULE_PAGE: PageConfig = {
+	id: 'zeitplan',
+	name: 'ZEITPLAN',
+	type: 'schedule',
+	schedule: {
+		items: [
+			{ name: 'Licht an', time: '18:30', id: 'nspanel-ui.0.demo.licht', value: 'true' },
+			{ name: 'Licht aus', time: '23:00', id: 'nspanel-ui.0.demo.licht', value: 'false' },
+			{
+				name: 'Rollo hoch',
+				time: '07:00',
+				days: [0, 1, 2, 3, 4],
+				id: 'nspanel-ui.0.demo.rollo_wohnen_soll',
+				value: '100',
+			},
+			{
+				name: 'Rollo runter',
+				time: '21:00',
+				id: 'nspanel-ui.0.demo.rollo_wohnen_soll',
+				value: '0',
+				active: false,
+			},
+		],
+	},
+};
+
+/** tile page with everything that has details: a long press opens them */
+export const DEMO_DETAILS_PAGE: PageConfig = {
+	id: 'details',
+	name: 'DETAILS',
+	type: 'tiles',
+	tiles: [
+		{
+			type: 'light',
+			slot: 0,
+			ids: ['nspanel-ui.0.demo.licht'],
+			dimId: 'nspanel-ui.0.demo.licht_hell',
+			ctId: 'nspanel-ui.0.demo.licht_ct',
+			ctMin: 2700,
+			ctMax: 6500,
+			colorId: 'nspanel-ui.0.demo.licht_farbe',
+			icon: 'lightbulb-outline',
+			iconOn: 'lightbulb',
+		},
+		{
+			type: 'shutter',
+			slot: 1,
+			id: 'nspanel-ui.0.demo.rollo_wohnen',
+			setId: 'nspanel-ui.0.demo.rollo_wohnen_soll',
+			stopId: 'nspanel-ui.0.demo.rollo_wohnen_stopp',
+			tiltId: 'nspanel-ui.0.demo.rollo_lamellen',
+			icon: 'blinds',
+		},
+		{
+			type: 'fan',
+			slot: 2,
+			id: 'nspanel-ui.0.demo.luefter',
+			speedId: 'nspanel-ui.0.demo.luefter_stufe',
+			icon: 'fan-off',
+			iconOn: 'fan',
+		},
+		{
+			type: 'select',
+			slot: 3,
+			name: 'QUELLE',
+			id: 'nspanel-ui.0.demo.quelle',
+			options: [
+				{ value: 'tv', label: 'FERNSEHER' },
+				{ value: 'radio', label: 'RADIO' },
+				{ value: 'bluetooth', label: 'BLUETOOTH' },
+				{ value: 'aux', label: 'AUX' },
+			],
+			icon: 'speaker',
+		},
+		{ type: 'timer', slot: 4, name: 'EIER', minutes: 5, icon: 'timer-outline' },
+		{
+			type: 'lock',
+			slot: 5,
+			name: 'HAUSTÜR',
+			id: 'nspanel-ui.0.demo.schloss',
+			openId: 'nspanel-ui.0.demo.tueroeffner',
+			pin: true,
+			icon: 'lock',
+		},
+	],
 };
 
 export const DEFAULT_PAGES: PageConfig[] = [{ id: 'muell', name: 'MÜLL', type: 'trash', trash: { banner: true } }];
@@ -415,10 +640,31 @@ export function parsePages(json: string, dev = false): { pages: PageConfig[]; er
 			if (page.menu === false) {
 				parsed.menu = false;
 			}
+			if (page.pin === true) {
+				parsed.pin = true;
+			}
+			if (page.longPress === true) {
+				parsed.longPress = true;
+			}
 			if (page.type === 'tiles' && Array.isArray(page.tiles)) {
 				parsed.tiles = page.tiles
 					.filter(tile => tile && TILE_TYPES.includes(tile.type))
 					.slice(0, MAX_ROOM_TILES);
+			}
+			if (typeof page.symbol === 'string' && page.symbol !== '') {
+				parsed.symbol = page.symbol;
+			}
+			if (page.type === 'climate') {
+				parsed.climate = { zones: Array.isArray(page.climate?.zones) ? page.climate.zones : [] };
+			}
+			if (page.type === 'alarm') {
+				parsed.alarm = { ...page.alarm };
+			}
+			if (page.type === 'chart') {
+				parsed.chart = { ...page.chart };
+			}
+			if (page.type === 'schedule') {
+				parsed.schedule = { items: Array.isArray(page.schedule?.items) ? page.schedule.items : [] };
 			}
 			if (page.type === 'trash') {
 				parsed.trash = { ...page.trash };

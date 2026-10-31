@@ -129,6 +129,43 @@ describe('floorplan', () => {
 		expect(parseRooms(json).rooms[0].tiles?.[0]).to.deep.equal({ type: 'screen', pageId: 'kino' });
 	});
 
+	it('keeps every setting of a tile', () => {
+		const tile = {
+			type: 'light',
+			slot: 2,
+			id: 'a',
+			ids: ['b'],
+			powerId: 'c',
+			name: 'N',
+			unit: 'W',
+			sub: 'S',
+			decimals: 1,
+			pageId: 'p',
+			invert: true,
+			dimId: 'd',
+			dimMax: 254,
+			ctId: 'e',
+			ctMin: 2700,
+			ctMax: 6500,
+			colorId: 'f',
+			colorMode: 'rgb',
+			setId: 'g',
+			stopId: 'h',
+			tiltId: 'i',
+			speedId: 'j',
+			speeds: 4,
+			speedPercent: true,
+			options: [{ value: '1', label: 'EINS' }],
+			minutes: 5,
+			openId: 'k',
+			pin: true,
+			icon: 'lightbulb',
+			iconOn: 'fan',
+		};
+		const json = JSON.stringify([{ name: 'A', rects: [[0, 0, 10, 10]], tiles: [tile] }]);
+		expect(parseRooms(json).rooms[0].tiles?.[0]).to.deep.equal(tile);
+	});
+
 	it('reads rooms from JSON', () => {
 		const { rooms, error } = parseRooms('[{"name":"A","rects":[[0,0,10,10]],"stateId":"x.y"}]');
 		expect(error).to.equal(undefined);

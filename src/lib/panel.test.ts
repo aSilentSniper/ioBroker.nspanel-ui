@@ -55,6 +55,9 @@ function setup(
 		startPage?: string;
 		getPage?: (id: string) => PageView | undefined;
 		getMenu?: () => MenuEntry[];
+		isProtected?: (id: string) => boolean;
+		checkPin?: (pin: string) => boolean;
+		longPressPage?: string;
 		onHello?: (tft: string, model: string) => void;
 	} = {},
 ): {
@@ -490,6 +493,138 @@ describe('Panel night', () => {
 		expect(panel.shownPage).to.equal('kino');
 		await panel.handleMqtt('tele/nspanel_dev/RESULT', result('xy~p4~20~-30'));
 		expect(panel.shownPage).to.equal('raum');
+	});
+
+	describe('PIN', () => {
+		const service: PageView = {
+			kind: 'service',
+			page: {
+				title: 'SERVICE',
+				tft: '0.2.0',
+				driver: '0.1.2',
+				shipped: '0.2.0',
+				ip: '',
+				rssi: '',
+				relays: [false, false],
+			},
+		};
+		const locked = (): ReturnType<typeof setup> =>
+			setup({
+				getMenu: () => [{ id: 'service', name: 'SERVICE', icon: 6, status: '', attention: false }],
+				getPage: () => service,
+				isProtected: () => true,
+				checkPin: pin => pin === '1234',
+			});
+		const key = (panel: Panel, x: number, y: number): Promise<void> =>
+			panel.handleMqtt('tele/nspanel_dev/RESULT', result(`xy~p4~${x - 16}~${y - 64}`));
+		const type = async (panel: Panel, digits: [number, number][]): Promise<void> => {
+			for (const [x, y] of digits) {
+				await key(panel, x, y);
+			}
+		};
+		const PIN_1234: [number, number][] = [
+			[240, 40],
+			[320, 40],
+			[400, 40],
+			[240, 120],
+		];
+		const OK: [number, number] = [400, 260];
+		const WRONG: [number, number][] = [[240, 40], OK];
+
+		it('asks before a protected page opens', async () => {
+			const { panel, sent } = locked();
+			await panel.showPage('service');
+			expect(panel.currentPage).to.equal('pin');
+			expect(sent[0]).to.include('pn~k');
+		});
+
+		it('opens the page with the right PIN and keeps it open', async () => {
+			const { panel } = locked();
+			await panel.showPage('service');
+			await type(panel, [...PIN_1234, OK]);
+			expect(panel.shownPage).to.equal('service');
+			await panel.handleMqtt('tele/nspanel_dev/RESULT', result('xy~p4~20~-30'));
+			await panel.showPage('service');
+			expect(panel.shownPage).to.equal('service');
+		});
+
+		it('shows the dots and deletes', async () => {
+			const { panel, sent } = locked();
+			await panel.showPage('service');
+			await type(panel, [PIN_1234[0], PIN_1234[1], [240, 260]]);
+			expect(sent.at(-1)?.[0]).to.match(/^pn~s~1~/);
+		});
+
+		it('locks after three mistakes, also against the right PIN', async () => {
+			const { panel, sent } = locked();
+			await panel.showPage('service');
+			await type(panel, [...WRONG, ...WRONG]);
+			expect(sent.at(-1)?.[0]).to.contain('Falsch, noch 1 Versuch');
+			await type(panel, WRONG);
+			expect(sent.at(-1)?.[0]).to.contain('Gesperrt');
+			await type(panel, [...PIN_1234, OK]);
+			expect(panel.currentPage).to.equal('pin');
+		});
+
+		it('asks again after the screensaver', async () => {
+			const { panel } = locked();
+			await panel.showPage('service');
+			await type(panel, [...PIN_1234, OK]);
+			await panel.showSaver();
+			await panel.showPage('service');
+			expect(panel.currentPage).to.equal('pin');
+		});
+
+		it('asks again after the lock button', async () => {
+			const { panel } = locked();
+			await panel.showPage('service');
+			await type(panel, [...PIN_1234, OK]);
+			await key(panel, 400, 30);
+			await panel.showPage('service');
+			expect(panel.currentPage).to.equal('pin');
+		});
+
+		it('leaves the keypad with the back arrow', async () => {
+			const { panel } = locked();
+			await panel.showPage('service');
+			await key(panel, 30, 30);
+			expect(panel.currentPage).to.equal('plan');
+		});
+
+		it('does not start on a protected page and does not open by itself', async () => {
+			const { panel } = setup({ startPage: 'page:service', getPage: () => service, isProtected: () => true });
+			expect(panel.currentPage).to.equal('plan');
+			await panel.openPageNow('service');
+			expect(panel.currentPage).to.equal('plan');
+		});
+	});
+
+	describe('long press', () => {
+		const service: PageView = {
+			kind: 'network',
+			page: { title: 'S', since: '', down: '', up: '', unit: '', devices: '', ssid: '' },
+		};
+		const tap = (panel: Panel, x: number, y: number): Promise<void> =>
+			panel.handleMqtt('tele/nspanel_dev/RESULT', result(`xy~p2~${x}~${y}`));
+
+		it('opens the page from the title after a second', async () => {
+			const { panel } = setup({ longPressPage: 'service', getPage: () => service });
+			await panel.handleMqtt('tele/nspanel_dev/RESULT', result('dn~0'));
+			(panel as unknown as { pressedAt: number }).pressedAt = Date.now() - 1100;
+			await tap(panel, 50, -32);
+			expect(panel.shownPage).to.equal('service');
+		});
+
+		it('ignores a short press and other places', async () => {
+			const { panel } = setup({ longPressPage: 'service', getPage: () => service });
+			await panel.handleMqtt('tele/nspanel_dev/RESULT', result('dn~0'));
+			await tap(panel, 50, -32);
+			expect(panel.shownPage).to.equal('');
+			await panel.handleMqtt('tele/nspanel_dev/RESULT', result('dn~0'));
+			(panel as unknown as { pressedAt: number }).pressedAt = Date.now() - 1100;
+			await tap(panel, 50, 100);
+			expect(panel.shownPage).to.equal('');
+		});
 	});
 
 	it('ignores a tile whose page is gone', async () => {

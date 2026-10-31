@@ -368,6 +368,12 @@ export default function ShutterEditor(props: Props): React.JSX.Element {
 								id => patch({ stopId: id }),
 								'Wird auf true gesetzt, ohne ihn gibt es keinen Stopp-Knopf',
 							)}
+							{idField(
+								'Lamellen (optional)',
+								item.tiltId ?? '',
+								id => patch({ tiltId: id }),
+								'0 bis 100, langes Drücken auf dem Panel zeigt den Regler',
+							)}
 							<div className="ns-switchrow">
 								<span>
 									Umgekehrt zählen

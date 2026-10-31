@@ -21,10 +21,31 @@ export const TILE_TYPES = [
 	'window',
 	'value',
 	'switch',
+	'fan',
+	'select',
+	'timer',
+	'lock',
 ] as const;
 export type TileType = (typeof TILE_TYPES)[number];
 /** the room page has 3 x 2 tiles */
 export const MAX_ROOM_TILES = 6;
+
+/** settings of a tile that are read as they are */
+const TILE_TEXTS = [
+	'dimId',
+	'ctId',
+	'colorId',
+	'colorMode',
+	'setId',
+	'stopId',
+	'tiltId',
+	'speedId',
+	'openId',
+	'icon',
+	'iconOn',
+] as const;
+const TILE_NUMBERS = ['dimMax', 'ctMin', 'ctMax', 'speeds', 'minutes'] as const;
+const TILE_SWITCHES = ['invert', 'speedPercent', 'pin'] as const;
 
 export interface RoomTileConfig {
 	type: TileType;
@@ -48,6 +69,36 @@ export interface RoomTileConfig {
 	pageId?: string;
 	/** screen tile: the datapoint counts the other way round, taken from the page */
 	invert?: boolean;
+	/** light: brightness datapoint and the value that means full, default 100 */
+	dimId?: string;
+	dimMax?: number;
+	/** light: color temperature datapoint and its range, default 0..100; warm is ctMin */
+	ctId?: string;
+	ctMin?: number;
+	ctMax?: number;
+	/** light: color datapoint, as hue 0..360 or as "#rrggbb" */
+	colorId?: string;
+	colorMode?: 'hue' | 'rgb';
+	/** shutter: own datapoint to drive to a position, set to true to stop, slats 0..100 */
+	setId?: string;
+	stopId?: string;
+	tiltId?: string;
+	/** fan: datapoint of the speed and the number of steps, default 3 */
+	speedId?: string;
+	speeds?: number;
+	/** fan: the speed datapoint counts 0..100 instead of the steps */
+	speedPercent?: boolean;
+	/** select: what can be chosen; empty = the states of the datapoint */
+	options?: { value: string; label: string }[];
+	/** timer: minutes it starts with, default 10 */
+	minutes?: number;
+	/** lock: door opener, set to true */
+	openId?: string;
+	/** lock: asks for the PIN */
+	pin?: boolean;
+	/** name of the symbol at the top right of the tile, and another one while it is on */
+	icon?: string;
+	iconOn?: string;
 }
 
 /** what a tap on the room in the floor plan does */
@@ -230,6 +281,24 @@ export function parseRooms(json: string): { rooms: RoomConfig[]; error?: string 
 						if (ids.length > 0) {
 							parsedTile.ids = ids;
 						}
+					}
+					for (const key of TILE_TEXTS) {
+						if (typeof tile[key] === 'string' && tile[key] !== '') {
+							Object.assign(parsedTile, { [key]: tile[key] });
+						}
+					}
+					for (const key of TILE_NUMBERS) {
+						if (typeof tile[key] === 'number' && Number.isFinite(tile[key])) {
+							parsedTile[key] = tile[key];
+						}
+					}
+					for (const key of TILE_SWITCHES) {
+						if (tile[key] === true) {
+							parsedTile[key] = true;
+						}
+					}
+					if (Array.isArray(tile.options) && tile.options.length > 0) {
+						parsedTile.options = tile.options;
 					}
 					return [parsedTile];
 				});

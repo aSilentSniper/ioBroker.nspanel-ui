@@ -1,7 +1,9 @@
 import React, { useRef, useState } from 'react';
+import SymbolPicker from './symbol-picker';
 import { DEFAULT_THEME } from '../../../src/lib/protocol';
 import { MAX_ROOM_TILES, TILE_TYPES, type RoomTileConfig, type TileType } from '../../../src/lib/floorplan';
-import { buildTile, type PageTile, TILE_LABELS, tileRect } from '../../../src/lib/roompage';
+import { buildTile, isBigValue, type PageTile, symbolPlace, TILE_LABELS, tileRect } from '../../../src/lib/roompage';
+import { symbolGlyph } from '../../../src/lib/symbols';
 
 interface Props {
 	/** page title in the toolbar, e.g. "Raumseite: WOHNEN" */
@@ -37,6 +39,10 @@ const HINTS: Record<TileType, string> = {
 	window: 'Fensterkontakte (true = offen). Nur Anzeige.',
 	value: 'Beliebiger Datenpunkt als Anzeige (Zahl, Text oder boolean), z. B. Wallbox-Leistung. Einheit und Titel unten.',
 	switch: 'Beliebiger boolescher Datenpunkt, z. B. Wallbox laden. Antippen schaltet um.',
+	fan: 'An/Aus (boolean). Antippen schaltet, langes Drücken zeigt die Stufen.',
+	select: 'Datenpunkt mit festen Werten. Antippen öffnet die Auswahl.',
+	timer: 'Countdown auf dem Panel, piept am Ende. Datenpunkt optional: wird am Ende auf true gesetzt.',
+	lock: 'true = abgeschlossen. Antippen öffnet die Steuerung.',
 };
 
 const MULTI: TileType[] = ['light', 'socket', 'window'];
@@ -47,7 +53,8 @@ const MULTI: TileType[] = ['light', 'socket', 'window'];
  * @param tile tile settings
  */
 function preview(tile: RoomTileConfig): PageTile {
-	const shown = buildTile(tile, () => true);
+	const built = buildTile(tile, () => true);
+	const shown = { ...built, icon: (built.active ? tile.iconOn : undefined) ?? tile.icon };
 	if (tile.type === 'shutter') {
 		return { ...shown, big: '100%' };
 	}
@@ -72,7 +79,7 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 	const tile = tileAt(slot);
 
 	const linkable = (type: TileType): { id: string; name: string }[] =>
-		(props.linkPages ?? []).filter(page => page.type === type);
+		(props.linkPages ?? []).filter(page => page.type === (type === 'heating' ? 'climate' : type));
 	const setTiles = (next: RoomTileConfig[]): void => props.onTiles(next);
 	const patchTile = (patch: Partial<RoomTileConfig>): void =>
 		setTiles(tiles.map(entry => (entry.slot === slot ? { ...entry, ...patch } : entry)));
@@ -125,6 +132,22 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 					…
 				</button>
 			</div>
+		</label>
+	);
+
+	const number = (
+		key: 'dimMax' | 'ctMin' | 'ctMax' | 'speeds' | 'minutes',
+		label: string,
+		placeholder: string,
+	): React.JSX.Element => (
+		<label className="ns-field">
+			{label}
+			<input
+				type="number"
+				value={tile?.[key] ?? ''}
+				placeholder={placeholder}
+				onChange={e => patchTile({ [key]: e.target.value === '' ? undefined : Number(e.target.value) })}
+			/>
 		</label>
 	);
 
@@ -278,10 +301,23 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 												>
 													{view.label}
 												</text>
+												{view.icon && symbolPlace(view) && (
+													<text
+														x={symbolPlace(view)!.x + 16}
+														y={symbolPlace(view)!.y + 16}
+														style={{ fontFamily: "'NSPanel MDI'" }}
+														fontSize={28}
+														textAnchor="middle"
+														dominantBaseline="central"
+														fill={sub}
+													>
+														{symbolGlyph(view.icon)}
+													</text>
+												)}
 												<text
 													x={x + 12}
 													y={y + (view.buttons > 0 ? 70 : 66)}
-													fontSize={view.big.length <= 5 ? 38 : 26}
+													fontSize={isBigValue(view) ? 38 : 26}
 													fontWeight={800}
 													fill={roleColor}
 												>
@@ -395,9 +431,9 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 								</select>
 								<small>{HINTS[tile.type]}</small>
 							</label>
-							{(tile.type === 'screen' || tile.type === 'music') && (
+							{(tile.type === 'screen' || tile.type === 'music' || tile.type === 'heating') && (
 								<label className="ns-field">
-									Öffnet die Seite
+									{tile.type === 'heating' ? 'Langes Drücken öffnet die Seite' : 'Öffnet die Seite'}
 									<select
 										value={tile.pageId ?? ''}
 										onChange={e => patchTile({ pageId: e.target.value || undefined })}
@@ -519,6 +555,124 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 								idField('Leistung in Watt (optional)', tile.powerId ?? '', id =>
 									patchTile({ powerId: id || undefined }),
 								)}
+							{tile.type === 'light' && (
+								<>
+									<p className="ns-hint">
+										Mit einem dieser Datenpunkte öffnet langes Drücken die Licht-Details.
+									</p>
+									{idField('Helligkeit (optional)', tile.dimId ?? '', id =>
+										patchTile({ dimId: id || undefined }),
+									)}
+									{number('dimMax', 'Helligkeit: Wert für 100 %', '100')}
+									{idField('Farbtemperatur (optional)', tile.ctId ?? '', id =>
+										patchTile({ ctId: id || undefined }),
+									)}
+									{number('ctMin', 'Farbtemperatur warm', '0')}
+									{number('ctMax', 'Farbtemperatur kalt', '100')}
+									{idField('Farbe (optional)', tile.colorId ?? '', id =>
+										patchTile({ colorId: id || undefined }),
+									)}
+									<label className="ns-field">
+										Farbe als
+										<select
+											value={tile.colorMode ?? 'hue'}
+											onChange={e =>
+												patchTile({ colorMode: e.target.value as RoomTileConfig['colorMode'] })
+											}
+										>
+											<option value="hue">Farbton 0 bis 360</option>
+											<option value="rgb">#rrggbb</option>
+										</select>
+									</label>
+								</>
+							)}
+							{tile.type === 'shutter' && (
+								<>
+									{idField('Position setzen (optional)', tile.setId ?? '', id =>
+										patchTile({ setId: id || undefined }),
+									)}
+									{idField('Stopp (optional)', tile.stopId ?? '', id =>
+										patchTile({ stopId: id || undefined }),
+									)}
+									{idField('Lamellen 0 bis 100 (optional)', tile.tiltId ?? '', id =>
+										patchTile({ tiltId: id || undefined }),
+									)}
+								</>
+							)}
+							{tile.type === 'fan' && (
+								<>
+									{idField('Stufe (optional)', tile.speedId ?? '', id =>
+										patchTile({ speedId: id || undefined }),
+									)}
+									{number('speeds', 'Anzahl Stufen (bis 5)', '3')}
+									<label className="ns-field">
+										Stufe zählt
+										<select
+											value={tile.speedPercent ? 'percent' : 'steps'}
+											onChange={e =>
+												patchTile({ speedPercent: e.target.value === 'percent' || undefined })
+											}
+										>
+											<option value="steps">1, 2, 3 …</option>
+											<option value="percent">0 bis 100 %</option>
+										</select>
+									</label>
+								</>
+							)}
+							{tile.type === 'select' && (
+								<label className="ns-field">
+									Auswahl (bis 8, eine pro Zeile: wert=Text)
+									<textarea
+										rows={5}
+										value={(tile.options ?? [])
+											.map(option => `${option.value}=${option.label}`)
+											.join('\n')}
+										onChange={e => {
+											const options = e.target.value
+												.split('\n')
+												.filter(line => line !== '')
+												.map(line => {
+													const [value, ...label] = line.split('=');
+													return { value, label: label.join('=') || value };
+												});
+											patchTile({ options: options.length > 0 ? options : undefined });
+										}}
+									/>
+									<small>Leer = die Werte aus dem Datenpunkt (common.states).</small>
+								</label>
+							)}
+							{tile.type === 'timer' && number('minutes', 'Startwert in Minuten', '10')}
+							{tile.type === 'lock' && (
+								<>
+									{idField('Türöffner (optional)', tile.openId ?? '', id =>
+										patchTile({ openId: id || undefined }),
+									)}
+									<label className="ns-field">
+										Aufschließen
+										<select
+											value={tile.pin ? 'pin' : 'free'}
+											onChange={e => patchTile({ pin: e.target.value === 'pin' || undefined })}
+										>
+											<option value="free">ohne PIN</option>
+											<option value="pin">mit PIN</option>
+										</select>
+									</label>
+								</>
+							)}
+							<SymbolPicker
+								label="Symbol (optional)"
+								value={tile.icon}
+								none="keins"
+								onChange={name => patchTile({ icon: name, iconOn: name ? tile.iconOn : undefined })}
+							/>
+							{tile.icon && (
+								<SymbolPicker
+									label="Symbol, solange es an ist (optional)"
+									value={tile.iconOn}
+									none="wie oben"
+									onChange={name => patchTile({ iconOn: name })}
+								/>
+							)}
 							<div className="ns-field">
 								Position
 								<div className="ns-chips">

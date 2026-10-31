@@ -1,0 +1,91 @@
+/* eslint-disable jsdoc/require-jsdoc -- self-explanatory types */
+// PIN keypad after the design: asks before a protected page opens, three mistakes lock it for five minutes.
+
+/** design coordinates of the keypad */
+const LEFT = 224;
+const TOP = 14;
+const COLUMN_STEP = 80;
+const ROW_STEP = 74;
+const KEY_WIDTH = 74;
+const KEY_HEIGHT = 68;
+const HEADER_BOTTOM = 60;
+const BACK_WIDTH = 76;
+
+export const PIN_LENGTH = 4;
+export const PIN_TRIES = 3;
+export const PIN_LOCK_MS = 5 * 60 * 1000;
+
+/** keys in reading order */
+const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'del', '0', 'ok'] as const;
+export type PinKey = (typeof KEYS)[number];
+export type PinTap = { kind: 'back' } | { kind: 'key'; key: PinKey };
+
+/** what the panel shows beside the keypad */
+export interface PinView {
+	digits: number;
+	hint: string;
+}
+
+/**
+ * Is this a usable PIN?
+ *
+ * @param pin text from the settings
+ */
+export function isPin(pin: unknown): pin is string {
+	return typeof pin === 'string' && new RegExp(`^\\d{${PIN_LENGTH}}$`).test(pin);
+}
+
+/**
+ * The hint below the dots.
+ *
+ * @param lockedFor milliseconds the keypad stays locked
+ * @param triesLeft tries after a mistake, undefined before the first one
+ */
+export function pinHint(lockedFor: number, triesLeft: number | undefined): string {
+	if (lockedFor > 0) {
+		return `Gesperrt: noch ${Math.ceil(lockedFor / 60000)} Min.`;
+	}
+	if (triesLeft !== undefined) {
+		return `Falsch, noch ${triesLeft} ${triesLeft === 1 ? 'Versuch' : 'Versuche'}`;
+	}
+	return `Sperre nach ${PIN_TRIES} Fehlern`;
+}
+
+/**
+ * Messages of the keypad page.
+ *
+ * @param view what is shown
+ */
+export function pinMessages(view: PinView): string[] {
+	return ['pn~k', pinStateMessage(view)];
+}
+
+/**
+ * Message for the dots and the hint.
+ *
+ * @param view what is shown
+ */
+export function pinStateMessage(view: PinView): string {
+	return `pn~s~${view.digits}~${view.hint}`;
+}
+
+/**
+ * What a tap hits.
+ *
+ * @param x design x
+ * @param y design y
+ */
+export function pinTapAt(x: number, y: number): PinTap | undefined {
+	if (x < BACK_WIDTH && y < HEADER_BOTTOM) {
+		return { kind: 'back' };
+	}
+	const column = Math.floor((x - LEFT) / COLUMN_STEP);
+	const row = Math.floor((y - TOP) / ROW_STEP);
+	if (column < 0 || column > 2 || row < 0 || row > 3) {
+		return undefined;
+	}
+	if (x - (LEFT + column * COLUMN_STEP) >= KEY_WIDTH || y - (TOP + row * ROW_STEP) >= KEY_HEIGHT) {
+		return undefined;
+	}
+	return { kind: 'key', key: KEYS[row * 3 + column] };
+}

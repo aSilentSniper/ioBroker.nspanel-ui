@@ -228,7 +228,7 @@ const ELEMENT_TITLES: Record<Element, string> = {
 	today: 'Karte: Verbrauch heute',
 	cost: 'Karte: Kosten heute',
 	power: 'Große Kachel: Ladeleistung',
-	state: 'Anzeige oben rechts: Auto verbunden',
+	state: 'Anzeige oben rechts: Verbunden oder Kein Auto',
 	energy: 'Karte: Geladen',
 	duration: 'Karte: Dauer',
 	button: 'Knopf: Laden erlauben',

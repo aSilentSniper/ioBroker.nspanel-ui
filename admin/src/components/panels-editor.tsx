@@ -229,6 +229,16 @@ export default function PanelsEditor(props: PanelsEditorProps): React.JSX.Elemen
 						</select>
 						<small>Hier startet das Panel. Die Zeiten dazu stehen unter Anzeige.</small>
 					</label>
+					<label className="ns-field">
+						Temperatur-Korrektur (°C)
+						<input
+							type="number"
+							step="0.1"
+							value={selected.tempOffset ?? 0}
+							onChange={e => edit({ tempOffset: Number(e.target.value) })}
+						/>
+						<small>Der Fühler sitzt hinter dem Display und misst zu viel, z. B. -2.</small>
+					</label>
 				</div>
 			</div>
 

@@ -9,7 +9,18 @@ import {
 	type RoomTileConfig,
 	type TileType,
 } from './floorplan';
+import { FONT, type Theme } from './draw';
 import { clean } from './protocol';
+import { symbolGlyph } from './symbols';
+
+/** symbols on the tiles: next to the big value, the title needs the whole width */
+const SYMBOL_SIZE = 32;
+const SYMBOL_RIGHT = 8;
+const SYMBOL_TOP = 40;
+/** letters of the big value: up to here in the big font, with a symbol beside it one less */
+const BIG_LETTERS = 5;
+/** a longer value needs the room of the symbol */
+const LETTERS_WITH_SYMBOL = 7;
 
 export type StateValue = string | number | boolean | null;
 type Value = StateValue | undefined;
@@ -39,12 +50,18 @@ export const TILE_LABELS: Record<TileType, string> = {
 	window: 'FENSTER',
 	value: 'WERT',
 	switch: 'SCHALTER',
+	fan: 'VENTILATOR',
+	select: 'AUSWAHL',
+	timer: 'TIMER',
+	lock: 'SCHLOSS',
 };
 
 /** heating setpoint limits and step in degrees */
 const HEAT_MIN = 5;
 const HEAT_MAX = 30;
 const HEAT_STEP = 0.5;
+
+export const DEFAULT_FAN_STEPS = 3;
 
 /** colors of the big value, resolved to theme colors on the panel */
 export type ValueRole = 'text' | 'accent' | 'ok' | 'warn';
@@ -62,6 +79,8 @@ export interface PageTile {
 	active: boolean;
 	role: ValueRole;
 	buttons: ButtonKind;
+	/** symbol at the top right */
+	icon?: string;
 }
 
 export interface RoomPage {
@@ -115,6 +134,7 @@ export function tileIds(tiles: RoomTileConfig[]): string[] {
 		...(tile.id ? [tile.id] : []),
 		...(tile.powerId ? [tile.powerId] : []),
 		...(tile.ids ?? []),
+		...[tile.dimId, tile.ctId, tile.colorId, tile.tiltId, tile.speedId].filter((id): id is string => !!id),
 	]);
 }
 
@@ -225,6 +245,17 @@ function formatValue(value: Value, unit: string | undefined, decimals: number | 
 	return unit === '%' || unit === '°' ? `${clean}${unit}` : `${clean} ${unit}`;
 }
 
+/**
+ * Step of a fan from its speed datapoint.
+ *
+ * @param tile the fan
+ * @param speed value of the datapoint
+ */
+export function fanStep(tile: RoomTileConfig, speed: number): number {
+	const steps = tile.speeds ?? DEFAULT_FAN_STEPS;
+	return tile.speedPercent ? Math.round((speed / 100) * steps) : Math.round(speed);
+}
+
 function plural(count: number, one: string, many: string): string {
 	return `${count} ${count === 1 ? one : many}`;
 }
@@ -235,7 +266,11 @@ function plural(count: number, one: string, many: string): string {
  * @param tile tile settings
  * @param get current value of a datapoint
  */
-export function buildTile(tile: RoomTileConfig, get: (id: string) => Value): PageTile {
+export function buildTile(
+	tile: RoomTileConfig,
+	get: (id: string) => Value,
+	timerText?: (tile: RoomTileConfig) => string,
+): PageTile {
 	const base = {
 		type: tile.type,
 		slot: tile.slot ?? 0,
@@ -313,6 +348,41 @@ export function buildTile(tile: RoomTileConfig, get: (id: string) => Value): Pag
 				buttons: 0,
 			};
 		}
+		case 'fan': {
+			const on = tile.id ? get(tile.id) === true : false;
+			const speed = tile.speedId ? toNumber(get(tile.speedId)) : undefined;
+			return {
+				...base,
+				big: tile.id ? (on ? 'AN' : 'AUS') : '--',
+				sub: speed !== undefined && on ? `Stufe ${fanStep(tile, speed)}` : 'Lang: Stufen',
+				active: on,
+				buttons: 0,
+			};
+		}
+		case 'select': {
+			const value = tile.id ? get(tile.id) : undefined;
+			const option = tile.options?.find(entry => entry.value === String(value));
+			return {
+				...base,
+				big: option?.label ?? (value === undefined || value === null ? '--' : String(value).slice(0, 12)),
+				sub: 'Tippen: Auswahl',
+				buttons: 0,
+			};
+		}
+		case 'timer': {
+			const text = timerText?.(tile) ?? '';
+			return { ...base, big: text || '--', sub: 'Tippen: Einstellen', active: text.includes(':'), buttons: 0 };
+		}
+		case 'lock': {
+			const locked = tile.id ? get(tile.id) === true : false;
+			return {
+				...base,
+				big: !tile.id ? '--' : locked ? 'ZU' : 'OFFEN',
+				sub: 'Tippen: Steuerung',
+				role: !tile.id ? 'text' : locked ? 'ok' : 'warn',
+				buttons: 0,
+			};
+		}
 		case 'screen': {
 			return {
 				...base,
@@ -347,8 +417,28 @@ export function buildTilesPage(
 	chip: string,
 	tiles: RoomTileConfig[],
 	get: (id: string) => Value,
+	timerText?: (tile: RoomTileConfig & { slot: number }) => string,
 ): RoomPage {
-	return { title: title.toUpperCase(), chip, tiles: normalizeTiles(tiles).map(tile => buildTile(tile, get)) };
+	return {
+		title: title.toUpperCase(),
+		chip,
+		tiles: normalizeTiles(tiles).map(tile => ({
+			...buildTile(tile, get, timerText as (tile: RoomTileConfig) => string),
+			icon: symbolOf(tile, get),
+		})),
+	};
+}
+
+/**
+ * Symbol of a tile right now.
+ *
+ * @param tile tile settings
+ * @param get current value of a datapoint
+ */
+function symbolOf(tile: RoomTileConfig, get: (id: string) => Value): string | undefined {
+	const ids = tile.ids ?? (tile.id ? [tile.id] : []);
+	const on = ids.some(id => get(id) === true);
+	return (on ? tile.iconOn : undefined) ?? tile.icon;
 }
 
 /**
@@ -357,13 +447,17 @@ export function buildTilesPage(
  * @param room room settings
  * @param get current value of a datapoint
  */
-export function buildRoomPage(room: RoomConfig, get: (id: string) => Value): RoomPage {
+export function buildRoomPage(
+	room: RoomConfig,
+	get: (id: string) => Value,
+	timerText?: (tile: RoomTileConfig & { slot: number }) => string,
+): RoomPage {
 	const temp = room.tempId ? toNumber(get(room.tempId)) : undefined;
 	const hum = room.humId ? toNumber(get(room.humId)) : undefined;
 	const chip = [temp === undefined ? '' : degrees(temp), hum === undefined ? '' : `${Math.round(hum)} %`]
 		.filter(part => part !== '')
 		.join('  ');
-	return buildTilesPage(room.name, chip, tilesOf(room), get);
+	return buildTilesPage(room.name, chip, tilesOf(room), get, timerText);
 }
 
 /**
@@ -449,6 +543,7 @@ export function tileWrites(tile: RoomTileConfig, part: TilePart, get: (id: strin
 		case 'music':
 		case 'screen':
 		case 'switch':
+		case 'fan':
 			return tile.id && part === 'body' ? [{ id: tile.id, value: get(tile.id) !== true }] : [];
 		default:
 			return [];
@@ -465,14 +560,36 @@ export function roomHeaderMessage(page: RoomPage): string {
 }
 
 /**
+ * Short values get the big font, longer ones the smaller one.
+ *
+ * @param tile what the tile shows
+ */
+export function isBigValue(tile: PageTile): boolean {
+	return tile.big.length <= (tile.icon ? BIG_LETTERS - 1 : BIG_LETTERS);
+}
+
+/**
+ * Place of the symbol of a tile; a value that needs the room goes first.
+ *
+ * @param tile what the tile shows
+ * @returns left and top on the screen, nothing if it stays without symbol
+ */
+export function symbolPlace(tile: PageTile): { x: number; y: number; size: number } | undefined {
+	if (!tile.icon || tile.big.length > LETTERS_WITH_SYMBOL) {
+		return undefined;
+	}
+	const [x, y, w] = tileRect(tile.slot);
+	return { x: x + w - SYMBOL_SIZE - SYMBOL_RIGHT, y: y + SYMBOL_TOP, size: SYMBOL_SIZE };
+}
+
+/**
  * One tile.
  *
  * @param slot tile number 0..5
  * @param tile what to show
  */
 export function roomTileMessage(slot: number, tile: PageTile): string {
-	// short values get the big font (L), longer ones the smaller one (S)
-	const size = tile.big.length <= 5 ? 'L' : 'S';
+	const size = isBigValue(tile) ? 'L' : 'S';
 	return `rm~t~${slot}~${tile.active ? 1 : 0}~${clean(tile.label)}~${clean(tile.big)}~${clean(tile.sub)}~${tile.role}~${tile.buttons}~${size}`;
 }
 
@@ -483,4 +600,36 @@ export function roomTileMessage(slot: number, tile: PageTile): string {
  */
 export function roomTileMessages(page: RoomPage): string[] {
 	return page.tiles.map(tile => roomTileMessage(tile.slot, tile));
+}
+
+/**
+ * Tiles with their symbols; a symbol lies on top of its tile and goes out again with it.
+ *
+ * @param page what the page shows
+ * @param theme colors of the panel
+ */
+export function roomContentMessages(page: RoomPage, theme: Theme): string[] {
+	return page.tiles.flatMap(tile => {
+		const place = symbolPlace(tile);
+		const glyph = place && tile.icon ? symbolGlyph(tile.icon) : undefined;
+		const color = tile.active ? theme.onAccent : theme.muted;
+		const bg = tile.active ? theme.accent : theme.tile;
+		return [
+			roomTileMessage(tile.slot, tile),
+			...(place && glyph
+				? [`dr~t~${place.x}~${place.y}~${place.size}~${place.size}~${color}~${bg}~${FONT.mdi}~1~${glyph}`]
+				: []),
+		];
+	});
+}
+
+/**
+ * Which tile lies at a place, whatever part of it was touched.
+ *
+ * @param tiles the tiles shown
+ * @param x screen x
+ * @param y screen y
+ */
+export function tileAt(tiles: PageTile[], x: number, y: number): number | undefined {
+	return tiles.find(tile => inside(tileRect(tile.slot), x, y))?.slot;
 }

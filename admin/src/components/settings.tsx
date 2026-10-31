@@ -19,6 +19,7 @@ import {
 import { DEFAULT_THEME, normalizeAccent, onAccentColor } from '../../../src/lib/protocol';
 import FloorplanEditor from './floorplan-editor';
 import PagesEditor from './pages-editor';
+import NoticeEditor from './notice-editor';
 import PanelsEditor from './panels-editor';
 
 interface WeatherDay {
@@ -335,7 +336,10 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 			rooms={rooms.rooms}
 			focusId={pageFocus}
 			demo={demo}
+			accent={normalizeAccent(native.accent)}
 			socket={props.socket}
+			pin={stored.pinCode ?? ''}
+			onPin={pin => onChange('pinCode', pin)}
 			secrets={stored.wifiPasswords ?? ''}
 			onSecrets={(next, secrets) =>
 				onChangeMany([
@@ -417,6 +421,11 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 					{text('dimSaver', 'Helligkeit im Schoner (%)', undefined, 'number')}
 				</div>
 			</div>
+			<NoticeEditor
+				rules={Array.isArray(native.noticeRules) ? native.noticeRules : []}
+				onChange={rules => onChange('noticeRules', rules)}
+				onPick={(current, apply) => setPick({ current, apply })}
+			/>
 			<div className="ns-card">
 				<h2>Nachtabschaltung</h2>
 				<p className="ns-hint">

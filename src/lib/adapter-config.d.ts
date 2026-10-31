@@ -21,8 +21,12 @@ declare global {
 			updatePort: number;
 			/** passwords of the guest networks by page id as JSON, stored encrypted */
 			wifiPasswords: string;
+			/** four digits that protect pages on the panel, stored encrypted */
+			pinCode: string;
 			/** accent color like #FF6B2C */
 			accent: string;
+			/** datapoints that put a notice on the panel */
+			noticeRules: import('./notice').NoticeRule[];
 			rooms: string;
 			pages: string;
 			/** floor names, e.g. EG, OG */

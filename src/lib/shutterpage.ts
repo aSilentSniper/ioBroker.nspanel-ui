@@ -107,7 +107,7 @@ export function directionOf(before: number | undefined, now: number | undefined)
  * @param config settings of the page
  */
 export function shutterIds(config: ShuttersConfig | undefined): string[] {
-	return (config?.items ?? []).map(item => item.levelId).filter(id => !!id);
+	return (config?.items ?? []).flatMap(item => [item.levelId, item.tiltId ?? '']).filter(id => !!id);
 }
 
 function statusOf(open: number | undefined, moving: Direction): { text: string; role: number } {
@@ -230,6 +230,23 @@ export function shuttersMessages(page: ShuttersPage, view: ShutterView): string[
 			: `rl~t~${slot}~`;
 	});
 	return [`rl~bar~${filters.join('|')}~${view.filter}`, ...tiles];
+}
+
+/**
+ * The shutter at a place, for the long press.
+ *
+ * @param page content of the page
+ * @param view what is shown
+ * @param x design x
+ * @param y design y
+ */
+export function shutterAt(page: ShuttersPage, view: ShutterView, x: number, y: number): number | undefined {
+	if (y < GRID_TOP) {
+		return undefined;
+	}
+	const column = x < LEFT + TILE_WIDTH + TILE_GAP ? 0 : 1;
+	const row = y < GRID_TOP + TILE_HEIGHT + TILE_GAP ? 0 : 1;
+	return shownShutters(page, view).items[row * 2 + column]?.index;
 }
 
 function inside(x: number, left: number, width: number): boolean {

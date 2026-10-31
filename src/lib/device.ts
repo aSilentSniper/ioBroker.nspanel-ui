@@ -9,8 +9,12 @@ export interface PanelStatus {
 	driver?: string;
 	tft?: string;
 	model?: string;
+	/** signal strength in dBm */
+	rssi?: number;
 	/** progress of an update, e.g. "45 %", "fertig" or a fault */
 	flash?: string;
+	/** temperature sensor of the panel in degrees, before the offset */
+	temperature?: number;
 }
 
 /** texts of an update in the status datapoint, besides "45 %" and "Fehler: ..." */
@@ -69,6 +73,7 @@ export function deviceTopics(topic: string): string[] {
 		`stat/${topic}/RESULT`,
 		`tele/${topic}/STATE`,
 		`tele/${topic}/INFO2`,
+		`tele/${topic}/SENSOR`,
 		`stat/${topic}/STATUS5`,
 		...Array.from({ length: DEVICE_COUNT }, (_, i) => `stat/${topic}/POWER${i + 1}`),
 	];
@@ -120,6 +125,8 @@ export function parseStatusMessage(topic: string, payload: string, panelTopic: s
 		`stat/${panelTopic}/STATUS5`,
 		`tele/${panelTopic}/RESULT`,
 		`stat/${panelTopic}/RESULT`,
+		`tele/${panelTopic}/STATE`,
+		`tele/${panelTopic}/SENSOR`,
 	];
 	if (!known.includes(topic)) {
 		return {};
@@ -148,7 +155,25 @@ export function parseStatusMessage(topic: string, payload: string, panelTopic: s
 	if (flash) {
 		status.flash = flashStatus(flash);
 	}
+	const temperature = record(data.ANALOG)?.Temperature1;
+	if (typeof temperature === 'number') {
+		status.temperature = temperature;
+	}
+	const signal = record(data.Wifi)?.Signal;
+	if (typeof signal === 'number') {
+		status.rssi = signal;
+	}
 	return Object.fromEntries(Object.entries(status).filter(([, value]) => value !== undefined));
+}
+
+/**
+ * Command that makes the panel beep.
+ *
+ * @param topic Tasmota topic of the panel
+ * @param count number of beeps
+ */
+export function buzzerCommand(topic: string, count: number): { topic: string; payload: string } {
+	return { topic: `cmnd/${topic}/Buzzer`, payload: `${count},2,2` };
 }
 
 /**

@@ -71,6 +71,14 @@ class NspanelUi extends utils.Adapter {
 							dev: this.dev,
 							values: this.values,
 							publish: (topic, payload) => this.publish(topic, payload),
+							shippedTft: () => (this.updates?.fileOf(TFT_FILE) ? HMI_VERSION : ''),
+							update: async (id, what) => {
+								try {
+									await this.startUpdate(id, what);
+								} catch (error) {
+									this.log.warn(`Update failed: ${(error as Error).message}`);
+								}
+							},
 						},
 						panel,
 						settingsFor(this.config, panel),
@@ -103,6 +111,13 @@ class NspanelUi extends utils.Adapter {
 			const match = new RegExp(`^${this.namespace.replace('.', '\\.')}\\.panels\\.([^.]+)$`).exec(id);
 			if (match && !ids.includes(match[1])) {
 				await this.delObjectAsync(panelPath(match[1]), { recursive: true });
+			}
+			// values the panel used to change itself
+			const settings = new RegExp(`^${this.namespace.replace('.', '\\.')}\\.(panels\\.[^.]+\\.settings)$`).exec(
+				id,
+			);
+			if (settings) {
+				await this.delObjectAsync(settings[1], { recursive: true });
 			}
 		}
 		for (let index = 1; index <= DEVICE_COUNT; index++) {
@@ -319,6 +334,13 @@ class NspanelUi extends utils.Adapter {
 				this.runtimes
 					.find(runtime => runtime.entry.id === relay[1])
 					?.switchRelay(Number(relay[2]), state.val === true);
+			}
+			return;
+		}
+		const command = new RegExp(`^${prefix}\\.panels\\.([^.]+)\\.(notify|buzzer)$`).exec(id);
+		if (command) {
+			if (state && !state.ack && state.val !== null) {
+				this.runtimes.find(runtime => runtime.entry.id === command[1])?.command(command[2], state.val);
 			}
 			return;
 		}

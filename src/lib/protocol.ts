@@ -18,6 +18,7 @@ export type PanelEvent =
 	| { type: 'nav'; direction: string }
 	| { type: 'wake' }
 	| { type: 'bad'; command: string }
+	| { type: 'press' }
 	| { type: 'unknown'; text: string };
 
 export type ThemeRole = 'bg' | 'tile' | 'tileAlt' | 'text' | 'muted' | 'accent' | 'ok' | 'warn' | 'info';
@@ -38,7 +39,7 @@ export const DEFAULT_THEME: Record<ThemeRole, string> = {
 const ON_ACCENT_DARK = '#111111';
 
 /** HMI version this adapter expects and ships; older ones get an update offer */
-export const HMI_VERSION = '0.2.0';
+export const HMI_VERSION = '0.3.0';
 
 export const WEEKDAYS = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
 const WEEKDAYS_LONG = ['SONNTAG', 'MONTAG', 'DIENSTAG', 'MITTWOCH', 'DONNERSTAG', 'FREITAG', 'SAMSTAG'];
@@ -180,6 +181,9 @@ export function parseEvent(text: string): PanelEvent {
 	}
 	if (fields[0] === 'wake') {
 		return { type: 'wake' };
+	}
+	if (fields[0] === 'dn') {
+		return { type: 'press' };
 	}
 	if (fields[0] === 'bad') {
 		return { type: 'bad', command: fields[1] ?? '' };

@@ -1010,3 +1010,65 @@ html {
 		grid-template-columns: minmax(0, 1fr);
 	}
 }
+
+/* symbols of the panel, the same font as on the display */
+@font-face {
+	font-family: 'NSPanel MDI';
+	src: url('nspanel-mdi.ttf') format('truetype');
+}
+.ns-mdi {
+	font-family: 'NSPanel MDI';
+	font-style: normal;
+	font-weight: normal;
+}
+.ns-symbol-current {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 36px;
+	padding: 4px 10px;
+	border: 1px solid var(--ns-border, #cbd5e1);
+	border-radius: 6px;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+	text-align: left;
+}
+.ns-symbol-current .ns-mdi {
+	font-size: 24px;
+	line-height: 1;
+}
+.ns-symbols {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	margin-top: 6px;
+}
+.ns-symbol-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, 40px);
+	gap: 4px;
+	max-height: 240px;
+	overflow-y: auto;
+}
+.ns-symbol-grid button {
+	width: 40px;
+	height: 40px;
+	padding: 0;
+	border: 1px solid transparent;
+	border-radius: 6px;
+	background: transparent;
+	color: inherit;
+	font-size: 26px;
+	line-height: 1;
+	cursor: pointer;
+}
+.ns-symbol-grid button:hover {
+	border-color: currentColor;
+}
+.ns-symbol-grid button.on {
+	border-color: var(--panel-accent);
+	background: var(--panel-accent);
+	color: var(--panel-on-accent);
+}

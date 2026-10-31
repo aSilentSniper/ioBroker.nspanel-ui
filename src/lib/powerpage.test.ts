@@ -92,7 +92,7 @@ describe('wallbox page', () => {
 
 	it('shows the charging state like the design', () => {
 		const page = buildWallboxPage(config, getter(values));
-		expect(page.chip).to.equal('Auto verbunden');
+		expect(page.chip).to.equal('Verbunden');
 		expect(page.boxes[0]).to.include({ kind: 'hero', label: 'LÄDT', value: '7,4', unit: 'kW', role: 1 });
 		const cards = page.boxes.filter(box => box.kind === 'card');
 		expect(cards.map(card => (card.kind === 'card' ? card.value : ''))).to.deep.equal(['12,8 kWh', '1:42 h']);

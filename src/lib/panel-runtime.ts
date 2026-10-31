@@ -1,6 +1,7 @@
 /* eslint-disable jsdoc/require-jsdoc -- self-explanatory types */
 import {
 	buttonRelay,
+	buzzerCommand,
 	DEVICE_COUNT,
 	UPDATE_DONE,
 	UPDATE_DRIVER,
@@ -14,10 +15,34 @@ import {
 } from './device';
 import { parseRooms, PLAIN_ROOMS, type RoomConfig, type RoomTileConfig, type RoomView } from './floorplan';
 import { isNight } from './night';
-import { Panel, type MenuEntry, type PageAction, type PageView } from './panel';
-import { iconOf, PAGE_ICONS, parsePages, readSecrets, type PageConfig } from './pages';
+import { NOTICE_DETAIL, Panel, type MenuEntry, type PageAction, type PageView } from './panel';
+import { iconOf, PAGE_ICONS, parsePages, readSecrets, type AlarmMode, type PageConfig } from './pages';
 import { panelPath, type Native, type PanelEntry } from './panelconfig';
 import { normalizeAccent } from './protocol';
+import { alarmIds, alarmNeedsPin, alarmStatus, alarmWrites, buildAlarmPage } from './alarmpage';
+import { buildChartPage, CHART_RANGES, chartStatus, historyPoints, parseChartJson, type ChartPoint } from './chartpage';
+import { buildClimatePage, climateIds, climateStatus, climateWrites } from './climatepage';
+import { buildDetail, detailKind, detailWrites, tapOpensDetail, timerClock } from './detailpage';
+import { themeOf, type DrawnPage, type DrawnTap, type Write } from './draw';
+import {
+	buildNoticePage,
+	enqueueNotice,
+	parseNotice,
+	parseRules,
+	ruleMatches,
+	ruleNotice,
+	type Notice,
+} from './notice';
+import {
+	buildScheduleDetail,
+	buildSchedulePage,
+	dueWrites,
+	parseScheduleChanges,
+	scheduleChange,
+	scheduleItems,
+	scheduleStatus,
+	type ScheduleChanges,
+} from './schedulepage';
 import { updateTopics } from './updates';
 import { buildDeparturesPage, departuresId, departuresStatus } from './departurepage';
 import {
@@ -42,6 +67,8 @@ import {
 	type TilePart,
 } from './roompage';
 import { buildMusicPage, musicIds, musicStatus, musicWrites } from './musicpage';
+import { isPin } from './pinpage';
+import { serviceStatus, type ServiceAction, type ServicePage } from './servicepage';
 import { buildNetworkPage, networkIds, networkStatus } from './networkpage';
 import { buildScreenPage, linkScreenTiles, screenIds, screenStatus, screenWrites } from './screenpage';
 import {
@@ -59,18 +86,35 @@ import { buildTrashPage, trashDoneWrites, trashIds, trashJsonId, trashStatus } f
 import { buildWeatherView, resolveWeather, weatherStateIds, type WeatherConfig } from './weather';
 
 const WEATHER_DEBOUNCE_MS = 2000;
+/** a second tap confirms for this long */
+const CONFIRM_MS = 5000;
 /** a finished update stays in the admin for so long */
 const DONE_SHOWN_MS = 30_000;
 /** the broker has forwarded a command by then */
 const ONE_SHOT_CLEAR_MS = 3000;
+/** a chart asks the history adapter again after this time */
+const CHART_REFRESH_MS = 300_000;
+const CHART_ANSWER_MS = 10_000;
+/** beeps when an alarm goes off and when a timer ends */
+const ALARM_BEEPS = 5;
+const TIMER_BEEPS = 3;
+const TIMER_TICK_MS = 1000;
+const TIMER_DEFAULT_MINUTES = 10;
 /** states below panels.<id>.info */
-const STATUS_STATES: { key: keyof PanelStatus; name: string; type: 'boolean' | 'string'; role: string }[] = [
+const STATUS_STATES: {
+	key: keyof PanelStatus;
+	name: string;
+	type: 'boolean' | 'string' | 'number';
+	role: string;
+}[] = [
 	{ key: 'online', name: 'Panel online', type: 'boolean', role: 'indicator.reachable' },
 	{ key: 'ip', name: 'IP-Adresse', type: 'string', role: 'info.ip' },
 	{ key: 'driver', name: 'Treiber-Version', type: 'string', role: 'text' },
 	{ key: 'tft', name: 'Display-Version', type: 'string', role: 'text' },
 	{ key: 'model', name: 'Display-Modell', type: 'string', role: 'text' },
+	{ key: 'rssi', name: 'WLAN-Signal', type: 'number', role: 'value.rssi' },
 	{ key: 'flash', name: 'Update-Fortschritt', type: 'string', role: 'text' },
+	{ key: 'temperature', name: 'Temperatur am Panel', type: 'number', role: 'value.temperature' },
 ];
 
 /** what a panel needs from the adapter */
@@ -81,6 +125,10 @@ export interface RuntimeHost {
 	/** current values of all watched datapoints, shared by the panels */
 	values: Map<string, ioBroker.StateValue>;
 	publish: (topic: string, payload: string) => Promise<void>;
+	/** version of the display software the adapter ships, empty without a file */
+	shippedTft: () => string;
+	/** starts an update of this panel */
+	update: (panelId: string, what: 'tft' | 'driver') => Promise<void>;
 }
 
 /**
@@ -103,8 +151,31 @@ export class PanelRuntime {
 	private readonly shutterMoves = new Map<string, { direction: Direction; timer: ioBroker.Timeout | undefined }>();
 	/** last known address of the panel */
 	public ip: string | undefined;
+	/** what the panel said about itself so far */
+	private known: PanelStatus = {};
+	private readonly relays = [false, false];
+	/** what waits for the second tap */
+	private confirm: 'update' | 'restart' | undefined;
+	private confirmTimer: ioBroker.Timeout | undefined;
 	/** a driver update runs, it ends with the restart of Tasmota */
 	private driverUpdate = false;
+	/** notices that wait to be confirmed, the first one is shown */
+	private notices: Notice[] = [];
+	private noticeTimer: ioBroker.Timeout | undefined;
+	/** rules that fired, they fire again after they stopped matching */
+	private readonly ruleStates = new Map<string, boolean>();
+	/** timers by key of their detail page */
+	private readonly timers = new Map<string, { left: number; running: boolean; ends: number }>();
+	private timerTicker: ioBroker.Interval | undefined;
+	/** shown heating circuit, chart range and list page by page id */
+	private readonly zones = new Map<string, number>();
+	private readonly ranges = new Map<string, number>();
+	private readonly listPages = new Map<string, number>();
+	private readonly charts = new Map<string, { at: number; points: ChartPoint[] }>();
+	private readonly chartsLoading = new Set<string>();
+	/** changes of the switching times made on the panel */
+	private scheduleChanges: ScheduleChanges = {};
+	private lastMinute = '';
 
 	/**
 	 * @param host connections to the adapter
@@ -154,6 +225,9 @@ export class PanelRuntime {
 			topic: entry.topic,
 			getWeather: () => buildWeatherView(this.weather, id => host.values.get(id), new Date()),
 			dimActive: settings.dimActive ?? 100,
+			isProtected: id => this.isProtected(id),
+			checkPin: pin => isPin(settings.pinCode) && pin === settings.pinCode,
+			longPressPage: this.pages.find(page => page.type === 'service' && page.longPress)?.id,
 			dimSaver: settings.dimSaver ?? 20,
 			nightWake: Number(settings.nightWake ?? 20),
 			accent: normalizeAccent(settings.accent),
@@ -166,11 +240,20 @@ export class PanelRuntime {
 			publish: host.publish,
 			getRooms: () => this.rooms.map(room => this.roomViewOf(room)),
 			getRoomPage: index =>
-				this.rooms[index] ? buildRoomPage(this.rooms[index], id => host.values.get(id)) : undefined,
+				this.rooms[index]
+					? buildRoomPage(
+							this.rooms[index],
+							id => host.values.get(id),
+							tile => this.timerText(`tile:r:${index}:${tile.slot}`, tile.minutes),
+						)
+					: undefined,
 			getMenu: () => this.menuEntries(),
 			getPage: id => this.pageView(id),
 			onPageAction: (id, action) => void this.pageAction(id, action),
 			onTileTap: (index, slot, part) => void this.tileTap(index, slot, part),
+			onTileLong: (index, slot) => void this.tileLong(`tile:r:${index}:${slot}`),
+			getDetail: key => this.detailView(key),
+			onDetailTap: (key, tap) => void this.detailTap(key, tap),
 			onRoomTap: index => void this.toggle(this.rooms[index]?.stateId, this.rooms[index]?.name),
 			floors: settings.floors ?? [],
 			planTitle: settings.planTitle || 'HAUS',
@@ -193,7 +276,16 @@ export class PanelRuntime {
 				...roomPageIds(room),
 			]),
 			...this.pages.flatMap(page => this.pageIds(page)),
+			...this.rules.map(rule => rule.id),
 		];
+	}
+
+	private get rules(): ReturnType<typeof parseRules> {
+		return parseRules(this.settings.noticeRules);
+	}
+
+	private get theme(): ReturnType<typeof themeOf> {
+		return themeOf(normalizeAccent(this.settings.accent));
 	}
 
 	/** MQTT topics of this panel */
@@ -225,10 +317,83 @@ export class PanelRuntime {
 			await this.setStatus({ flash: '' });
 		}
 		// the panel may already be running, do not wait for its hello
+		// what the rules see now does not count as a change
+		for (const rule of this.rules) {
+			this.ruleStates.set(`${rule.id}:${rule.title}`, ruleMatches(rule, this.host.values.get(rule.id)));
+		}
 		await this.panel.setNight(this.nightNow(), false);
 		await this.panel.sendPage();
 		this.restartIdleTimer();
 		await this.requestStatus();
+		// the buzzer of the panel needs a frequency; Tasmota keeps this, sending it again changes nothing
+		await this.sendOnce(`cmnd/${this.entry.topic}/SetOption111`, '1');
+	}
+
+	private servicePage(page: PageConfig): ServicePage {
+		const known = this.known;
+		return {
+			title: page.name,
+			tft: known.tft ?? '?',
+			driver: known.driver ?? '?',
+			shipped: this.host.shippedTft(),
+			ip: known.ip ?? '?',
+			rssi: known.rssi === undefined ? '?' : String(known.rssi),
+			relays: this.relays,
+			confirm: this.confirm,
+		};
+	}
+
+	/**
+	 * Update and restart wait for a second tap.
+	 *
+	 * @param what what asks
+	 */
+	private confirmed(what: 'update' | 'restart'): boolean {
+		if (this.confirmTimer) {
+			this.adapter.clearTimeout(this.confirmTimer);
+			this.confirmTimer = undefined;
+		}
+		if (this.confirm === what) {
+			this.confirm = undefined;
+			return true;
+		}
+		this.confirm = what;
+		this.confirmTimer =
+			this.adapter.setTimeout(() => {
+				this.confirm = undefined;
+				this.confirmTimer = undefined;
+				void this.panel.sendOwnPage();
+			}, CONFIRM_MS) ?? undefined;
+		return false;
+	}
+
+	/**
+	 * A tap on the service page.
+	 *
+	 * @param action what was tapped
+	 */
+	private async serviceAction(action: ServiceAction): Promise<void> {
+		if (action === 'relay1' || action === 'relay2') {
+			const index = action === 'relay1' ? 1 : 2;
+			this.switchRelay(index, !this.relays[index - 1]);
+		} else if (action === 'update') {
+			if (this.confirmed('update')) {
+				await this.host.update(this.entry.id, 'tft');
+			}
+		} else if (this.confirmed('restart')) {
+			await this.sendOnce(`cmnd/${this.entry.topic}/Restart`, '1');
+		}
+		await this.panel.sendOwnPage();
+	}
+
+	/**
+	 * Does the page ask for the PIN? Without a PIN in the settings nothing is protected.
+	 *
+	 * @param id page id
+	 */
+	private isProtected(id: string): boolean {
+		const page = this.pages.find(entry => entry.id === id);
+		return isPin(this.settings.pinCode) && !!page && (page.type === 'service' || page.pin === true);
 	}
 
 	/** Runs with the heartbeat of the adapter. */
@@ -241,6 +406,8 @@ export class PanelRuntime {
 			}
 		});
 		void this.panel.sendTime();
+		void this.runSchedules(new Date());
+		void this.showNotice();
 		this.checkPages();
 		// the minutes of the departures run on
 		void this.panel.sendOwnPage();
@@ -279,7 +446,7 @@ export class PanelRuntime {
 					role: state.role,
 					read: true,
 					write: false,
-					def: state.type === 'boolean' ? false : '',
+					def: state.type === 'boolean' ? false : state.type === 'number' ? 0 : '',
 				},
 				native: {},
 			});
@@ -318,6 +485,481 @@ export class PanelRuntime {
 				native: {},
 			});
 			await adapter.subscribeStatesAsync(`${this.path}.relay${index}`);
+		}
+		await adapter.setObjectNotExistsAsync(`${this.path}.notify`, {
+			type: 'state',
+			common: {
+				name: 'Meldung auf das Panel (Text oder JSON: title, text, level, beep, timeout)',
+				type: 'string',
+				role: 'text',
+				read: true,
+				write: true,
+				def: '',
+			},
+			native: {},
+		});
+		await adapter.setObjectNotExistsAsync(`${this.path}.buzzer`, {
+			type: 'state',
+			common: { name: 'Summer: Anzahl Pieptöne', type: 'number', role: 'level', read: true, write: true, def: 0 },
+			native: {},
+		});
+		await adapter.setObjectNotExistsAsync(`${this.path}.schedules`, {
+			type: 'state',
+			common: {
+				name: 'Auf dem Panel geänderte Schaltzeiten',
+				type: 'string',
+				role: 'json',
+				read: true,
+				write: false,
+				def: '{}',
+			},
+			native: {},
+		});
+		await adapter.subscribeStatesAsync(`${this.path}.notify`);
+		await adapter.subscribeStatesAsync(`${this.path}.buzzer`);
+		this.scheduleChanges = parseScheduleChanges((await adapter.getStateAsync(`${this.path}.schedules`))?.val);
+		await this.loadOptions();
+	}
+
+	/**
+	 * Choice tiles without own entries take the states of their datapoint.
+	 */
+	private async loadOptions(): Promise<void> {
+		const tiles = [
+			...this.rooms.flatMap(room => room.tiles ?? []),
+			...this.pages.flatMap(page => page.tiles ?? []),
+		];
+		for (const tile of tiles) {
+			if (tile.type !== 'select' || !tile.id || tile.options?.length) {
+				continue;
+			}
+			const object = await this.adapter.getForeignObjectAsync(tile.id);
+			const states: unknown = object?.common && 'states' in object.common ? object.common.states : undefined;
+			if (states && typeof states === 'object') {
+				tile.options = Object.entries(states).map(([value, label]) =>
+					Array.isArray(states)
+						? { value: String(label), label: String(label) }
+						: { value, label: String(label) },
+				);
+			}
+		}
+	}
+
+	/**
+	 * A script wrote into a command datapoint of the panel.
+	 *
+	 * @param name which one
+	 * @param value what it wrote
+	 */
+	public command(name: string, value: ioBroker.StateValue): void {
+		if (name === 'notify') {
+			const notice = parseNotice(value);
+			if (notice) {
+				this.notify(notice);
+			}
+		} else if (name === 'buzzer') {
+			this.beep(Number(value) || 0);
+		}
+	}
+
+	/**
+	 * Lets the panel beep.
+	 *
+	 * @param count number of beeps
+	 */
+	private beep(count: number): void {
+		if (count > 0) {
+			const command = buzzerCommand(this.entry.topic, count);
+			void this.sendOnce(command.topic, command.payload);
+		}
+	}
+
+	/**
+	 * Puts a notice on the panel, behind more important ones.
+	 *
+	 * @param notice what it says
+	 */
+	public notify(notice: Notice): void {
+		const first = this.notices[0];
+		this.notices = enqueueNotice(this.notices, notice);
+		if (this.notices[0] !== first) {
+			void this.showNotice(true);
+		} else {
+			void this.panel.sendDetail();
+		}
+	}
+
+	/**
+	 * Shows the first notice; at night only an alarm lights up the panel.
+	 *
+	 * @param changed a new notice came to the front
+	 */
+	private async showNotice(changed = false): Promise<void> {
+		const notice = this.notices[0];
+		if (!notice || (this.panel.isNight && notice.level !== 'alarm')) {
+			return;
+		}
+		const shown = this.panel.shownDetail === NOTICE_DETAIL;
+		if (shown && !changed) {
+			return;
+		}
+		this.beep(notice.beep);
+		if (this.noticeTimer) {
+			this.adapter.clearTimeout(this.noticeTimer);
+			this.noticeTimer = undefined;
+		}
+		if (notice.timeout > 0) {
+			this.noticeTimer =
+				this.adapter.setTimeout(() => void this.closeNotice(), notice.timeout * 1000) ?? undefined;
+		}
+		if (shown) {
+			await this.panel.sendPage();
+		} else {
+			await this.panel.showDetail(NOTICE_DETAIL);
+		}
+	}
+
+	/** The notice was confirmed: the next one, or back to where the panel was. */
+	private async closeNotice(): Promise<void> {
+		this.notices = this.notices.slice(1);
+		if (this.noticeTimer) {
+			this.adapter.clearTimeout(this.noticeTimer);
+			this.noticeTimer = undefined;
+		}
+		if (this.notices.length > 0) {
+			await this.showNotice(true);
+		} else {
+			await this.panel.closeDetail();
+		}
+	}
+
+	/**
+	 * Text of a timer on its tile.
+	 *
+	 * @param key key of the detail page
+	 * @param minutes minutes of the tile
+	 */
+	private timerText(key: string, minutes: number | undefined): string {
+		const timer = this.timers.get(key);
+		return timer ? timerClock(timer.left) : `${minutes ?? TIMER_DEFAULT_MINUTES} MIN`;
+	}
+
+	private timerOf(key: string, minutes: number | undefined): { left: number; running: boolean; ends: number } {
+		return (
+			this.timers.get(key) ?? {
+				left: (minutes ?? TIMER_DEFAULT_MINUTES) * 60,
+				running: false,
+				ends: 0,
+			}
+		);
+	}
+
+	/**
+	 * A tap on a timer.
+	 *
+	 * @param key key of the detail page
+	 * @param tile the timer tile
+	 * @param action what was tapped
+	 */
+	private timerAction(key: string, tile: RoomTileConfig, action: string): void {
+		const timer = this.timerOf(key, tile.minutes);
+		if (action === 'reset') {
+			this.timers.delete(key);
+		} else if (action === 'start') {
+			timer.running = !timer.running && timer.left > 0;
+			timer.ends = Date.now() + timer.left * 1000;
+			this.timers.set(key, timer);
+		} else if (action.startsWith('add:')) {
+			timer.left = Math.max(0, timer.left + Number(action.slice(4)) * 60);
+			timer.ends = Date.now() + timer.left * 1000;
+			this.timers.set(key, timer);
+		}
+		this.watchTimers();
+		this.showTimers();
+	}
+
+	/** Runs while a timer runs. */
+	private watchTimers(): void {
+		const running = [...this.timers.values()].some(timer => timer.running);
+		if (running && !this.timerTicker) {
+			this.timerTicker = this.adapter.setInterval(() => this.tickTimers(), TIMER_TICK_MS) ?? undefined;
+		} else if (!running && this.timerTicker) {
+			this.adapter.clearInterval(this.timerTicker);
+			this.timerTicker = undefined;
+		}
+	}
+
+	private tickTimers(): void {
+		for (const [key, timer] of this.timers) {
+			if (!timer.running) {
+				continue;
+			}
+			timer.left = Math.max(0, (timer.ends - Date.now()) / 1000);
+			if (timer.left === 0) {
+				this.timers.delete(key);
+				const tile = this.tileOf(key);
+				this.notify({
+					title: tile?.name ?? 'TIMER',
+					text: 'Timer abgelaufen',
+					level: 'warn',
+					beep: TIMER_BEEPS,
+					timeout: 0,
+				});
+				if (tile?.id) {
+					void this.adapter.setForeignStateAsync(tile.id, true);
+				}
+			}
+		}
+		this.watchTimers();
+		this.showTimers();
+	}
+
+	private showTimers(): void {
+		void this.panel.sendDetail();
+		void this.panel.sendRoomPage();
+		void this.panel.sendOwnPage();
+	}
+
+	/**
+	 * Tile of a detail page.
+	 *
+	 * @param key key of the detail page
+	 */
+	private tileOf(key: string): RoomTileConfig | undefined {
+		const [kind, where, id, slot] = key.split(':');
+		if (kind === 'shutter') {
+			const item = this.pages.find(page => page.id === where)?.shutters?.items?.[Number(id)];
+			return item
+				? {
+						type: 'shutter',
+						name: item.name,
+						id: item.levelId,
+						setId: item.setId,
+						stopId: item.stopId,
+						tiltId: item.tiltId,
+						invert: item.invert,
+					}
+				: undefined;
+		}
+		if (kind !== 'tile') {
+			return undefined;
+		}
+		const tiles =
+			where === 'r'
+				? tilesOf(this.rooms[Number(id)] ?? { id: '', name: '', rects: [] })
+				: normalizeTiles(this.pages.find(page => page.id === id)?.tiles ?? []);
+		return tiles.find(tile => tile.slot === Number(slot));
+	}
+
+	/**
+	 * What a detail page shows.
+	 *
+	 * @param key key of the detail page
+	 */
+	private detailView(key: string): DrawnPage | undefined {
+		if (key === NOTICE_DETAIL) {
+			const notice = this.notices[0];
+			return notice ? buildNoticePage(this.theme, notice, this.notices.length - 1) : undefined;
+		}
+		const [kind, id, index] = key.split(':');
+		if (kind === 'schedule') {
+			const page = this.pages.find(entry => entry.id === id);
+			const item = scheduleItems(id, page?.schedule, this.scheduleChanges)[Number(index)];
+			return item ? buildScheduleDetail(this.theme, item) : undefined;
+		}
+		const tile = this.tileOf(key);
+		return tile
+			? buildDetail(this.theme, tile, stateId => this.host.values.get(stateId), this.timerOf(key, tile.minutes))
+			: undefined;
+	}
+
+	/**
+	 * A tap on a detail page.
+	 *
+	 * @param key key of the detail page
+	 * @param tap what was tapped
+	 */
+	private async detailTap(key: string, tap: DrawnTap): Promise<void> {
+		if (key === NOTICE_DETAIL) {
+			await this.closeNotice();
+			return;
+		}
+		if (key.startsWith('schedule:')) {
+			await this.changeSchedule(key, tap.action);
+			return;
+		}
+		const tile = this.tileOf(key);
+		if (!tile) {
+			return;
+		}
+		if (tile.type === 'timer') {
+			this.timerAction(key, tile, tap.action);
+			return;
+		}
+		const writes = detailWrites(tile, tap.action, tap.ratio, id => this.host.values.get(id));
+		const opens = tap.action === 'unlock' || tap.action === 'open';
+		if (tile.type === 'lock' && tile.pin && opens && isPin(this.settings.pinCode)) {
+			await this.panel.askPin(tile.name ?? 'SCHLOSS', () => void this.write(writes));
+			return;
+		}
+		await this.write(writes);
+	}
+
+	private async write(writes: Write[]): Promise<void> {
+		for (const write of writes) {
+			this.adapter.log.debug(`Panel "${this.entry.name}" -> ${write.id} = ${String(write.value)}`);
+			await this.adapter.setForeignStateAsync(write.id, write.value);
+		}
+	}
+
+	/**
+	 * A tile was held down: its details, or the page it belongs to.
+	 *
+	 * @param key key of the detail page
+	 */
+	private async tileLong(key: string): Promise<void> {
+		const tile = this.tileOf(key);
+		if (tile && detailKind(tile)) {
+			await this.panel.showDetail(key);
+		} else if (tile?.type === 'heating' && tile.pageId) {
+			await this.panel.showPage(tile.pageId);
+		}
+	}
+
+	/**
+	 * Keeps a change of a switching time, also over a restart.
+	 *
+	 * @param key key of the detail page
+	 * @param action what was tapped
+	 */
+	private async changeSchedule(key: string, action: string): Promise<void> {
+		const [, id, index] = key.split(':');
+		const page = this.pages.find(entry => entry.id === id);
+		const item = scheduleItems(id, page?.schedule, this.scheduleChanges)[Number(index)];
+		if (!item) {
+			return;
+		}
+		const changes = { ...this.scheduleChanges[id] };
+		changes[Number(index)] = { ...changes[Number(index)], ...scheduleChange(item, action) };
+		this.scheduleChanges = { ...this.scheduleChanges, [id]: changes };
+		await this.adapter.setStateAsync(`${this.path}.schedules`, JSON.stringify(this.scheduleChanges), true);
+		void this.panel.sendDetail();
+		void this.panel.sendOwnPage();
+	}
+
+	/**
+	 * Runs the switching times of this minute.
+	 *
+	 * @param now current time
+	 */
+	private async runSchedules(now: Date): Promise<void> {
+		const minute = `${now.getHours()}:${now.getMinutes()}`;
+		if (minute === this.lastMinute) {
+			return;
+		}
+		this.lastMinute = minute;
+		for (const page of this.pages) {
+			if (page.type === 'schedule') {
+				await this.write(dueWrites(scheduleItems(page.id, page.schedule, this.scheduleChanges), now));
+			}
+		}
+	}
+
+	/**
+	 * Points of a chart; the history adapter answers later, then the page is drawn again.
+	 *
+	 * @param page the chart page
+	 */
+	private chartPoints(page: PageConfig): ChartPoint[] {
+		const config = page.chart;
+		if (config?.jsonId) {
+			return parseChartJson(this.host.values.get(config.jsonId));
+		}
+		const key = `${page.id}:${this.ranges.get(page.id) ?? 0}`;
+		const cached = this.charts.get(key);
+		if (config?.id && (!cached || Date.now() - cached.at > CHART_REFRESH_MS)) {
+			void this.loadChart(page, key);
+		}
+		return cached?.points ?? [];
+	}
+
+	/**
+	 * Asks the history adapter.
+	 *
+	 * @param page the chart page
+	 * @param key key of the chart
+	 */
+	private async loadChart(page: PageConfig, key: string): Promise<void> {
+		if (this.chartsLoading.has(key) || !page.chart?.id) {
+			return;
+		}
+		this.chartsLoading.add(key);
+		const range = CHART_RANGES[Number(key.split(':').pop())];
+		const end = Date.now();
+		const span = range.hours * 3_600_000;
+		try {
+			const answer = (await this.adapter.sendToAsync(
+				page.chart.history || 'history.0',
+				'getHistory',
+				{
+					id: page.chart.id,
+					options: { start: end - span, end, aggregate: 'average', step: span / range.points },
+				},
+				{ timeout: CHART_ANSWER_MS },
+			)) as { result?: { ts: number; val: unknown }[] } | undefined;
+			const points = historyPoints(answer?.result ?? [], end, range.hours, range.points);
+			this.charts.set(key, { at: Date.now(), points });
+			void this.panel.sendOwnPage();
+		} catch (error) {
+			this.adapter.log.warn(`Chart "${page.name}": ${(error as Error).message}`);
+			this.charts.set(key, { at: Date.now(), points: this.charts.get(key)?.points ?? [] });
+		} finally {
+			this.chartsLoading.delete(key);
+		}
+	}
+
+	/**
+	 * A tap on a page the adapter draws itself.
+	 *
+	 * @param page the page
+	 * @param action what was tapped
+	 */
+	private async drawnAction(page: PageConfig, action: string): Promise<void> {
+		const get = (id: string): ioBroker.StateValue | undefined => this.host.values.get(id);
+		if (page.type === 'climate') {
+			if (action === 'next') {
+				const next = ((this.zones.get(page.id) ?? 0) + 1) % (page.climate?.zones?.length ?? 1);
+				this.zones.set(page.id, next);
+				await this.panel.sendPage();
+				return;
+			}
+			await this.write(climateWrites(page.climate, this.zones.get(page.id) ?? 0, action, get));
+		} else if (page.type === 'alarm' && action.startsWith('mode:')) {
+			const mode = action.slice(5) as AlarmMode;
+			const writes = alarmWrites(page.alarm, mode, get);
+			if (alarmNeedsPin(page.alarm, mode) && isPin(this.settings.pinCode)) {
+				await this.panel.askPin(page.name, () => void this.write(writes));
+			} else {
+				await this.write(writes);
+			}
+		} else if (page.type === 'chart' && action === 'range') {
+			this.ranges.set(page.id, ((this.ranges.get(page.id) ?? 0) + 1) % CHART_RANGES.length);
+			await this.panel.sendPage();
+		} else if (page.type === 'schedule') {
+			await this.scheduleAction(page, action);
+		}
+	}
+
+	private async scheduleAction(page: PageConfig, action: string): Promise<void> {
+		const [kind, index] = action.split(':');
+		if (kind === 'next') {
+			const pages = Math.ceil((page.schedule?.items?.length ?? 0) / 4);
+			this.listPages.set(page.id, ((this.listPages.get(page.id) ?? 0) + 1) % Math.max(1, pages));
+			await this.panel.sendPage();
+		} else if (kind === 'row') {
+			await this.panel.showDetail(`schedule:${page.id}:${index}`);
+		} else if (kind === 'switch') {
+			await this.changeSchedule(`schedule:${page.id}:${index}`, 'toggle');
 		}
 	}
 
@@ -371,6 +1013,11 @@ export class PanelRuntime {
 	 */
 	public async setStatus(status: PanelStatus): Promise<void> {
 		this.ip = status.ip ?? this.ip;
+		this.known = { ...this.known, ...status };
+		if (status.temperature !== undefined) {
+			const offset = Number(this.entry.tempOffset) || 0;
+			status = { ...status, temperature: Math.round((status.temperature + offset) * 10) / 10 };
+		}
 		for (const [key, value] of Object.entries(status)) {
 			await this.adapter.setStateChangedAsync(`${this.path}.info.${key}`, value, true);
 		}
@@ -386,7 +1033,9 @@ export class PanelRuntime {
 		const entry = this.entry;
 		for (const event of parseDeviceMessage(topic, payload, entry.topic)) {
 			if (event.kind === 'relay') {
+				this.relays[event.index - 1] = event.on;
 				await this.adapter.setStateChangedAsync(`${this.path}.relay${event.index}`, event.on, true);
+				void this.panel.sendOwnPage();
 				continue;
 			}
 			this.adapter.log.debug(`${entry.name}: button ${event.index}: ${event.action}`);
@@ -450,7 +1099,10 @@ export class PanelRuntime {
 			this.idleTimer =
 				this.adapter.setTimeout(() => {
 					this.idleTimer = undefined;
-					void this.panel.showSaver();
+					// a notice stays until somebody saw it
+					if (this.panel.shownDetail !== NOTICE_DETAIL) {
+						void this.panel.showSaver();
+					}
 				}, seconds * 1000) ?? undefined;
 		}
 	}
@@ -466,7 +1118,9 @@ export class PanelRuntime {
 			this.homeTimer =
 				this.adapter.setTimeout(() => {
 					this.homeTimer = undefined;
-					void this.panel.goHome();
+					if (this.panel.shownDetail !== NOTICE_DETAIL) {
+						void this.panel.goHome();
+					}
 				}, seconds * 1000) ?? undefined;
 		}
 	}
@@ -484,6 +1138,18 @@ export class PanelRuntime {
 	}
 
 	private pageIds(page: PageConfig): string[] {
+		if (page.type === 'climate') {
+			return climateIds(page.climate);
+		}
+		if (page.type === 'alarm') {
+			return alarmIds(page.alarm);
+		}
+		if (page.type === 'chart') {
+			return page.chart?.jsonId ? [page.chart.jsonId] : [];
+		}
+		if (page.type === 'schedule') {
+			return [];
+		}
 		if (page.type === 'departures') {
 			return [departuresId(page.departures)];
 		}
@@ -514,6 +1180,22 @@ export class PanelRuntime {
 			return undefined;
 		}
 		const get = (stateId: string): ioBroker.StateValue | undefined => this.host.values.get(stateId);
+		const theme = this.theme;
+		if (page.type === 'climate') {
+			const zone = this.zones.get(id) ?? 0;
+			return { kind: 'drawn', page: buildClimatePage(theme, page.name, page.climate, zone, get) };
+		}
+		if (page.type === 'alarm') {
+			return { kind: 'drawn', page: buildAlarmPage(theme, page.name, page.alarm, get) };
+		}
+		if (page.type === 'chart') {
+			const range = this.ranges.get(id) ?? 0;
+			return { kind: 'drawn', page: buildChartPage(theme, page.name, page.chart, this.chartPoints(page), range) };
+		}
+		if (page.type === 'schedule') {
+			const items = scheduleItems(id, page.schedule, this.scheduleChanges);
+			return { kind: 'drawn', page: buildSchedulePage(theme, page.name, items, this.listPages.get(id) ?? 0) };
+		}
 		if (page.type === 'departures') {
 			return {
 				kind: 'departures',
@@ -525,6 +1207,9 @@ export class PanelRuntime {
 		}
 		if (page.type === 'wallbox') {
 			return { kind: 'boxes', page: buildWallboxPage(page.wallbox, get) };
+		}
+		if (page.type === 'service') {
+			return { kind: 'service', page: this.servicePage(page) };
 		}
 		if (page.type === 'music') {
 			return { kind: 'music', page: buildMusicPage(page.name, page.music, id => get(id) ?? null) };
@@ -552,13 +1237,18 @@ export class PanelRuntime {
 		}
 		return page.type === 'trash'
 			? { kind: 'trash', page: buildTrashPage(page.trash, get(trashJsonId(page.trash)), new Date()) }
-			: { kind: 'tiles', page: buildTilesPage(page.name, '', page.tiles ?? [], get) };
+			: {
+					kind: 'tiles',
+					page: buildTilesPage(page.name, '', page.tiles ?? [], get, tile =>
+						this.timerText(`tile:p:${id}:${tile.slot}`, tile.minutes),
+					),
+				};
 	}
 
 	private menuEntries(): MenuEntry[] {
 		return this.pages
 			.filter(page => page.menu !== false)
-			.map(page => ({ id: page.id, name: page.name, ...this.pageStatus(page) }));
+			.map(page => ({ id: page.id, name: page.name, symbol: page.symbol, ...this.pageStatus(page) }));
 	}
 
 	/**
@@ -580,7 +1270,10 @@ export class PanelRuntime {
 			const first = !this.pageSignals.has(page.id);
 			this.pageSignals.set(page.id, signal);
 			changed = true;
-			if (!first && attention && page.autoOpen) {
+			if (!first && attention && page.type === 'alarm') {
+				this.beep(ALARM_BEEPS);
+				void this.panel.openPageNow(page.id, true);
+			} else if (!first && attention && page.autoOpen) {
 				void this.panel.openPageNow(page.id);
 			}
 		}
@@ -608,14 +1301,26 @@ export class PanelRuntime {
 			writes = trashDoneWrites(page.trash, view.page);
 		} else if (action.kind === 'button' && page.type === 'wallbox') {
 			writes = wallboxToggle(page.wallbox, stateId => values.get(stateId));
+		} else if (action.kind === 'service') {
+			await this.serviceAction(action.action);
 		} else if (action.kind === 'music' && page.type === 'music') {
 			writes = musicWrites(page.music, action.player, action.command, stateId => values.get(stateId) ?? null);
 		} else if (action.kind === 'screen' && page.type === 'screen') {
 			writes = screenWrites(page.screen, action.command, stateId => values.get(stateId) ?? null);
 		} else if (action.kind === 'shutters' && page.type === 'shutters') {
 			writes = shutterWrites(page.shutters, action.items, action.command);
+		} else if (action.kind === 'drawn') {
+			await this.drawnAction(page, action.action);
+		} else if (action.kind === 'tileLong') {
+			await this.tileLong(`tile:p:${id}:${action.slot}`);
+		} else if (action.kind === 'shutterLong') {
+			await this.panel.showDetail(`shutter:${id}:${action.index}`);
 		} else if (action.kind === 'tile') {
 			const tile = normalizeTiles(page.tiles ?? []).find(entry => entry.slot === action.slot);
+			if (tile && tapOpensDetail(tile)) {
+				await this.panel.showDetail(`tile:p:${id}:${tile.slot}`);
+				return;
+			}
 			if (tile && this.openedByTile(tile, action.part)) {
 				return;
 			}
@@ -635,6 +1340,19 @@ export class PanelRuntime {
 	private pageStatus(page: PageConfig): { icon: number; status: string; attention: boolean } {
 		const icon = PAGE_ICONS.indexOf(iconOf(page));
 		const values = this.host.values;
+		if (page.type === 'climate') {
+			return { icon, ...climateStatus(page.climate, stateId => values.get(stateId)) };
+		}
+		if (page.type === 'alarm') {
+			return { icon, ...alarmStatus(page.alarm, stateId => values.get(stateId)) };
+		}
+		if (page.type === 'chart') {
+			return { icon, ...chartStatus(page.chart, this.chartPoints(page)) };
+		}
+		if (page.type === 'schedule') {
+			const items = scheduleItems(page.id, page.schedule, this.scheduleChanges);
+			return { icon, ...scheduleStatus(items, new Date()) };
+		}
 		if (page.type === 'trash') {
 			return { icon, ...trashStatus(page.trash, values.get(trashJsonId(page.trash)), new Date()) };
 		}
@@ -643,6 +1361,9 @@ export class PanelRuntime {
 		}
 		if (page.type === 'wallbox') {
 			return { icon, ...wallboxStatus(page.wallbox, stateId => values.get(stateId)) };
+		}
+		if (page.type === 'service') {
+			return { icon, ...serviceStatus() };
 		}
 		if (page.type === 'music') {
 			return { icon, ...musicStatus(page.music, stateId => values.get(stateId) ?? null) };
@@ -712,6 +1433,10 @@ export class PanelRuntime {
 		if (!room || !tile) {
 			return;
 		}
+		if (tapOpensDetail(tile)) {
+			await this.panel.showDetail(`tile:r:${roomIndex}:${slot}`);
+			return;
+		}
 		if (this.openedByTile(tile, part)) {
 			return;
 		}
@@ -758,6 +1483,8 @@ export class PanelRuntime {
 	 */
 	public stateChanged(id: string): void {
 		this.watchShutter(id);
+		this.checkRules(id);
+		void this.panel.sendDetail();
 		if (weatherStateIds(this.weather).includes(id)) {
 			this.scheduleWeather();
 		}
@@ -775,6 +1502,22 @@ export class PanelRuntime {
 		const shown = this.rooms[this.panel.shownRoom];
 		if (shown && roomPageIds(shown).includes(id)) {
 			void this.panel.sendRoomPage();
+		}
+	}
+
+	/**
+	 * Rules fire when they start to match, not as long as they match.
+	 *
+	 * @param id datapoint id
+	 */
+	private checkRules(id: string): void {
+		for (const rule of this.rules.filter(entry => entry.id === id)) {
+			const matches = ruleMatches(rule, this.host.values.get(id));
+			const key = `${rule.id}:${rule.title}`;
+			if (matches && this.ruleStates.get(key) === false) {
+				this.notify(ruleNotice(rule));
+			}
+			this.ruleStates.set(key, matches);
 		}
 	}
 
@@ -813,11 +1556,16 @@ export class PanelRuntime {
 			this.idleTimer,
 			this.homeTimer,
 			this.weatherTimer,
+			this.noticeTimer,
+			this.confirmTimer,
 			...[...this.shutterMoves.values()].map(move => move.timer),
 		]) {
 			if (timer) {
 				this.adapter.clearTimeout(timer);
 			}
+		}
+		if (this.timerTicker) {
+			this.adapter.clearInterval(this.timerTicker);
 		}
 	}
 }

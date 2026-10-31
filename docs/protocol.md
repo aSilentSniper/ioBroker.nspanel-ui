@@ -146,6 +146,19 @@ Die PIN liegt nur als Hash im Adapter. Die Ziffern laufen im Klartext über MQTT
 3. Richtig → eigentliche Seite, entsperrt bis „Sperren“ oder 120 s Inaktivität.
 4. Falsch → `ntf~PIN falsch~warn~3`; nach 3 Fehlversuchen 5 Minuten Sperre.
 
+## Zeichenbefehl
+
+Seiten, die der Adapter selbst zeichnet (Details, Meldungen, Thermostat, Alarm, Diagramm, Zeitplan), kommen ohne eigene Befehle aus. Der Kopf ist `rm~hdr`, darunter folgen Formen. x ist Entwurf-x, das HMI zieht 10 ab.
+
+| Nachricht | Bedeutung |
+|---|---|
+| `dr~f~x~y~b~h~farbe` | Rechteck |
+| `dr~b~x~y~b~h~farbe~radius` | Rechteck mit runden Ecken |
+| `dr~l~x1~y1~x2~y2~farbe` | Linie |
+| `dr~t~x~y~b~h~farbe~grund~schrift~ausrichtung~text` | Text, Ausrichtung 0 links, 1 Mitte, 2 rechts |
+
+Farben sind RGB565-Zahlen. Symbole sind Text in Schrift 8, die Buchstaben stehen in `src/lib/symbols.ts`. Touch bleibt `xy~`: Der Adapter merkt sich zu jeder Seite, welche Fläche was tut (`Canvas.hit`). Eine Änderung zeichnet nur den Teil neu, in dem sie liegt (`Canvas.part`).
+
 ## Events (Panel → Adapter)
 
 | Event | Wann |
@@ -220,6 +233,13 @@ Musik-Seite: Kopfzeile `rm~hdr~<titel>~`.
 - `mu~p~<prozent>~<position>~<länge>`: Fortschritt.
 - `mu~b~<spielt>`: Knöpfe zurück, Play oder Pause, weiter.
 - `mu~s~<namen, mit | getrennt>~<aktiv>~<lautstärke>`: Player und Lautstärke.
+
+PIN-Tastenfeld und Service-Seite: Kopfzeile `rm~hdr~<titel>~<chip>`, bei Service ist der Chip „SPERREN“.
+
+- `pn~k`: Schloss, Text und Tastenfeld. `pn~s~<ziffern>~<hinweis>`: Punkte und Hinweis.
+- `sv~c~<platz>~<titel>~<wert>~<text>~<stil>`: Kachel, Stil 1 = gelb.
+- `sv~i~<platz>~<titel>~<z1>~<z2>~<z3>~<z4>`: Info, `sv~r~<platz>~<titel>~<n1>~<s1>~<n2>~<s2>`: Relais, `sv~k~<platz>~<titel>~<text>~<aktiv>`: Neustart.
+- Panel an Adapter: `dn~0` meldet den Druck, für das lange Drücken zählt die Zeit bis zum `xy` des Loslassens.
 
 `fp~hdr` zeichnet zusätzlich den Menü-Knopf (x 420..464, y 16..48); Tippen bei x ≥ 408 im Kopf öffnet das Menü.
 

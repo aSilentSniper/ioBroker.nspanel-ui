@@ -14,7 +14,7 @@ class App extends GenericApp {
 	constructor(props: GenericAppProps) {
 		const extendedProps: GenericAppSettings = {
 			...props,
-			encryptedFields: ['mqttPassword', 'wifiPasswords'],
+			encryptedFields: ['mqttPassword', 'wifiPasswords', 'pinCode'],
 			translations: {
 				en: require('./i18n/en.json'),
 				de: require('./i18n/de.json'),
