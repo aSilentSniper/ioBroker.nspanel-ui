@@ -84,6 +84,7 @@
 		"panels": [],
 		"updateHost": "",
 		"updatePort": 8099,
+		"wifiPasswords": "",
 		"accent": "#FF6B2C",
 		"rooms": "",
 		"pages": "",
@@ -107,8 +108,8 @@
 		"weatherWindUnit": "ms",
 		"weatherDays": []
 	},
-	"protectedNative": ["mqttPassword"],
-	"encryptedNative": ["mqttPassword"],
+	"protectedNative": ["mqttPassword", "wifiPasswords"],
+	"encryptedNative": ["mqttPassword", "wifiPasswords"],
 	"objects": [],
 	"instanceObjects": [
 		{

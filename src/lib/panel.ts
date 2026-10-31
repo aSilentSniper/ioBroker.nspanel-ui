@@ -20,6 +20,7 @@ import {
 	type TilePart,
 } from './roompage';
 import { departureChange, departuresHeaderMessage, departuresMessages, type DeparturesPage } from './departurepage';
+import { networkHeaderMessage, networkMessages, networkTapAt, type NetworkPage } from './networkpage';
 import { boxesHeaderMessage, boxesMessages, type BoxesPage } from './powerpage';
 import { screenHeaderMessage, screenMessages, screenTapAt, type ScreenCommand, type ScreenPage } from './screenpage';
 import {
@@ -69,7 +70,8 @@ export type PageView =
 	| { kind: 'departures'; page: DeparturesPage }
 	| { kind: 'boxes'; page: BoxesPage }
 	| { kind: 'shutters'; page: ShuttersPage }
-	| { kind: 'screen'; page: ScreenPage };
+	| { kind: 'screen'; page: ScreenPage }
+	| { kind: 'network'; page: NetworkPage };
 /** what was done on an own page */
 export type PageAction =
 	| { kind: 'tile'; slot: number; part: TilePart }
@@ -144,6 +146,8 @@ export class Panel {
 	private menuPage = 0;
 	/** filter and page of the shutter page */
 	private shutters: ShutterView = { filter: 0, page: 0 };
+	/** the network page shows its big QR code */
+	private networkQr = false;
 	/** where the back arrow of an own page leads */
 	private backTo: 'plan' | 'menu' = 'plan';
 	/** a page opened from a tile: where the back arrow leads instead */
@@ -390,6 +394,7 @@ export class Panel {
 		this.backTo = from;
 		this.page = 'page';
 		this.shutters = { filter: 0, page: 0 };
+		this.networkQr = false;
 		this.returnTo = undefined;
 	}
 
@@ -491,6 +496,16 @@ export class Panel {
 				await this.goBack();
 			} else if (tap?.kind === 'tile') {
 				this.options.onPageAction?.(this.ownPage, { kind: 'tile', slot: tap.slot, part: tap.part });
+			}
+			return;
+		}
+		if (view.kind === 'network') {
+			const tap = networkTapAt(view.page, this.networkQr, x, y);
+			if (tap === 'back') {
+				await this.goBack();
+			} else if (tap === 'qr') {
+				this.networkQr = !this.networkQr;
+				await this.sendPage();
 			}
 			return;
 		}
@@ -687,6 +702,8 @@ export class Panel {
 				return shuttersHeaderMessage(view.page, this.shutters);
 			case 'screen':
 				return screenHeaderMessage(view.page);
+			case 'network':
+				return networkHeaderMessage(view.page);
 			default:
 				return trashHeaderMessage(view.page);
 		}
@@ -709,6 +726,8 @@ export class Panel {
 				return shuttersMessages(view.page, this.shutters);
 			case 'screen':
 				return screenMessages(view.page);
+			case 'network':
+				return networkMessages(view.page, this.networkQr);
 			default:
 				return trashMessages(view.page);
 		}

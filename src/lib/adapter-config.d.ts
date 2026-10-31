@@ -19,6 +19,8 @@ declare global {
 			updateHost: string;
 			/** TCP port the panels fetch updates from */
 			updatePort: number;
+			/** passwords of the guest networks by page id as JSON, stored encrypted */
+			wifiPasswords: string;
 			/** accent color like #FF6B2C */
 			accent: string;
 			rooms: string;

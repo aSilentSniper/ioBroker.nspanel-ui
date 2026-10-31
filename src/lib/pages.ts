@@ -4,7 +4,16 @@ import { DEMO_SHUTTERS } from './demo';
 import { MAX_ROOM_TILES, TILE_TYPES, type RoomTileConfig } from './floorplan';
 
 /** what a page shows: a free grid of tiles, or a special page */
-export const PAGE_TYPES = ['tiles', 'trash', 'departures', 'energy', 'wallbox', 'shutters', 'screen'] as const;
+export const PAGE_TYPES = [
+	'tiles',
+	'trash',
+	'departures',
+	'energy',
+	'wallbox',
+	'shutters',
+	'screen',
+	'network',
+] as const;
 export type PageType = (typeof PAGE_TYPES)[number];
 
 export interface DeparturesConfig {
@@ -118,6 +127,24 @@ export interface ScreenConfig {
 	scene?: { id: string; value: SceneValue }[];
 }
 
+export interface NetworkConfig {
+	/** true = connected */
+	onlineId?: string;
+	/** seconds online, or a ready text */
+	sinceId?: string;
+	downId?: string;
+	upId?: string;
+	devicesId?: string;
+	/** unit of the speed on the panel, default Mbit/s */
+	speedUnit?: string;
+	/** the datapoints are divided by this, e.g. 1000000 for bit/s */
+	speedDivide?: number;
+	/** guest network for the QR code; without a name there is no code */
+	ssid?: string;
+	/** from before the passwords were encrypted (wifiPasswords), read until the next change */
+	password?: string;
+}
+
 /** symbols of the menu tiles (pictures on the panel, in this order) */
 export const PAGE_ICONS = ['bin', 'car', 'bolt', 'wifi', 'train', 'note', 'grid'] as const;
 export type PageIcon = (typeof PAGE_ICONS)[number];
@@ -157,6 +184,8 @@ export interface PageConfig {
 	shutters?: ShuttersConfig;
 	/** settings of the projection screen page */
 	screen?: ScreenConfig;
+	/** settings of the network page */
+	network?: NetworkConfig;
 }
 
 /** pages of a new installation */
@@ -172,11 +201,13 @@ export function iconOf(page: PageConfig): PageIcon {
 			? 'bin'
 			: page.type === 'departures'
 				? 'train'
-				: page.type === 'energy'
-					? 'bolt'
-					: page.type === 'wallbox'
-						? 'car'
-						: 'grid')
+				: page.type === 'network'
+					? 'wifi'
+					: page.type === 'energy'
+						? 'bolt'
+						: page.type === 'wallbox'
+							? 'car'
+							: 'grid')
 	);
 }
 
@@ -245,10 +276,55 @@ export const DEMO_SCREEN_PAGE: PageConfig = {
 	},
 };
 
+export const DEMO_NETWORK_PAGE: PageConfig = {
+	id: 'netzwerk',
+	name: 'NETZWERK',
+	type: 'network',
+	network: {
+		onlineId: 'nspanel-ui.0.demo.net_online',
+		sinceId: 'nspanel-ui.0.demo.net_seit',
+		downId: 'nspanel-ui.0.demo.net_down',
+		upId: 'nspanel-ui.0.demo.net_up',
+		devicesId: 'nspanel-ui.0.demo.net_geraete',
+		ssid: 'Demo-Gast',
+	},
+};
+
 export const DEFAULT_PAGES: PageConfig[] = [{ id: 'muell', name: 'MÜLL', type: 'trash', trash: { banner: true } }];
 
 /** pages of a new installation in the dev-server: with the demo page */
 export const DEV_PAGES: PageConfig[] = [...DEFAULT_PAGES, DEMO_ENERGY_PAGE, DEMO_WALLBOX_PAGE];
+
+/**
+ * Passwords of the guest networks by page id.
+ *
+ * @param json the encrypted setting, already decrypted
+ */
+export function readSecrets(json: string | undefined): Record<string, string> {
+	try {
+		const data: unknown = JSON.parse(json || '{}');
+		return data && typeof data === 'object' ? (data as Record<string, string>) : {};
+	} catch {
+		return {};
+	}
+}
+
+/**
+ * Changes the password of a page; an empty one is removed.
+ *
+ * @param json the setting so far
+ * @param id page id
+ * @param password new password
+ * @returns the setting
+ */
+export function withSecret(json: string | undefined, id: string, password: string): string {
+	const secrets = readSecrets(json);
+	delete secrets[id];
+	if (password) {
+		secrets[id] = password;
+	}
+	return Object.keys(secrets).length > 0 ? JSON.stringify(secrets) : '';
+}
 
 /**
  * Reads the pages from the JSON text of the settings.
@@ -303,6 +379,9 @@ export function parsePages(json: string, dev = false): { pages: PageConfig[]; er
 			}
 			if (page.type === 'screen') {
 				parsed.screen = { ...page.screen };
+			}
+			if (page.type === 'network') {
+				parsed.network = { ...page.network };
 			}
 			if (page.type === 'shutters') {
 				parsed.shutters = { items: Array.isArray(page.shutters?.items) ? page.shutters.items : [] };

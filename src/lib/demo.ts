@@ -33,6 +33,11 @@ export const DEMO_STATES: DemoState[] = [
 	{ name: 'musik', type: 'boolean', role: 'switch', def: true },
 	{ name: 'leinwand', type: 'boolean', role: 'switch', def: false },
 	{ name: 'leinwand_stopp', type: 'boolean', role: 'button', def: false },
+	{ name: 'net_online', type: 'boolean', role: 'indicator.reachable', def: true },
+	{ name: 'net_seit', type: 'number', role: 'value', def: 1036800 },
+	{ name: 'net_down', type: 'number', role: 'value', def: 248 },
+	{ name: 'net_up', type: 'number', role: 'value', def: 47 },
+	{ name: 'net_geraete', type: 'number', role: 'value', def: 37 },
 	{ name: 'fenster1', type: 'boolean', role: 'sensor.window', def: false },
 	{ name: 'fenster2', type: 'boolean', role: 'sensor.window', def: true },
 	{ name: 'wallbox_leistung', type: 'number', role: 'value.power', def: 7400 },
@@ -105,5 +110,7 @@ export function demoValues(now: Date, charging: boolean): Record<string, number>
 		temperatur: Math.round((21.5 + 1.2 * wave(30)) * 10) / 10,
 		feuchte: Math.round(48 + 6 * wave(25, 5)),
 		leistung: Math.round(120 + 40 * wave(3)),
+		net_down: Math.round(220 + 60 * wave(2.1)),
+		net_up: Math.round(40 + 12 * wave(1.7)),
 	};
 }

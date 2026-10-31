@@ -31,7 +31,7 @@ class NspUi
   var ser, buf, queue, pumping, gap, topic, model, tft, probes
   var flash_mode, flash_state, flash_host, flash_port, flash_path, flash_size, flash_written
   var flash_tcp, flash_buf, flash_last, flash_pct
-  var inflight, sent_at, acks
+  var inflight, sent_at, acks, wait, pump_loop
 
   def init()
     self.buf = bytes()
@@ -46,6 +46,8 @@ class NspUi
     self.flash_buf = bytes()
     self.inflight = 0
     self.sent_at = 0
+    self.wait = 0
+    self.pump_loop = / -> self.pump()
     self.acks = false      # wird true, sobald das Display quittiert (neues TFT)
     self.ser = serial(self.PIN_RX, self.PIN_TX, self.BAUD, serial.SERIAL_8N1)
 
@@ -138,13 +140,15 @@ class NspUi
     self.queue.push(text)
     if !self.pumping
       self.pumping = true
-      tasmota.set_timer(1, def () self.pump() end)
+      tasmota.add_fast_loop(self.pump_loop)
     end
   end
 
+  # laeuft im fast_loop, solange etwas wartet: die naechste Nachricht geht direkt nach der Quittung raus
   def pump()
     if size(self.queue) == 0
       self.pumping = false
+      tasmota.remove_fast_loop(self.pump_loop)
       return
     end
     var now = tasmota.millis()
@@ -153,23 +157,23 @@ class NspUi
     end
     if self.acks && self.inflight >= self.WINDOW
       if now - self.sent_at < self.ACK_TIMEOUT
-        tasmota.set_timer(5, def () self.pump() end)   # auf Quittung warten
-        return
+        return                                         # auf Quittung warten
       end
       self.inflight = 0                                # Quittung verloren: weiter
+    end
+    if now - self.sent_at < self.wait
+      return
     end
     var t = self.queue[0]
     self.queue.remove(0)
     self.tx(t)
+    self.sent_at = now
     if self.acks
       self.inflight += 1
+      self.wait = 0
+    else
+      self.wait = self.gap + (size(t) * 6) / 10        # altes TFT ohne Quittung: nach Laenge warten
     end
-    self.sent_at = now
-    var wait = self.gap
-    if !self.acks
-      wait = self.gap + (size(t) * 6) / 10             # altes TFT ohne Quittung: nach Laenge warten
-    end
-    tasmota.set_timer(wait, def () self.pump() end)
   end
 
   # --- Befehle ---------------------------------------------------------

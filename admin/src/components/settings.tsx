@@ -335,6 +335,13 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 			rooms={rooms.rooms}
 			focusId={pageFocus}
 			demo={demo}
+			secrets={stored.wifiPasswords ?? ''}
+			onSecrets={(next, secrets) =>
+				onChangeMany([
+					['pages', serializePages(next)],
+					['wifiPasswords', secrets],
+				])
+			}
 			onChange={next => onChange('pages', serializePages(next))}
 			onPick={(current, apply) => setPick({ current, apply })}
 		/>

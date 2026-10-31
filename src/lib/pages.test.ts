@@ -1,7 +1,24 @@
 import { expect } from 'chai';
-import { DEFAULT_PAGES, parsePages, serializePages } from './pages';
+import { iconOf, DEFAULT_PAGES, parsePages, readSecrets, serializePages, withSecret } from './pages';
 
 describe('pages', () => {
+	it('keeps the passwords apart by page and drops empty ones', () => {
+		const one = withSecret('', 'a', 'geheim');
+		expect(readSecrets(one)).to.deep.equal({ a: 'geheim' });
+		const two = withSecret(one, 'b', 'x');
+		expect(readSecrets(two)).to.deep.equal({ a: 'geheim', b: 'x' });
+		expect(withSecret(withSecret(two, 'b', ''), 'a', '')).to.equal('');
+		expect(readSecrets('kaputt')).to.deep.equal({});
+		expect(readSecrets(undefined)).to.deep.equal({});
+	});
+
+	it('keeps the settings of a network page and shows the wifi symbol', () => {
+		const network = { downId: 'a.b', ssid: 'Gast' };
+		const { pages } = parsePages(JSON.stringify([{ id: 'n', name: 'N', type: 'network', network }]));
+		expect(pages[0].network).to.deep.equal(network);
+		expect(iconOf(pages[0])).to.equal('wifi');
+	});
+
 	it('keeps the settings of a screen page', () => {
 		const screen = { stateId: 'a.b', scene: [{ id: 'c', value: 1 }] };
 		const { pages } = parsePages(JSON.stringify([{ id: 'l', name: 'L', type: 'screen', screen }]));

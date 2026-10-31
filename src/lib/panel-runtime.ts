@@ -15,7 +15,7 @@ import {
 import { parseRooms, PLAIN_ROOMS, type RoomConfig, type RoomTileConfig, type RoomView } from './floorplan';
 import { isNight } from './night';
 import { Panel, type MenuEntry, type PageAction, type PageView } from './panel';
-import { iconOf, PAGE_ICONS, parsePages, type PageConfig } from './pages';
+import { iconOf, PAGE_ICONS, parsePages, readSecrets, type PageConfig } from './pages';
 import { panelPath, type Native, type PanelEntry } from './panelconfig';
 import { normalizeAccent } from './protocol';
 import { updateTopics } from './updates';
@@ -41,6 +41,7 @@ import {
 	tileWrites,
 	type TilePart,
 } from './roompage';
+import { buildNetworkPage, networkIds, networkStatus } from './networkpage';
 import { buildScreenPage, linkScreenTiles, screenIds, screenStatus, screenWrites } from './screenpage';
 import {
 	buildShuttersPage,
@@ -497,6 +498,9 @@ export class PanelRuntime {
 		if (page.type === 'screen') {
 			return screenIds(page.screen);
 		}
+		if (page.type === 'network') {
+			return networkIds(page.network);
+		}
 		return page.type === 'trash' ? trashIds(page.trash) : tileIds(page.tiles ?? []);
 	}
 
@@ -517,6 +521,13 @@ export class PanelRuntime {
 		}
 		if (page.type === 'wallbox') {
 			return { kind: 'boxes', page: buildWallboxPage(page.wallbox, get) };
+		}
+		if (page.type === 'network') {
+			const password = readSecrets(this.settings.wifiPasswords)[page.id] ?? page.network?.password;
+			return {
+				kind: 'network',
+				page: buildNetworkPage(page.name, { ...page.network, password }, id => get(id) ?? null),
+			};
 		}
 		if (page.type === 'screen') {
 			return { kind: 'screen', page: buildScreenPage(page.name, page.screen, id => get(id) ?? null) };
@@ -623,6 +634,9 @@ export class PanelRuntime {
 		}
 		if (page.type === 'wallbox') {
 			return { icon, ...wallboxStatus(page.wallbox, stateId => values.get(stateId)) };
+		}
+		if (page.type === 'network') {
+			return { icon, ...networkStatus(page.network, stateId => values.get(stateId) ?? null) };
 		}
 		if (page.type === 'screen') {
 			return { icon, ...screenStatus(page.screen, stateId => values.get(stateId) ?? null) };

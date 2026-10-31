@@ -205,6 +205,15 @@ Leinwand-Seite: Kopfzeile wie die Raumseite (`rm~hdr~<titel>~<raum>`).
 - `sc~b~<nummer>~<da>`: Knopf 0 HOCH, 1 STOPP, 2 RUNTER, `da` 0 leert den Platz.
 - `sc~k~<titel>~<text>`: großer Szenen-Knopf unten, `sc~k~` leert den Platz.
 
+Netzwerk-Seite: Kopfzeile `rm~hdr~<titel>~`.
+
+- `nw~s~<breite>~<text>~<seit>~<zustand>`: Balken oben, `zustand` 0 offline, 1 online, 2 unbekannt.
+- `nw~c~<breite>~<platz>~<beschriftung>~<wert>~<einheit>`: Karte Download (0) oder Upload (1).
+- `nw~d~<breite>~<beschriftung>~<wert>`: Zeile unten.
+- `nw~k~<titel>~<netz>~<hinweis>`: dunkle Karte des Gast-WLANs, Tippen zeigt den QR-Code.
+- `nw~z~<netz>~<text>~<hinweis>`: helles Feld für den großen QR-Code.
+- `nw~r~<x>~<y>~<punkt>~<anzahl>~<bits>`: eine Zeile des QR-Codes. x, y und anzahl dreistellig, damit die Bits ab Zeichen 19 stehen (von 0 gezählt).
+
 `fp~hdr` zeichnet zusätzlich den Menü-Knopf (x 420..464, y 16..48); Tippen bei x ≥ 408 im Kopf öffnet das Menü.
 
 ## Abfahrtstafel

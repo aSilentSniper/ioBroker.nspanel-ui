@@ -1,4 +1,4 @@
-![Logo](admin/nspanel-ui.png)
+<img src="admin/nspanel-ui.png" alt="NSPanel UI Logo" width="128">
 # ioBroker.nspanel-ui
 
 [![NPM version](https://img.shields.io/npm/v/iobroker.nspanel-ui.svg)](https://www.npmjs.com/package/iobroker.nspanel-ui)

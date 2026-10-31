@@ -5,16 +5,20 @@ import {
 	PAGE_ICON_PATHS,
 	PAGE_ICONS,
 	PAGE_TYPES,
+	readSecrets,
+	withSecret,
 	type PageConfig,
 	type PageIcon,
 	type PageType,
 	type DeparturesConfig,
 	type TrashConfig,
 	DEMO_ENERGY_PAGE,
+	DEMO_NETWORK_PAGE,
 	DEMO_SCREEN_PAGE,
 	DEMO_SHUTTERS_PAGE,
 	DEMO_WALLBOX_PAGE,
 } from '../../../src/lib/pages';
+import NetworkEditor from './network-editor';
 import PowerEditor from './power-editor';
 import ScreenEditor from './screen-editor';
 import ShutterEditor from './shutter-editor';
@@ -49,6 +53,10 @@ interface Props {
 	focusId?: string;
 	/** the demo datapoints exist (dev-server): offer the demo pages */
 	demo?: boolean;
+	/** passwords of the guest networks, the encrypted setting */
+	secrets?: string;
+	/** changes pages and passwords together */
+	onSecrets?: (pages: PageConfig[], secrets: string) => void;
 }
 
 const C = { ...DEFAULT_THEME, accent: 'var(--panel-accent)' };
@@ -65,13 +73,11 @@ const TYPE_INFO: Record<PageType, { label: string; sub: string; kind: string }> 
 	wallbox: { label: 'Wallbox', sub: 'Laden, Leistung, Start/Stopp', kind: 'Wallboxseite' },
 	shutters: { label: 'Rollos', sub: 'alle Rollos, Filter, ▲ ▼', kind: 'Rolloseite' },
 	screen: { label: 'Leinwand', sub: 'Hoch, Runter, Kino-Szene', kind: 'Leinwandseite' },
+	network: { label: 'Netzwerk', sub: 'Speed, Geräte, Gast-WLAN-QR', kind: 'Netzwerkseite' },
 };
 
 /** page types of the design that do not exist yet */
-const SOON: { label: string; sub: string }[] = [
-	{ label: 'Netzwerk', sub: 'Speed, Geräte, Gast-WLAN-QR' },
-	{ label: 'Musik', sub: 'Spotify / Alexa' },
-];
+const SOON: { label: string; sub: string }[] = [{ label: 'Musik', sub: 'Spotify / Alexa' }];
 
 const ICON_LABELS: Record<PageIcon, string> = {
 	bin: 'Tonne',
@@ -631,7 +637,12 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 		setPicking(false);
 	};
 	const remove = (): void => {
-		onChange(pages.filter((_, i) => i !== index));
+		const rest = pages.filter((_, i) => i !== index);
+		if (page?.type === 'network' && props.onSecrets) {
+			props.onSecrets(rest, withSecret(props.secrets, page.id, ''));
+		} else {
+			onChange(rest);
+		}
 		setSelected(Math.max(0, index - 1));
 		setDesigning(false);
 	};
@@ -642,11 +653,13 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 				? (entry.departures?.source ?? 'dbtimetables')
 				: entry.type === 'energy' || entry.type === 'wallbox'
 					? TYPE_INFO[entry.type].label
-					: entry.type === 'screen'
-						? entry.screen?.room || 'Leinwand'
-						: entry.type === 'shutters'
-							? `${(entry.shutters?.items ?? []).length} Rollos`
-							: `${(entry.tiles ?? []).length} von 6 Kacheln`;
+					: entry.type === 'network'
+						? entry.network?.ssid || 'Netzwerk'
+						: entry.type === 'screen'
+							? entry.screen?.room || 'Leinwand'
+							: entry.type === 'shutters'
+								? `${(entry.shutters?.items ?? []).length} Rollos`
+								: `${(entry.tiles ?? []).length} von 6 Kacheln`;
 
 	if (designing && page && (page.type === 'energy' || page.type === 'wallbox')) {
 		return (
@@ -655,6 +668,26 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 				onPatch={patch}
 				onBack={() => setDesigning(false)}
 				onPick={onPick}
+			/>
+		);
+	}
+
+	if (designing && page?.type === 'network') {
+		return (
+			<NetworkEditor
+				page={page}
+				onPatch={patch}
+				onBack={() => setDesigning(false)}
+				onPick={onPick}
+				password={readSecrets(props.secrets)[page.id] ?? page.network?.password ?? ''}
+				onPassword={password =>
+					props.onSecrets?.(
+						pages.map((entry, i) =>
+							i === index ? { ...entry, network: { ...entry.network, password: undefined } } : entry,
+						),
+						withSecret(props.secrets, page.id, password),
+					)
+				}
 			/>
 		);
 	}
@@ -973,6 +1006,16 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 						onClick={() => addDemo(DEMO_SCREEN_PAGE)}
 					>
 						＋ Demo: Leinwand
+					</button>
+				)}
+				{props.demo && (
+					<button
+						type="button"
+						className="ns-btn"
+						title="Dev-Server: Seite mit Demo-Datenpunkten"
+						onClick={() => addDemo(DEMO_NETWORK_PAGE)}
+					>
+						＋ Demo: Netzwerk
 					</button>
 				)}
 			</div>
