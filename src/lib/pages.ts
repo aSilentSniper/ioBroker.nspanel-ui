@@ -13,6 +13,7 @@ export const PAGE_TYPES = [
 	'shutters',
 	'screen',
 	'network',
+	'music',
 ] as const;
 export type PageType = (typeof PAGE_TYPES)[number];
 
@@ -145,6 +146,33 @@ export interface NetworkConfig {
 	password?: string;
 }
 
+export interface MusicPlayerConfig {
+	/** name on the chip at the bottom */
+	name: string;
+	titleId?: string;
+	artistId?: string;
+	albumId?: string;
+	/** true = playing */
+	playingId?: string;
+	positionId?: string;
+	durationId?: string;
+	/** unit of position and duration, default seconds */
+	timeUnit?: 's' | 'ms';
+	volumeId?: string;
+	/** own datapoint to set the volume, default volumeId */
+	volumeSetId?: string;
+	/** set to true; without them play and pause write playingId */
+	playId?: string;
+	pauseId?: string;
+	/** set to true */
+	nextId?: string;
+	prevId?: string;
+}
+
+export interface MusicConfig {
+	players?: MusicPlayerConfig[];
+}
+
 /** symbols of the menu tiles (pictures on the panel, in this order) */
 export const PAGE_ICONS = ['bin', 'car', 'bolt', 'wifi', 'train', 'note', 'grid'] as const;
 export type PageIcon = (typeof PAGE_ICONS)[number];
@@ -186,6 +214,8 @@ export interface PageConfig {
 	screen?: ScreenConfig;
 	/** settings of the network page */
 	network?: NetworkConfig;
+	/** settings of the music page */
+	music?: MusicConfig;
 }
 
 /** pages of a new installation */
@@ -201,13 +231,15 @@ export function iconOf(page: PageConfig): PageIcon {
 			? 'bin'
 			: page.type === 'departures'
 				? 'train'
-				: page.type === 'network'
-					? 'wifi'
-					: page.type === 'energy'
-						? 'bolt'
-						: page.type === 'wallbox'
-							? 'car'
-							: 'grid')
+				: page.type === 'music'
+					? 'note'
+					: page.type === 'network'
+						? 'wifi'
+						: page.type === 'energy'
+							? 'bolt'
+							: page.type === 'wallbox'
+								? 'car'
+								: 'grid')
 	);
 }
 
@@ -273,6 +305,26 @@ export const DEMO_SCREEN_PAGE: PageConfig = {
 			{ id: 'nspanel-ui.0.demo.licht', value: false },
 			{ id: 'nspanel-ui.0.demo.rollo_wohnen_soll', value: 0 },
 		],
+	},
+};
+
+export const DEMO_MUSIC_PAGE: PageConfig = {
+	id: 'musik',
+	name: 'MUSIK',
+	type: 'music',
+	music: {
+		players: ['WOHNZIMMER', 'KÜCHE'].map((name, i) => ({
+			name,
+			titleId: 'nspanel-ui.0.demo.musik_titel',
+			artistId: 'nspanel-ui.0.demo.musik_interpret',
+			albumId: 'nspanel-ui.0.demo.musik_album',
+			playingId: 'nspanel-ui.0.demo.musik',
+			positionId: 'nspanel-ui.0.demo.musik_position',
+			durationId: 'nspanel-ui.0.demo.musik_dauer',
+			volumeId: `nspanel-ui.0.demo.musik_laut${i + 1}`,
+			nextId: 'nspanel-ui.0.demo.musik_weiter',
+			prevId: 'nspanel-ui.0.demo.musik_zurueck',
+		})),
 	},
 };
 
@@ -382,6 +434,9 @@ export function parsePages(json: string, dev = false): { pages: PageConfig[]; er
 			}
 			if (page.type === 'network') {
 				parsed.network = { ...page.network };
+			}
+			if (page.type === 'music') {
+				parsed.music = { players: Array.isArray(page.music?.players) ? page.music.players : [] };
 			}
 			if (page.type === 'shutters') {
 				parsed.shutters = { items: Array.isArray(page.shutters?.items) ? page.shutters.items : [] };

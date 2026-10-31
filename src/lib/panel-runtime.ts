@@ -41,6 +41,7 @@ import {
 	tileWrites,
 	type TilePart,
 } from './roompage';
+import { buildMusicPage, musicIds, musicStatus, musicWrites } from './musicpage';
 import { buildNetworkPage, networkIds, networkStatus } from './networkpage';
 import { buildScreenPage, linkScreenTiles, screenIds, screenStatus, screenWrites } from './screenpage';
 import {
@@ -501,6 +502,9 @@ export class PanelRuntime {
 		if (page.type === 'network') {
 			return networkIds(page.network);
 		}
+		if (page.type === 'music') {
+			return musicIds(page.music);
+		}
 		return page.type === 'trash' ? trashIds(page.trash) : tileIds(page.tiles ?? []);
 	}
 
@@ -521,6 +525,9 @@ export class PanelRuntime {
 		}
 		if (page.type === 'wallbox') {
 			return { kind: 'boxes', page: buildWallboxPage(page.wallbox, get) };
+		}
+		if (page.type === 'music') {
+			return { kind: 'music', page: buildMusicPage(page.name, page.music, id => get(id) ?? null) };
 		}
 		if (page.type === 'network') {
 			const password = readSecrets(this.settings.wifiPasswords)[page.id] ?? page.network?.password;
@@ -601,6 +608,8 @@ export class PanelRuntime {
 			writes = trashDoneWrites(page.trash, view.page);
 		} else if (action.kind === 'button' && page.type === 'wallbox') {
 			writes = wallboxToggle(page.wallbox, stateId => values.get(stateId));
+		} else if (action.kind === 'music' && page.type === 'music') {
+			writes = musicWrites(page.music, action.player, action.command, stateId => values.get(stateId) ?? null);
 		} else if (action.kind === 'screen' && page.type === 'screen') {
 			writes = screenWrites(page.screen, action.command, stateId => values.get(stateId) ?? null);
 		} else if (action.kind === 'shutters' && page.type === 'shutters') {
@@ -634,6 +643,9 @@ export class PanelRuntime {
 		}
 		if (page.type === 'wallbox') {
 			return { icon, ...wallboxStatus(page.wallbox, stateId => values.get(stateId)) };
+		}
+		if (page.type === 'music') {
+			return { icon, ...musicStatus(page.music, stateId => values.get(stateId) ?? null) };
 		}
 		if (page.type === 'network') {
 			return { icon, ...networkStatus(page.network, stateId => values.get(stateId) ?? null) };
@@ -716,10 +728,10 @@ export class PanelRuntime {
 	 * @param part touched part of the tile
 	 */
 	private openedByTile(tile: RoomTileConfig, part: TilePart): boolean {
-		if (tile.type !== 'screen' || !tile.pageId || part !== 'body') {
+		if ((tile.type !== 'screen' && tile.type !== 'music') || !tile.pageId || part !== 'body') {
 			return false;
 		}
-		const page = this.pages.find(entry => entry.id === tile.pageId && entry.type === 'screen');
+		const page = this.pages.find(entry => entry.id === tile.pageId && entry.type === tile.type);
 		if (page) {
 			void this.panel.showPage(page.id);
 		}

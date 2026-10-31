@@ -20,6 +20,7 @@ import {
 	type TilePart,
 } from './roompage';
 import { departureChange, departuresHeaderMessage, departuresMessages, type DeparturesPage } from './departurepage';
+import { musicHeaderMessage, musicMessages, musicTapAt, type MusicCommand, type MusicPage } from './musicpage';
 import { networkHeaderMessage, networkMessages, networkTapAt, type NetworkPage } from './networkpage';
 import { boxesHeaderMessage, boxesMessages, type BoxesPage } from './powerpage';
 import { screenHeaderMessage, screenMessages, screenTapAt, type ScreenCommand, type ScreenPage } from './screenpage';
@@ -71,14 +72,16 @@ export type PageView =
 	| { kind: 'boxes'; page: BoxesPage }
 	| { kind: 'shutters'; page: ShuttersPage }
 	| { kind: 'screen'; page: ScreenPage }
-	| { kind: 'network'; page: NetworkPage };
+	| { kind: 'network'; page: NetworkPage }
+	| { kind: 'music'; page: MusicPage };
 /** what was done on an own page */
 export type PageAction =
 	| { kind: 'tile'; slot: number; part: TilePart }
 	| { kind: 'done' }
 	| { kind: 'button' }
 	| { kind: 'shutters'; items: number[]; command: ShutterCommand }
-	| { kind: 'screen'; command: ScreenCommand };
+	| { kind: 'screen'; command: ScreenCommand }
+	| { kind: 'music'; player: number; command: MusicCommand };
 
 /** menu button in the header of the floor plan (screen coordinates) */
 const MENU_BUTTON = { x: 408, width: 72, height: 56 };
@@ -148,6 +151,8 @@ export class Panel {
 	private shutters: ShutterView = { filter: 0, page: 0 };
 	/** the network page shows its big QR code */
 	private networkQr = false;
+	/** player of the music page, behind the last one all of them */
+	private musicPlayer = 0;
 	/** where the back arrow of an own page leads */
 	private backTo: 'plan' | 'menu' = 'plan';
 	/** a page opened from a tile: where the back arrow leads instead */
@@ -395,6 +400,7 @@ export class Panel {
 		this.page = 'page';
 		this.shutters = { filter: 0, page: 0 };
 		this.networkQr = false;
+		this.musicPlayer = 0;
 		this.returnTo = undefined;
 	}
 
@@ -496,6 +502,22 @@ export class Panel {
 				await this.goBack();
 			} else if (tap?.kind === 'tile') {
 				this.options.onPageAction?.(this.ownPage, { kind: 'tile', slot: tap.slot, part: tap.part });
+			}
+			return;
+		}
+		if (view.kind === 'music') {
+			const tap = musicTapAt(view.page, x, y);
+			if (tap?.kind === 'back') {
+				await this.goBack();
+			} else if (tap?.kind === 'select') {
+				this.musicPlayer = tap.player;
+				await this.sendOwnPage();
+			} else if (tap?.kind === 'command') {
+				this.options.onPageAction?.(this.ownPage, {
+					kind: 'music',
+					player: this.musicPlayer,
+					command: tap.command,
+				});
 			}
 			return;
 		}
@@ -704,6 +726,8 @@ export class Panel {
 				return screenHeaderMessage(view.page);
 			case 'network':
 				return networkHeaderMessage(view.page);
+			case 'music':
+				return musicHeaderMessage(view.page);
 			default:
 				return trashHeaderMessage(view.page);
 		}
@@ -728,6 +752,8 @@ export class Panel {
 				return screenMessages(view.page);
 			case 'network':
 				return networkMessages(view.page, this.networkQr);
+			case 'music':
+				return musicMessages(view.page, this.musicPlayer);
 			default:
 				return trashMessages(view.page);
 		}

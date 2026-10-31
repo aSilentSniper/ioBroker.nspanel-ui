@@ -1,0 +1,460 @@
+import React, { useEffect, useState } from 'react';
+import type Connection from '@iobroker/adapter-react/Connection';
+import {
+	alexaDevices,
+	alexaPlayer,
+	buildMusicPage,
+	MAX_MUSIC_CHIPS,
+	musicMessages,
+	spotifyPlayer,
+	type MusicPage,
+} from '../../../src/lib/musicpage';
+import type { MusicPlayerConfig, PageConfig } from '../../../src/lib/pages';
+import { DEFAULT_THEME } from '../../../src/lib/protocol';
+
+interface Props {
+	page: PageConfig;
+	onPatch: (changes: Partial<PageConfig>) => void;
+	onBack: () => void;
+	onPick: (current: string, apply: (id: string) => void) => void;
+	socket: Connection;
+}
+
+const C = { ...DEFAULT_THEME, accent: 'var(--panel-accent)', onAccent: 'var(--panel-on-accent)' };
+
+const ID_FIELDS: { key: keyof MusicPlayerConfig; label: string }[] = [
+	{ key: 'titleId', label: 'Titel' },
+	{ key: 'artistId', label: 'Interpret' },
+	{ key: 'albumId', label: 'Album' },
+	{ key: 'playingId', label: 'Spielt (true/false)' },
+	{ key: 'positionId', label: 'Position' },
+	{ key: 'durationId', label: 'Länge' },
+	{ key: 'volumeId', label: 'Lautstärke' },
+	{ key: 'volumeSetId', label: 'Lautstärke setzen (falls eigener Datenpunkt)' },
+	{ key: 'playId', label: 'Knopf Play' },
+	{ key: 'pauseId', label: 'Knopf Pause' },
+	{ key: 'nextId', label: 'Knopf Weiter' },
+	{ key: 'prevId', label: 'Knopf Zurück' },
+];
+
+/**
+ * The page in original size, drawn from the same messages as the panel.
+ *
+ * @param props content of the page
+ * @param props.page content
+ * @param props.selected index of the player
+ */
+export function MusicPreview(props: { page: MusicPage; selected: number }): React.JSX.Element {
+	const { page, selected } = props;
+	const [title, progress, transport, row] = musicMessages(page, selected).map(message => message.split('~'));
+	const playing = transport[2] === '1';
+	const chips = row[2] ? row[2].split('|') : [];
+	const box = (x: number, y: number, w: number, h: number, fill: string): React.JSX.Element => (
+		<rect
+			x={x}
+			y={y}
+			width={w}
+			height={h}
+			rx={12}
+			fill={fill}
+		/>
+	);
+	return (
+		<svg
+			width={480}
+			height={320}
+			viewBox="0 0 480 320"
+			style={{ background: C.bg, fontFamily: 'Manrope, sans-serif' }}
+		>
+			<text
+				x={74}
+				y={42}
+				fontSize={26}
+				fontWeight={800}
+				fill={C.text}
+			>
+				{page.title}
+			</text>
+			<text
+				x={20}
+				y={100}
+				fontSize={title[4] === '3' ? 36 : 26}
+				fontWeight={800}
+				fill={C.text}
+			>
+				{title[2]}
+			</text>
+			<text
+				x={20}
+				y={124}
+				fontSize={15}
+				fontWeight={700}
+				fill={C.muted}
+			>
+				{title[3]}
+			</text>
+			<rect
+				x={20}
+				y={136}
+				width={440}
+				height={6}
+				rx={3}
+				fill={C.tileAlt}
+			/>
+			<rect
+				x={20}
+				y={136}
+				width={(440 * Number(progress[2])) / 100}
+				height={6}
+				rx={3}
+				fill={C.text}
+			/>
+			<text
+				x={20}
+				y={162}
+				fontSize={12}
+				fontWeight={700}
+				fill={C.muted}
+			>
+				{progress[3]}
+			</text>
+			<text
+				x={460}
+				y={162}
+				fontSize={12}
+				fontWeight={700}
+				fill={C.muted}
+				textAnchor="end"
+			>
+				{progress[4]}
+			</text>
+			{box(20, 172, 100, 62, C.tile)}
+			<path
+				d="M78 191v24l-16-12zM58 191v24"
+				fill={C.text}
+				stroke={C.text}
+				strokeWidth={3}
+			/>
+			{box(128, 172, 224, 62, C.accent)}
+			<path
+				d={playing ? 'M230 189h7v28h-7zM243 189h7v28h-7z' : 'M232 189l24 14-24 14z'}
+				fill={C.onAccent}
+			/>
+			{box(360, 172, 100, 62, C.tile)}
+			<path
+				d="M402 191v24l16-12zM422 191v24"
+				fill={C.text}
+				stroke={C.text}
+				strokeWidth={3}
+			/>
+			{chips.map((name, i) => (
+				<g key={name}>
+					{box(20 + i * 84, 252, 78, 44, C.tile)}
+					{i === Number(row[3]) && (
+						<rect
+							x={21 + i * 84}
+							y={253}
+							width={76}
+							height={42}
+							rx={11}
+							fill="none"
+							stroke={C.accent}
+							strokeWidth={2}
+						/>
+					)}
+					<text
+						x={59 + i * 84}
+						y={279}
+						fontSize={12}
+						fontWeight={800}
+						fill={C.text}
+						textAnchor="middle"
+					>
+						{name}
+					</text>
+				</g>
+			))}
+			{box(356, 252, 36, 44, C.tile)}
+			<path
+				d="M367 274h14"
+				stroke={C.text}
+				strokeWidth={3}
+			/>
+			<text
+				x={408}
+				y={282}
+				fontSize={18}
+				fontWeight={800}
+				fill={C.text}
+				textAnchor="middle"
+			>
+				{row[4]}
+			</text>
+			{box(424, 252, 36, 44, C.tile)}
+			<path
+				d="M435 274h14M442 267v14"
+				stroke={C.text}
+				strokeWidth={3}
+			/>
+		</svg>
+	);
+}
+
+/**
+ * Settings of the music page below its preview.
+ *
+ * @param props page and change handlers
+ */
+export default function MusicEditor(props: Props): React.JSX.Element {
+	const { page, onPatch, onBack, onPick } = props;
+	const players = page.music?.players ?? [];
+	const [selected, setSelected] = useState(0);
+	const [source, setSource] = useState<'alexa2' | 'spotify' | 'custom'>('alexa2');
+	const [instance, setInstance] = useState(0);
+	const [serial, setSerial] = useState('');
+	const [devices, setDevices] = useState<{ serial: string; name: string }[]>([]);
+	const player: MusicPlayerConfig | undefined = players[selected];
+
+	const setPlayers = (next: MusicPlayerConfig[]): void => onPatch({ music: { players: next } });
+	const patch = (changes: Partial<MusicPlayerConfig>): void =>
+		setPlayers(players.map((entry, i) => (i === selected ? { ...entry, ...changes } : entry)));
+
+	// the Echo devices are in the object tree, nobody has to type their serial numbers
+	useEffect(() => {
+		let alive = true;
+		const base = `alexa2.${instance}.Echo-Devices.*`;
+		if (source === 'alexa2') {
+			Promise.all([
+				props.socket.getForeignObjects(`${base}.Player`, 'channel'),
+				props.socket.getForeignObjects(base, 'device'),
+			])
+				.then(([channels, objects]) => {
+					const names: Record<string, string> = {};
+					for (const [id, object] of Object.entries(objects ?? {})) {
+						const name = (object as { common?: { name?: unknown } } | undefined)?.common?.name;
+						names[id] = typeof name === 'string' ? name : '';
+					}
+					if (alive) {
+						setDevices(alexaDevices(Object.keys(channels ?? {}), names));
+					}
+				})
+				.catch(() => alive && setDevices([]));
+		}
+		return () => {
+			alive = false;
+		};
+	}, [props.socket, source, instance]);
+
+	const addEcho = (found: { serial: string; name: string }): void => {
+		setPlayers([...players, alexaPlayer(found.name, instance, found.serial)]);
+		setSelected(players.length);
+	};
+	const isAdded = (found: { serial: string }): boolean =>
+		players.some(entry => entry.titleId === alexaPlayer('', instance, found.serial).titleId);
+
+	const add = (): void => {
+		const name = source === 'spotify' ? 'Spotify' : `Player ${players.length + 1}`;
+		const next =
+			source === 'alexa2'
+				? alexaPlayer(name, instance, serial.trim())
+				: source === 'spotify'
+					? spotifyPlayer(name, instance)
+					: { name };
+		setPlayers([...players, next]);
+		setSelected(players.length);
+		setSerial('');
+	};
+
+	const samples: Record<string, string | number | boolean> = {
+		[player?.titleId ?? '']: 'Songtitel',
+		[player?.artistId ?? '']: 'Interpret',
+		[player?.albumId ?? '']: 'Album',
+		[player?.playingId ?? '']: true,
+		[player?.positionId ?? '']: player?.timeUnit === 'ms' ? 84000 : 84,
+		[player?.durationId ?? '']: player?.timeUnit === 'ms' ? 221000 : 221,
+		[player?.volumeId ?? '']: 35,
+	};
+	const shown = buildMusicPage(page.name, page.music, id => samples[id] ?? null);
+
+	return (
+		<div>
+			<div className="ns-toolbar">
+				<button
+					type="button"
+					className="ns-btn"
+					onClick={onBack}
+				>
+					← Seiten
+				</button>
+				<span className="ns-sep" />
+				<strong>Seite: {page.name}</strong>
+			</div>
+			<div className="ns-editor">
+				<div>
+					<div
+						className="ns-canvas"
+						style={{ padding: 24, display: 'flex', justifyContent: 'center' }}
+					>
+						<MusicPreview
+							page={shown}
+							selected={Math.min(selected, Math.max(0, players.length - 1))}
+						/>
+					</div>
+					<p className="ns-hint">
+						Vorschau in Originalgröße mit Beispielwerten. Ab zwei Playern gibt es den Knopf ALLE, er steuert
+						alle zusammen.
+					</p>
+				</div>
+				<div className="ns-props">
+					<h4>Player ({players.length})</h4>
+					{players.length > 0 && (
+						<div className="ns-list">
+							{players.map((entry, i) => (
+								<button
+									key={i}
+									type="button"
+									className={i === selected ? 'on' : ''}
+									onClick={() => setSelected(i)}
+								>
+									{entry.name || '—'}
+								</button>
+							))}
+						</div>
+					)}
+					{players.length >= MAX_MUSIC_CHIPS && (
+						<p className="ns-warn">⚠ Auf dem Panel passen drei Player und ALLE.</p>
+					)}
+					<div className="ns-fields">
+						<label className="ns-field">
+							Quelle
+							<select
+								value={source}
+								onChange={e => setSource(e.target.value as typeof source)}
+							>
+								<option value="alexa2">Alexa (alexa2)</option>
+								<option value="spotify">Spotify (spotify-premium)</option>
+								<option value="custom">Frei (eigene Datenpunkte)</option>
+							</select>
+						</label>
+						{source !== 'custom' && (
+							<label className="ns-field">
+								Instanz
+								<input
+									type="number"
+									min={0}
+									value={instance}
+									onChange={e => setInstance(Math.max(0, Number(e.target.value) || 0))}
+								/>
+							</label>
+						)}
+						{source === 'alexa2' && devices.length === 0 && (
+							<label className="ns-field">
+								Seriennummer des Echo
+								<input
+									value={serial}
+									placeholder="G090..."
+									onChange={e => setSerial(e.target.value)}
+								/>
+								<small>In dieser Instanz wurden keine Geräte gefunden.</small>
+							</label>
+						)}
+						{!(source === 'alexa2' && devices.length > 0) && (
+							<div className="ns-field-action">
+								<button
+									type="button"
+									className="ns-btn primary"
+									disabled={source === 'alexa2' && !serial.trim()}
+									onClick={add}
+								>
+									＋ Player
+								</button>
+							</div>
+						)}
+					</div>
+					{source === 'alexa2' && devices.length > 0 && (
+						<>
+							<h4>Geräte zum Hinzufügen</h4>
+							<div className="ns-list">
+								{devices.map(found => (
+									<button
+										key={found.serial}
+										type="button"
+										data-testid={`echo-${found.serial}`}
+										disabled={isAdded(found)}
+										className={isAdded(found) ? 'on' : ''}
+										onClick={() => addEcho(found)}
+									>
+										{isAdded(found) ? '✓' : '＋'} {found.name}
+									</button>
+								))}
+							</div>
+						</>
+					)}
+					{player && (
+						<>
+							<div className="ns-props-head">
+								<h4>{player.name || '—'}</h4>
+								<div className="ns-actions">
+									<button
+										type="button"
+										className="ns-btn danger"
+										onClick={() => {
+											setPlayers(players.filter((_, i) => i !== selected));
+											setSelected(Math.max(0, selected - 1));
+										}}
+									>
+										Player entfernen
+									</button>
+								</div>
+							</div>
+							<div className="ns-fields">
+								<label className="ns-field">
+									Name (Knopf unten)
+									<input
+										value={player.name}
+										onChange={e => patch({ name: e.target.value })}
+									/>
+								</label>
+								<label className="ns-field">
+									Zeit in
+									<select
+										value={player.timeUnit ?? 's'}
+										onChange={e => patch({ timeUnit: e.target.value as 's' | 'ms' })}
+									>
+										<option value="s">Sekunden</option>
+										<option value="ms">Millisekunden</option>
+									</select>
+								</label>
+								{ID_FIELDS.map(({ key, label }) => {
+									const value = String(player[key] ?? '');
+									const set = (id: string): void => patch({ [key]: id });
+									return (
+										<div
+											key={key}
+											className="ns-field"
+										>
+											{label}
+											<div className="ns-pick">
+												<input
+													value={value}
+													placeholder="kein Datenpunkt"
+													onChange={e => set(e.target.value)}
+												/>
+												<button
+													type="button"
+													onClick={() => onPick(value, set)}
+												>
+													…
+												</button>
+											</div>
+										</div>
+									);
+								})}
+							</div>
+						</>
+					)}
+				</div>
+			</div>
+		</div>
+	);
+}

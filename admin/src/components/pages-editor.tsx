@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import type Connection from '@iobroker/adapter-react/Connection';
 import type { RoomConfig } from '../../../src/lib/floorplan';
 import {
 	iconOf,
@@ -13,11 +14,13 @@ import {
 	type DeparturesConfig,
 	type TrashConfig,
 	DEMO_ENERGY_PAGE,
+	DEMO_MUSIC_PAGE,
 	DEMO_NETWORK_PAGE,
 	DEMO_SCREEN_PAGE,
 	DEMO_SHUTTERS_PAGE,
 	DEMO_WALLBOX_PAGE,
 } from '../../../src/lib/pages';
+import MusicEditor from './music-editor';
 import NetworkEditor from './network-editor';
 import PowerEditor from './power-editor';
 import ScreenEditor from './screen-editor';
@@ -53,6 +56,7 @@ interface Props {
 	focusId?: string;
 	/** the demo datapoints exist (dev-server): offer the demo pages */
 	demo?: boolean;
+	socket: Connection;
 	/** passwords of the guest networks, the encrypted setting */
 	secrets?: string;
 	/** changes pages and passwords together */
@@ -74,10 +78,11 @@ const TYPE_INFO: Record<PageType, { label: string; sub: string; kind: string }> 
 	shutters: { label: 'Rollos', sub: 'alle Rollos, Filter, ▲ ▼', kind: 'Rolloseite' },
 	screen: { label: 'Leinwand', sub: 'Hoch, Runter, Kino-Szene', kind: 'Leinwandseite' },
 	network: { label: 'Netzwerk', sub: 'Speed, Geräte, Gast-WLAN-QR', kind: 'Netzwerkseite' },
+	music: { label: 'Musik', sub: 'Alexa, Spotify oder frei', kind: 'Musikseite' },
 };
 
 /** page types of the design that do not exist yet */
-const SOON: { label: string; sub: string }[] = [{ label: 'Musik', sub: 'Spotify / Alexa' }];
+const SOON: { label: string; sub: string }[] = [];
 
 const ICON_LABELS: Record<PageIcon, string> = {
 	bin: 'Tonne',
@@ -653,13 +658,15 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 				? (entry.departures?.source ?? 'dbtimetables')
 				: entry.type === 'energy' || entry.type === 'wallbox'
 					? TYPE_INFO[entry.type].label
-					: entry.type === 'network'
-						? entry.network?.ssid || 'Netzwerk'
-						: entry.type === 'screen'
-							? entry.screen?.room || 'Leinwand'
-							: entry.type === 'shutters'
-								? `${(entry.shutters?.items ?? []).length} Rollos`
-								: `${(entry.tiles ?? []).length} von 6 Kacheln`;
+					: entry.type === 'music'
+						? `${(entry.music?.players ?? []).length} Player`
+						: entry.type === 'network'
+							? entry.network?.ssid || 'Netzwerk'
+							: entry.type === 'screen'
+								? entry.screen?.room || 'Leinwand'
+								: entry.type === 'shutters'
+									? `${(entry.shutters?.items ?? []).length} Rollos`
+									: `${(entry.tiles ?? []).length} von 6 Kacheln`;
 
 	if (designing && page && (page.type === 'energy' || page.type === 'wallbox')) {
 		return (
@@ -668,6 +675,18 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 				onPatch={patch}
 				onBack={() => setDesigning(false)}
 				onPick={onPick}
+			/>
+		);
+	}
+
+	if (designing && page?.type === 'music') {
+		return (
+			<MusicEditor
+				page={page}
+				onPatch={patch}
+				onBack={() => setDesigning(false)}
+				onPick={onPick}
+				socket={props.socket}
 			/>
 		);
 	}
@@ -721,7 +740,7 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 				title={page.name}
 				chipText=""
 				tiles={normalizeTiles(page.tiles ?? [])}
-				screenPages={pages.filter(entry => entry.type === 'screen')}
+				linkPages={pages}
 				onTiles={next => patch({ tiles: next })}
 				onPick={onPick}
 				backLabel="← Seiten"
@@ -1016,6 +1035,16 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 						onClick={() => addDemo(DEMO_NETWORK_PAGE)}
 					>
 						＋ Demo: Netzwerk
+					</button>
+				)}
+				{props.demo && (
+					<button
+						type="button"
+						className="ns-btn"
+						title="Dev-Server: Seite mit Demo-Datenpunkten"
+						onClick={() => addDemo(DEMO_MUSIC_PAGE)}
+					>
+						＋ Demo: Musik
 					</button>
 				)}
 			</div>

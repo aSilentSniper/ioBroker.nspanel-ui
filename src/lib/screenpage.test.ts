@@ -27,6 +27,13 @@ const up = (): boolean => false;
 const page = buildScreenPage('LEINWAND', CONFIG, up);
 
 describe('screen page', () => {
+	it('gives a linked music tile the state of the first player', () => {
+		const pages: PageConfig[] = [
+			{ id: 'm', name: 'M', type: 'music', music: { players: [{ name: 'A', playingId: 'p' }] } },
+		];
+		expect(linkScreenTiles([{ type: 'music', pageId: 'm' }], pages)[0]).to.include({ id: 'p' });
+	});
+
 	it('gives a linked tile the datapoint of its page', () => {
 		const pages: PageConfig[] = [{ id: 'kino', name: 'L', type: 'screen', screen: { stateId: 's', invert: true } }];
 		const [linked, plain, gone] = linkScreenTiles(

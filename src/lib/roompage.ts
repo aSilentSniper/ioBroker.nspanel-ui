@@ -290,7 +290,7 @@ export function buildTile(tile: RoomTileConfig, get: (id: string) => Value): Pag
 			return {
 				...base,
 				big: playing ? 'SPIELT' : 'AUS',
-				sub: playing ? 'Tippen: Pause' : 'Tippen: Play',
+				sub: tile.pageId ? 'Tippen: Steuerung' : playing ? 'Tippen: Pause' : 'Tippen: Play',
 				buttons: 0,
 			};
 		}

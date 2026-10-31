@@ -243,7 +243,7 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 				title={room.name}
 				chipText={[room.tempId ? '21,5°' : '', room.humId ? '48 %' : ''].filter(part => part !== '').join('  ')}
 				tiles={tilesOf(room)}
-				screenPages={(props.pages ?? []).filter(page => page.type === 'screen')}
+				linkPages={props.pages ?? []}
 				onTiles={next => onChange(patchRoom(rooms, selected.room, { tiles: next }))}
 				onPick={onPick}
 				backLabel="← Grundriss"

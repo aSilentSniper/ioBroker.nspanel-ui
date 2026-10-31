@@ -2,9 +2,9 @@
 
 export interface DemoState {
 	name: string;
-	type: 'boolean' | 'number';
+	type: 'boolean' | 'number' | 'string';
 	role: string;
-	def: boolean | number;
+	def: boolean | number | string;
 }
 
 /** shutters of the demo page: name, group, datapoint, start position */
@@ -33,6 +33,15 @@ export const DEMO_STATES: DemoState[] = [
 	{ name: 'musik', type: 'boolean', role: 'switch', def: true },
 	{ name: 'leinwand', type: 'boolean', role: 'switch', def: false },
 	{ name: 'leinwand_stopp', type: 'boolean', role: 'button', def: false },
+	{ name: 'musik_titel', type: 'string', role: 'media.title', def: 'Songtitel' },
+	{ name: 'musik_interpret', type: 'string', role: 'media.artist', def: 'Interpret' },
+	{ name: 'musik_album', type: 'string', role: 'media.album', def: 'Album' },
+	{ name: 'musik_position', type: 'number', role: 'media.elapsed', def: 0 },
+	{ name: 'musik_dauer', type: 'number', role: 'media.duration', def: 221 },
+	{ name: 'musik_laut1', type: 'number', role: 'level.volume', def: 35 },
+	{ name: 'musik_laut2', type: 'number', role: 'level.volume', def: 20 },
+	{ name: 'musik_weiter', type: 'boolean', role: 'button', def: false },
+	{ name: 'musik_zurueck', type: 'boolean', role: 'button', def: false },
 	{ name: 'net_online', type: 'boolean', role: 'indicator.reachable', def: true },
 	{ name: 'net_seit', type: 'number', role: 'value', def: 1036800 },
 	{ name: 'net_down', type: 'number', role: 'value', def: 248 },

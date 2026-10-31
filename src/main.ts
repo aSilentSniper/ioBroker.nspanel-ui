@@ -187,7 +187,25 @@ class NspanelUi extends utils.Adapter {
 		};
 		await animate();
 		this.demoTimer = this.setInterval(() => void animate(), 10000);
-		this.demoShutters = this.setInterval(() => void this.moveDemoShutters(), 1000);
+		this.demoShutters = this.setInterval(() => {
+			void this.moveDemoShutters();
+			void this.playDemoMusic();
+		}, 1000);
+	}
+
+	/** The demo song runs on while it plays; next and back start it again. */
+	private async playDemoMusic(): Promise<void> {
+		const value = async (name: string): Promise<ioBroker.StateValue | undefined> =>
+			(await this.getStateAsync(`demo.${name}`))?.val;
+		const length = Number(await value('musik_dauer'));
+		const position = Number(await value('musik_position'));
+		const skip = (await value('musik_weiter')) === true || (await value('musik_zurueck')) === true;
+		const next = (await value('musik')) === true ? position + 1 : position;
+		await this.setStateChangedAsync('demo.musik_position', skip || next >= length ? 0 : next, true);
+		if (skip) {
+			await this.setStateAsync('demo.musik_weiter', false, true);
+			await this.setStateAsync('demo.musik_zurueck', false, true);
+		}
 	}
 
 	/** The demo shutters drive to their target and stop when asked to. */

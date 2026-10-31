@@ -335,6 +335,7 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 			rooms={rooms.rooms}
 			focusId={pageFocus}
 			demo={demo}
+			socket={props.socket}
 			secrets={stored.wifiPasswords ?? ''}
 			onSecrets={(next, secrets) =>
 				onChangeMany([

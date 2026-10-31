@@ -14,8 +14,8 @@ interface Props {
 	tiles: (RoomTileConfig & { slot: number })[];
 	onTiles: (tiles: RoomTileConfig[]) => void;
 	onPick: (current: string, apply: (id: string) => void) => void;
-	/** screen pages a screen tile can open */
-	screenPages?: { id: string; name: string }[];
+	/** pages a tile can open */
+	linkPages?: { id: string; name: string; type: string }[];
 	/** label of the back button */
 	backLabel: string;
 	onBack: () => void;
@@ -71,6 +71,8 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 		tiles.find(entry => entry.slot === place);
 	const tile = tileAt(slot);
 
+	const linkable = (type: TileType): { id: string; name: string }[] =>
+		(props.linkPages ?? []).filter(page => page.type === type);
 	const setTiles = (next: RoomTileConfig[]): void => props.onTiles(next);
 	const patchTile = (patch: Partial<RoomTileConfig>): void =>
 		setTiles(tiles.map(entry => (entry.slot === slot ? { ...entry, ...patch } : entry)));
@@ -393,7 +395,7 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 								</select>
 								<small>{HINTS[tile.type]}</small>
 							</label>
-							{tile.type === 'screen' && (
+							{(tile.type === 'screen' || tile.type === 'music') && (
 								<label className="ns-field">
 									Öffnet die Seite
 									<select
@@ -401,7 +403,7 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 										onChange={e => patchTile({ pageId: e.target.value || undefined })}
 									>
 										<option value="">keine (nur umschalten)</option>
-										{(props.screenPages ?? []).map(page => (
+										{linkable(tile.type).map(page => (
 											<option
 												key={page.id}
 												value={page.id}
@@ -410,8 +412,8 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 											</option>
 										))}
 									</select>
-									{!(props.screenPages ?? []).length && (
-										<small>Noch keine Leinwand-Seite angelegt (unter Seiten).</small>
+									{linkable(tile.type).length === 0 && (
+										<small>Noch keine passende Seite angelegt (unter Seiten).</small>
 									)}
 								</label>
 							)}

@@ -19,6 +19,13 @@ describe('pages', () => {
 		expect(iconOf(pages[0])).to.equal('wifi');
 	});
 
+	it('keeps the players of a music page and shows the note symbol', () => {
+		const players = [{ name: 'Bad', titleId: 'a.b' }];
+		const { pages } = parsePages(JSON.stringify([{ id: 'm', name: 'M', type: 'music', music: { players } }]));
+		expect(pages[0].music?.players).to.deep.equal(players);
+		expect(iconOf(pages[0])).to.equal('note');
+	});
+
 	it('keeps the settings of a screen page', () => {
 		const screen = { stateId: 'a.b', scene: [{ id: 'c', value: 1 }] };
 		const { pages } = parsePages(JSON.stringify([{ id: 'l', name: 'L', type: 'screen', screen }]));

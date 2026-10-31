@@ -84,7 +84,12 @@ function statusText(config: ScreenConfig | undefined, get: (id: string) => State
  */
 export function linkScreenTiles(tiles: RoomTileConfig[], pages: PageConfig[]): RoomTileConfig[] {
 	return tiles.map(tile => {
-		const page = tile.pageId ? pages.find(entry => entry.id === tile.pageId && entry.type === 'screen') : undefined;
+		const page = tile.pageId
+			? pages.find(entry => entry.id === tile.pageId && entry.type === tile.type)
+			: undefined;
+		if (page?.type === 'music') {
+			return { ...tile, id: page.music?.players?.[0]?.playingId };
+		}
 		return page ? { ...tile, id: page.screen?.stateId, invert: page.screen?.invert } : tile;
 	});
 }

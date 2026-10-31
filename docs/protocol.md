@@ -214,6 +214,13 @@ Netzwerk-Seite: Kopfzeile `rm~hdr~<titel>~`.
 - `nw~z~<netz>~<text>~<hinweis>`: helles Feld für den großen QR-Code.
 - `nw~r~<x>~<y>~<punkt>~<anzahl>~<bits>`: eine Zeile des QR-Codes. x, y und anzahl dreistellig, damit die Bits ab Zeichen 19 stehen (von 0 gezählt).
 
+Musik-Seite: Kopfzeile `rm~hdr~<titel>~`.
+
+- `mu~t~<titel>~<interpret · album>~<schrift>`: obere Zeilen. Lange Titel bekommen die kleinere Schrift.
+- `mu~p~<prozent>~<position>~<länge>`: Fortschritt.
+- `mu~b~<spielt>`: Knöpfe zurück, Play oder Pause, weiter.
+- `mu~s~<namen, mit | getrennt>~<aktiv>~<lautstärke>`: Player und Lautstärke.
+
 `fp~hdr` zeichnet zusätzlich den Menü-Knopf (x 420..464, y 16..48); Tippen bei x ≥ 408 im Kopf öffnet das Menü.
 
 ## Abfahrtstafel
