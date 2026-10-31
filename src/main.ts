@@ -5,7 +5,7 @@
 import { join } from 'node:path';
 import * as utils from '@iobroker/adapter-core';
 import { connect, type MqttClient } from 'mqtt';
-import { DEMO_STATES, demoValues, isDevServer } from './lib/demo';
+import { DEMO_SHUTTERS, demoShutterStep, DEMO_STATES, demoValues, isDevServer } from './lib/demo';
 import { DEVICE_COUNT } from './lib/device';
 import { PanelRuntime } from './lib/panel-runtime';
 import { panelPath, panelProblems, panelsOf, settingsFor } from './lib/panelconfig';
@@ -19,6 +19,7 @@ class NspanelUi extends utils.Adapter {
 	/** running in the dev-server: demo datapoints and demo pages */
 	private dev = false;
 	private demoTimer: ioBroker.Interval | undefined;
+	private demoShutters: ioBroker.Interval | undefined;
 	private mqtt: MqttClient | undefined;
 	private runtimes: PanelRuntime[] = [];
 	private heartbeat: ioBroker.Interval | undefined;
@@ -69,9 +70,7 @@ class NspanelUi extends utils.Adapter {
 							adapter: this,
 							dev: this.dev,
 							values: this.values,
-							publish: async (topic, payload) => {
-								await this.mqtt?.publishAsync(topic, payload);
-							},
+							publish: (topic, payload) => this.publish(topic, payload),
 						},
 						panel,
 						settingsFor(this.config, panel),
@@ -112,6 +111,20 @@ class NspanelUi extends utils.Adapter {
 					await this.delObjectAsync(name);
 				}
 			}
+		}
+	}
+
+	/**
+	 * Publishes a message; timers call this too, so a lost connection must not end the adapter.
+	 *
+	 * @param topic MQTT topic
+	 * @param payload MQTT payload
+	 */
+	private async publish(topic: string, payload: string): Promise<void> {
+		try {
+			await this.mqtt?.publishAsync(topic, payload);
+		} catch (error) {
+			this.log.warn(`MQTT: ${topic} not sent: ${(error as Error).message}`);
 		}
 	}
 
@@ -174,6 +187,21 @@ class NspanelUi extends utils.Adapter {
 		};
 		await animate();
 		this.demoTimer = this.setInterval(() => void animate(), 10000);
+		this.demoShutters = this.setInterval(() => void this.moveDemoShutters(), 1000);
+	}
+
+	/** The demo shutters drive to their target and stop when asked to. */
+	private async moveDemoShutters(): Promise<void> {
+		for (const [, , name] of DEMO_SHUTTERS) {
+			const level = Number((await this.getStateAsync(`demo.${name}`))?.val ?? 0);
+			let target = Number((await this.getStateAsync(`demo.${name}_soll`))?.val ?? level);
+			if ((await this.getStateAsync(`demo.${name}_stopp`))?.val === true) {
+				target = level;
+				await this.setStateAsync(`demo.${name}_soll`, target, true);
+				await this.setStateAsync(`demo.${name}_stopp`, false, true);
+			}
+			await this.setStateChangedAsync(`demo.${name}`, demoShutterStep(level, target), true);
+		}
 	}
 
 	/**
@@ -226,7 +254,7 @@ class NspanelUi extends utils.Adapter {
 		const base = `http://${host}:${this.updates.port}`;
 		const command =
 			what === 'tft' ? tftCommand(runtime.entry.topic, base) : driverCommand(runtime.entry.topic, base);
-		await runtime.setStatus({ flash: 'startet' });
+		await runtime.updateStarted(what);
 		this.log.info(`Update of "${runtime.entry.name}": ${command.payload}`);
 		await runtime.sendOnce(command.topic, command.payload);
 	}
@@ -243,6 +271,9 @@ class NspanelUi extends utils.Adapter {
 			}
 			if (this.demoTimer) {
 				this.clearInterval(this.demoTimer);
+			}
+			if (this.demoShutters) {
+				this.clearInterval(this.demoShutters);
 			}
 			for (const runtime of this.runtimes) {
 				runtime.stop();

@@ -1,9 +1,10 @@
 /* eslint-disable jsdoc/require-jsdoc -- self-explanatory types */
 // Own pages of the panel (besides the floor plan and the room pages): tile pages and special pages.
+import { DEMO_SHUTTERS } from './demo';
 import { MAX_ROOM_TILES, TILE_TYPES, type RoomTileConfig } from './floorplan';
 
 /** what a page shows: a free grid of tiles, or a special page */
-export const PAGE_TYPES = ['tiles', 'trash', 'departures', 'energy', 'wallbox'] as const;
+export const PAGE_TYPES = ['tiles', 'trash', 'departures', 'energy', 'wallbox', 'shutters'] as const;
 export type PageType = (typeof PAGE_TYPES)[number];
 
 export interface DeparturesConfig {
@@ -78,6 +79,24 @@ export interface WallboxConfig {
 	enableId?: string;
 }
 
+export interface ShutterConfig {
+	name: string;
+	/** name in the filter bar, e.g. EG */
+	group?: string;
+	/** position 0..100, 100 = open */
+	levelId: string;
+	/** own datapoint to drive to a position, default levelId */
+	setId?: string;
+	/** set to true to stop; without it there is no stop button */
+	stopId?: string;
+	/** the datapoint counts the other way round: 100 = closed */
+	invert?: boolean;
+}
+
+export interface ShuttersConfig {
+	items?: ShutterConfig[];
+}
+
 /** symbols of the menu tiles (pictures on the panel, in this order) */
 export const PAGE_ICONS = ['bin', 'car', 'bolt', 'wifi', 'train', 'note', 'grid'] as const;
 export type PageIcon = (typeof PAGE_ICONS)[number];
@@ -113,6 +132,8 @@ export interface PageConfig {
 	energy?: EnergyConfig;
 	/** settings of the wallbox page */
 	wallbox?: WallboxConfig;
+	/** settings of the shutter page */
+	shutters?: ShuttersConfig;
 }
 
 /** pages of a new installation */
@@ -165,6 +186,21 @@ export const DEMO_WALLBOX_PAGE: PageConfig = {
 		energyId: 'nspanel-ui.0.demo.wallbox_kwh',
 		durationId: 'nspanel-ui.0.demo.wallbox_minuten',
 		enableId: 'nspanel-ui.0.demo.wallbox_laden',
+	},
+};
+
+export const DEMO_SHUTTERS_PAGE: PageConfig = {
+	id: 'rollos',
+	name: 'ROLLOS',
+	type: 'shutters',
+	shutters: {
+		items: DEMO_SHUTTERS.map(([name, group, state]) => ({
+			name,
+			group,
+			levelId: `nspanel-ui.0.demo.${state}`,
+			setId: `nspanel-ui.0.demo.${state}_soll`,
+			stopId: `nspanel-ui.0.demo.${state}_stopp`,
+		})),
 	},
 };
 
@@ -223,6 +259,9 @@ export function parsePages(json: string, dev = false): { pages: PageConfig[]; er
 			}
 			if (page.type === 'energy') {
 				parsed.energy = { ...page.energy };
+			}
+			if (page.type === 'shutters') {
+				parsed.shutters = { items: Array.isArray(page.shutters?.items) ? page.shutters.items : [] };
 			}
 			if (page.type === 'wallbox') {
 				parsed.wallbox = { ...page.wallbox };

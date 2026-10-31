@@ -10,6 +10,7 @@ import {
 	type PanelEntry,
 	type PanelGroup,
 } from '../../../src/lib/panelconfig';
+import { updateProgress } from '../../../src/lib/device';
 import { isOlder } from '../../../src/lib/protocol';
 
 interface PanelsEditorProps {
@@ -120,18 +121,19 @@ export default function PanelsEditor(props: PanelsEditorProps): React.JSX.Elemen
 		if (!window.confirm(`${label} von „${selected.name}“ aktualisieren? ${warning}`)) {
 			return;
 		}
-		setMessage('Update wird gestartet …');
+		setMessage('');
 		const answer = await ask('update', { panel: selected.id, what });
 		setMessage(
 			!answer
 				? 'Keine Antwort: Läuft der Adapter? Neue Panels vorher speichern.'
 				: answer.error
 					? `Fehler: ${answer.error}`
-					: 'Update läuft.',
+					: '',
 		);
 	};
 
 	const shown = status[selected.id] ?? {};
+	const progress = updateProgress(shown.flash);
 	// the serial bridge: the simulator takes its HMI from the Nextion Editor
 	const simulator = String(shown.driver ?? '').startsWith('bridge-');
 	const version = (have: string | number | boolean | null | undefined): string =>
@@ -225,17 +227,7 @@ export default function PanelsEditor(props: PanelsEditorProps): React.JSX.Elemen
 								</option>
 							))}
 						</select>
-						<small>Hier startet das Panel, und hierhin geht es nach dem Bildschirmschoner zurück.</small>
-					</label>
-					<label className="ns-field">
-						Zurück zur Startseite nach (Sekunden)
-						<input
-							type="number"
-							min={0}
-							value={selected.homeAfter}
-							onChange={e => edit({ homeAfter: Number(e.target.value) })}
-						/>
-						<small>ohne Berührung, 0 = nie</small>
+						<small>Hier startet das Panel. Die Zeiten dazu stehen unter Anzeige.</small>
 					</label>
 				</div>
 			</div>
@@ -325,15 +317,32 @@ export default function PanelsEditor(props: PanelsEditorProps): React.JSX.Elemen
 								</button>
 							</td>
 						</tr>
-						{!!shown.flash && (
-							<tr>
-								<th>Update</th>
-								<td colSpan={2}>{String(shown.flash)}</td>
-							</tr>
-						)}
 					</tbody>
 				</table>
-				{message && <p className="ns-hint">{message}</p>}
+				{progress && (
+					<div
+						className={`ns-progress ${progress.state}`}
+						role="progressbar"
+						aria-label={progress.label}
+						aria-valuenow={progress.percent}
+					>
+						<div>
+							<span>{progress.label}</span>
+							{progress.state === 'running' && progress.percent !== undefined && (
+								<b>{progress.percent} %</b>
+							)}
+						</div>
+						{progress.state !== 'error' && (
+							<i>
+								<u
+									className={progress.percent === undefined ? 'waiting' : ''}
+									style={{ width: `${progress.percent ?? 30}%` }}
+								/>
+							</i>
+						)}
+					</div>
+				)}
+				{message && <p className="ns-warn">{message}</p>}
 			</div>
 
 			<div className="ns-card">

@@ -120,6 +120,7 @@ function readEntry(entry: Record<string, unknown>): Reading | undefined {
  * Badge color for a product or line name.
  *
  * @param product category, product key or line name
+ * @param line
  */
 export function productColor(product: string, line = ''): number {
 	// the product first, then the line name ("S5", "RE 5") when the product is missing or unknown
@@ -231,6 +232,24 @@ export function departuresStatus(
  */
 export function departuresHeaderMessage(page: DeparturesPage): string {
 	return `rm~hdr~${clean(page.title)}~${clean(page.chip)}`;
+}
+
+/** place of the minutes in a row message, everything else stays when only the time runs on */
+const WHEN_FIELD = 8;
+
+/**
+ * A smaller message when only the minutes of a row changed: the row stays, only the cell is drawn again.
+ *
+ * @param before message of the row so far
+ * @param after new message of the row
+ */
+export function departureChange(before: string, after: string): string | undefined {
+	const [old, next] = [before.split('~'), after.split('~')];
+	if (old[1] !== 'r' || next[1] !== 'r' || old.length !== next.length) {
+		return undefined;
+	}
+	const same = next.every((field, i) => i === WHEN_FIELD || field === old[i]);
+	return same ? `ab~w~${next[2]}~${next[WHEN_FIELD]}~${next[next.length - 1]}` : undefined;
 }
 
 /**

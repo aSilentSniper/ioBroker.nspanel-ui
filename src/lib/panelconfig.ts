@@ -8,7 +8,17 @@ export const PANEL_GROUPS = {
 	pages: { label: 'Seiten', keys: ['pages'] },
 	display: {
 		label: 'Anzeige',
-		keys: ['accent', 'saverTimeout', 'dimActive', 'dimSaver', 'nightOff', 'nightFrom', 'nightTo', 'nightWake'],
+		keys: [
+			'accent',
+			'saverTimeout',
+			'homeAfter',
+			'dimActive',
+			'dimSaver',
+			'nightOff',
+			'nightFrom',
+			'nightTo',
+			'nightWake',
+		],
 	},
 	weather: {
 		label: 'Wetter',
@@ -41,8 +51,8 @@ export interface PanelEntry {
 	topic: string;
 	/** where the panel starts: "plan", "menu" or "page:<id>" */
 	startPage: string;
-	/** back to the start page after that many seconds without touch, 0 = never */
-	homeAfter: number;
+	/** from before this moved to the display settings, read as long as those have no value */
+	homeAfter?: number;
 	/** relay a button switches: none, 1 or 2 */
 	button1Target: string;
 	button2Target: string;
@@ -72,7 +82,6 @@ function entryOf(data: Partial<PanelEntry> & { id: string }): PanelEntry {
 		name: data.id,
 		topic: '',
 		startPage: 'plan',
-		homeAfter: 0,
 		button1Target: 'none',
 		button2Target: 'none',
 		button1Gesture: 'single',

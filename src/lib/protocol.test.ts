@@ -3,6 +3,7 @@ import {
 	clean,
 	dimMessage,
 	hexToRgb565,
+	nextBatch,
 	normalizeAccent,
 	onAccentColor,
 	pageMessage,
@@ -35,6 +36,20 @@ describe('protocol', () => {
 		expect(normalizeAccent(' #00ff88 ')).to.equal('#00FF88');
 		expect(normalizeAccent('rot')).to.equal('#FF6B2C');
 		expect(normalizeAccent(undefined)).to.equal('#FF6B2C');
+	});
+
+	it('splits long messages into several payloads and keeps the order', () => {
+		const messages = Array.from({ length: 40 }, (_, i) => `ab~r~${i}~${'x'.repeat(40)}`);
+		const { batch, rest } = nextBatch(messages);
+		expect(sendPayload(batch).length).to.be.at.most(900);
+		expect(batch.length).to.be.greaterThan(1);
+		expect([...batch, ...rest]).to.deep.equal(messages);
+		expect(nextBatch(['a'])).to.deep.equal({ batch: ['a'], rest: [] });
+		expect(nextBatch(['y'.repeat(2000), 'b']).batch).to.have.length(1);
+	});
+
+	it('reads a damaged message the panel reports', () => {
+		expect(parseEvent('bad~b')).to.deep.equal({ type: 'bad', command: 'b' });
 	});
 
 	it('replaces separators in user text', () => {

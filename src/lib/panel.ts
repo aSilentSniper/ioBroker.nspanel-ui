@@ -3,6 +3,7 @@ import { floorNames, floorOf, floorplanMessages, headerMessage, hitTest, tabAt, 
 import {
 	clean,
 	dimMessage,
+	nextBatch,
 	pageMessage,
 	parseEvent,
 	parseResult,
@@ -18,8 +19,17 @@ import {
 	type RoomPage,
 	type TilePart,
 } from './roompage';
-import { departuresHeaderMessage, departuresMessages, type DeparturesPage } from './departurepage';
+import { departureChange, departuresHeaderMessage, departuresMessages, type DeparturesPage } from './departurepage';
 import { boxesHeaderMessage, boxesMessages, type BoxesPage } from './powerpage';
+import {
+	nextShutterPage,
+	shuttersHeaderMessage,
+	shuttersMessages,
+	shutterTapAt,
+	type ShutterCommand,
+	type ShuttersPage,
+	type ShutterView,
+} from './shutterpage';
 import { trashHeaderMessage, trashMessages, trashTapAt, type TrashPage } from './trashpage';
 import { weatherMessages, type WeatherView } from './weather';
 
@@ -45,6 +55,9 @@ export interface MenuEntry {
 	attention: boolean;
 }
 
+/** gives the broker time to forward one message before the next one replaces it */
+const SEND_GAP_MS = 100;
+
 /** tiles per menu page */
 const MENU_TILES = 6;
 
@@ -53,9 +66,14 @@ export type PageView =
 	| { kind: 'tiles'; page: RoomPage }
 	| { kind: 'trash'; page: TrashPage }
 	| { kind: 'departures'; page: DeparturesPage }
-	| { kind: 'boxes'; page: BoxesPage };
+	| { kind: 'boxes'; page: BoxesPage }
+	| { kind: 'shutters'; page: ShuttersPage };
 /** what was done on an own page */
-export type PageAction = { kind: 'tile'; slot: number; part: TilePart } | { kind: 'done' } | { kind: 'button' };
+export type PageAction =
+	| { kind: 'tile'; slot: number; part: TilePart }
+	| { kind: 'done' }
+	| { kind: 'button' }
+	| { kind: 'shutters'; items: number[]; command: ShutterCommand };
 
 /** menu button in the header of the floor plan (screen coordinates) */
 const MENU_BUTTON = { x: 408, width: 72, height: 56 };
@@ -96,6 +114,8 @@ export interface PanelOptions {
 	accent?: string;
 	/** where the panel starts and comes back to: "plan", "menu" or "page:<id>" */
 	startPage?: string;
+	/** milliseconds between two MQTT messages to the panel */
+	sendGap?: number;
 	/** the panel said hello: versions of its display software */
 	onHello?: (tftVersion: string, model: string) => void;
 	log?: {
@@ -119,6 +139,8 @@ export class Panel {
 	private ownPage = '';
 	/** page of the menu that is shown */
 	private menuPage = 0;
+	/** filter and page of the shutter page */
+	private shutters: ShutterView = { filter: 0, page: 0 };
 	/** where the back arrow of an own page leads */
 	private backTo: 'plan' | 'menu' = 'plan';
 	/** night: the backlight is off, a touch wakes the panel only for a while */
@@ -246,6 +268,16 @@ export class Panel {
 					await this.sendPage();
 				}
 				break;
+			case 'bad':
+				// the driver asks for the model with "connect"; the display does not know that one, it is no damage
+				if (event.command === 'connect') {
+					break;
+				}
+				this.options.log?.warn(`Panel got a damaged message (${event.command}), redrawing`);
+				if (this.sendPageAllowed()) {
+					await this.sendPage();
+				}
+				break;
 			case 'wake':
 				if (this.page === 'saver' && !this.sleeping) {
 					this.openStart();
@@ -352,6 +384,7 @@ export class Panel {
 		this.ownPage = id;
 		this.backTo = from;
 		this.page = 'page';
+		this.shutters = { filter: 0, page: 0 };
 	}
 
 	/** entries of the shown menu page, with a tile each (for hit testing) */
@@ -426,6 +459,22 @@ export class Panel {
 				await this.sendPage();
 			} else if (tap?.kind === 'tile') {
 				this.options.onPageAction?.(this.ownPage, { kind: 'tile', slot: tap.slot, part: tap.part });
+			}
+			return;
+		}
+		if (view.kind === 'shutters') {
+			const tap = shutterTapAt(view.page, this.shutters, x, y);
+			if (tap?.kind === 'back') {
+				this.page = this.backTo;
+				await this.sendPage();
+			} else if (tap?.kind === 'next') {
+				this.shutters = nextShutterPage(view.page, this.shutters);
+				await this.sendPage();
+			} else if (tap?.kind === 'filter' && tap.filter !== this.shutters.filter) {
+				this.shutters = { filter: tap.filter, page: 0 };
+				await this.sendPage();
+			} else if (tap?.kind === 'command') {
+				this.options.onPageAction?.(this.ownPage, { kind: 'shutters', items: tap.items, command: tap.command });
 			}
 			return;
 		}
@@ -597,6 +646,8 @@ export class Panel {
 				return boxesHeaderMessage(view.page);
 			case 'departures':
 				return departuresHeaderMessage(view.page);
+			case 'shutters':
+				return shuttersHeaderMessage(view.page, this.shutters);
 			default:
 				return trashHeaderMessage(view.page);
 		}
@@ -615,6 +666,8 @@ export class Panel {
 				return boxesMessages(view.page);
 			case 'departures':
 				return departuresMessages(view.page);
+			case 'shutters':
+				return shuttersMessages(view.page, this.shutters);
 			default:
 				return trashMessages(view.page);
 		}
@@ -629,6 +682,7 @@ export class Panel {
 	 * @param content messages of the screen below the header
 	 * @param diffable the messages draw their own background, so single ones can be sent alone
 	 * @param startsGroup
+	 * @param shorten a smaller message for a change, if there is one
 	 */
 	private async sendScreen(
 		key: string,
@@ -636,6 +690,7 @@ export class Panel {
 		content: string[],
 		diffable: boolean,
 		startsGroup?: (message: string) => boolean,
+		shorten?: (before: string, after: string) => string | undefined,
 	): Promise<void> {
 		const last = this.shown;
 		this.shown = { key, messages: content };
@@ -661,7 +716,11 @@ export class Panel {
 					changed.push('fp~done');
 				}
 			} else {
-				changed = content.filter((message, i) => message !== last.messages[i] && message !== 'fp~clr');
+				changed = content.flatMap((message, i) =>
+					message === last.messages[i] || message === 'fp~clr'
+						? []
+						: [shorten?.(last.messages[i], message) ?? message],
+				);
 			}
 			if (changed.length > 0) {
 				await this.send(changed);
@@ -685,6 +744,8 @@ export class Panel {
 					view.kind === 'tiles' ? [this.ownPageHeader(view)] : [],
 					this.ownPageContent(view),
 					true,
+					undefined,
+					view.kind === 'departures' ? departureChange : undefined,
 				);
 			}
 		}
@@ -720,11 +781,39 @@ export class Panel {
 		await this.send([timeMessage(new Date())]);
 	}
 
-	private async send(messages: string[]): Promise<void> {
-		try {
-			await this.options.publish(`cmnd/${this.options.topic}/NspSend`, sendPayload(messages));
-		} catch (error) {
-			this.options.log?.warn(`Sending to panel failed: ${(error as Error).message}`);
+	/** messages waiting for their turn, and the running send */
+	private pending: string[] = [];
+	private sending: Promise<void> | undefined;
+	private lastSent = 0;
+
+	/**
+	 * Sends messages. What comes in while a send runs goes out together with a gap: a broker that forwards the
+	 * current value of a state (the ioBroker mqtt adapter) would drop the first of two quick messages.
+	 *
+	 * @param messages messages in the order they should be sent
+	 */
+	private send(messages: string[]): Promise<void> {
+		this.pending.push(...messages);
+		this.sending ??= this.sendPending();
+		return this.sending;
+	}
+
+	private async sendPending(): Promise<void> {
+		const gap = this.options.sendGap ?? SEND_GAP_MS;
+		while (this.pending.length > 0) {
+			const wait = this.lastSent + gap - Date.now();
+			if (wait > 0) {
+				await new Promise(resolve => setTimeout(resolve, wait));
+			}
+			const { batch, rest } = nextBatch(this.pending);
+			this.pending = rest;
+			this.lastSent = Date.now();
+			try {
+				await this.options.publish(`cmnd/${this.options.topic}/NspSend`, sendPayload(batch));
+			} catch (error) {
+				this.options.log?.warn(`Sending to panel failed: ${(error as Error).message}`);
+			}
 		}
+		this.sending = undefined;
 	}
 }

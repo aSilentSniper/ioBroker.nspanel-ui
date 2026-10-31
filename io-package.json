@@ -90,6 +90,7 @@
 		"floors": ["EG", "OG"],
 		"planTitle": "HAUS",
 		"saverTimeout": 60,
+		"homeAfter": 0,
 		"dimActive": 100,
 		"dimSaver": 20,
 		"nightOff": false,

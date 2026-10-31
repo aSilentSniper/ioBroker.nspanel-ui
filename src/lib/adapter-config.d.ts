@@ -28,6 +28,8 @@ declare global {
 			planTitle: string;
 			/** seconds without touch until the screensaver, 0 = never */
 			saverTimeout: number;
+			/** seconds without touch until the panel returns to its start page, 0 = never */
+			homeAfter: number;
 			/** backlight in percent */
 			dimActive: number;
 			dimSaver: number;

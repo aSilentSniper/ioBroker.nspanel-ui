@@ -2,6 +2,14 @@ import { expect } from 'chai';
 import { DEFAULT_PAGES, parsePages, serializePages } from './pages';
 
 describe('pages', () => {
+	it('keeps the shutters of a shutter page', () => {
+		const items = [{ name: 'Bad', levelId: 'a.b' }];
+		const { pages } = parsePages(JSON.stringify([{ id: 'r', name: 'R', type: 'shutters', shutters: { items } }]));
+		expect(pages[0].shutters?.items).to.deep.equal(items);
+		const empty = parsePages(JSON.stringify([{ id: 'r', name: 'R', type: 'shutters' }]));
+		expect(empty.pages[0].shutters?.items).to.deep.equal([]);
+	});
+
 	it('gives the default pages for empty settings', () => {
 		expect(parsePages('').pages).to.equal(DEFAULT_PAGES);
 		expect(parsePages('[]').pages).to.deep.equal([]);

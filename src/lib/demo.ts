@@ -7,6 +7,18 @@ export interface DemoState {
 	def: boolean | number;
 }
 
+/** shutters of the demo page: name, group, datapoint, start position */
+export const DEMO_SHUTTERS: [string, string, string, number][] = [
+	['Wohnzimmer', 'EG', 'rollo_wohnen', 100],
+	['Küche', 'EG', 'rollo_kueche', 60],
+	['Schlafzimmer', 'OG', 'rollo_schlafen', 0],
+	['Büro', 'OG', 'rollo_buero', 35],
+	['Bad', 'OG', 'rollo_bad', 100],
+];
+
+/** percent a demo shutter moves per second */
+const DEMO_SHUTTER_SPEED = 5;
+
 /** datapoints to try everything without own devices: name, type, role, start value */
 export const DEMO_STATES: DemoState[] = [
 	{ name: 'licht', type: 'boolean', role: 'switch', def: false },
@@ -35,7 +47,22 @@ export const DEMO_STATES: DemoState[] = [
 	{ name: 'wallbox_verbunden', type: 'boolean', role: 'indicator', def: true },
 	{ name: 'wallbox_kwh', type: 'number', role: 'value.power.consumption', def: 12.8 },
 	{ name: 'wallbox_minuten', type: 'number', role: 'value', def: 102 },
+	...DEMO_SHUTTERS.flatMap(([, , name, level]): DemoState[] => [
+		{ name, type: 'number', role: 'level.blind', def: level },
+		{ name: `${name}_soll`, type: 'number', role: 'level.blind', def: level },
+		{ name: `${name}_stopp`, type: 'boolean', role: 'button', def: false },
+	]),
 ];
+
+/**
+ * One step of a demo shutter towards its target.
+ *
+ * @param level position now
+ * @param target position it drives to
+ */
+export function demoShutterStep(level: number, target: number): number {
+	return level + Math.max(-DEMO_SHUTTER_SPEED, Math.min(DEMO_SHUTTER_SPEED, target - level));
+}
 
 /**
  * Is the adapter running in the dev-server? (its controller lives in a ".dev-server" folder)

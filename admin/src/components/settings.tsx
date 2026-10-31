@@ -6,6 +6,7 @@ import { serializeRooms } from '../../../src/lib/editor-model';
 import { resolveWeather, WEATHER_DAYS, WEATHER_PRESETS } from '../../../src/lib/weather';
 import { parsePages, serializePages } from '../../../src/lib/pages';
 import {
+	GROUP_NAMES,
 	PANEL_GROUPS,
 	panelPath,
 	panelsOf,
@@ -86,11 +87,19 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 	const onChangeMany = (entries: [string, any][]): void =>
 		props.onChangeMany(routeChanges(panels, editing.id, entries));
 	const onChange = (attr: string, value: any): void => onChangeMany([[attr, value]]);
-	const setOwn = (group: PanelGroup, on: boolean): void =>
+	const setOwn = (group: PanelGroup, on: boolean): void => {
+		if (on === !!editing.own[group]) {
+			return;
+		}
+		const label = PANEL_GROUPS[group].label;
+		if (!on && !window.confirm(`Eigene Einstellungen „${label}“ von „${editing.name}“ verwerfen?`)) {
+			return;
+		}
 		props.onChange(
 			'panels',
 			panels.map(panel => (panel.id === editing.id ? withOwnGroup(stored, panel, group, on) : panel)),
 		);
+	};
 	const [section, setSection] = useState<Section>('plan');
 	const [floorIndex, setFloorIndex] = useState(0);
 	// the dev-server creates demo datapoints: then demo pages can be added
@@ -295,7 +304,7 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 		<div className="ns-card">
 			<h2>Grundriss</h2>
 			<p className="ns-hint">
-				So sieht die Seite auf dem Panel aus (440 × 240 px). Kacheln zeichnen, anklicken und rechts ihre
+				So sieht die Seite auf dem Panel aus (440 × 240 px). Kacheln zeichnen, anklicken und unten ihre
 				Datenpunkte festlegen.
 			</p>
 			{rooms.error && (
@@ -332,6 +341,9 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 	);
 
 	const accent = normalizeAccent(native.accent);
+	const homeAfter = Number(native.homeAfter ?? editing.homeAfter ?? 0);
+	const saverAfter = Number(native.saverTimeout ?? 0);
+	const homeNever = homeAfter > 0 && saverAfter > 0 && homeAfter >= saverAfter;
 
 	const display = (
 		<>
@@ -370,10 +382,29 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 				</div>
 			</div>
 			<div className="ns-card">
-				<h2>Bildschirmschoner</h2>
-				<p className="ns-hint">Uhr und Wetter, wenn niemand das Panel benutzt.</p>
+				<h2>Wenn niemand das Panel benutzt</h2>
+				<p className="ns-hint">
+					Beide Zeiten zählen ab der letzten Berührung. Der Rücksprung holt das Panel von einer Unterseite auf
+					die Startseite, das Display bleibt an. Der Schoner zeigt Uhr und Wetter, danach geht es zur
+					Startseite.
+				</p>
 				<div className="ns-grid">
-					{text('saverTimeout', 'Start nach (Sekunden)', '0 = nie', 'number')}
+					{text('saverTimeout', 'Bildschirmschoner nach (Sekunden)', '0 = nie', 'number')}
+					<label className="ns-field">
+						Zurück zur Startseite nach (Sekunden)
+						<input
+							type="number"
+							min={0}
+							value={homeAfter}
+							onChange={e => onChange('homeAfter', Number(e.target.value))}
+						/>
+						<small>0 = nie</small>
+						{homeNever && (
+							<small className="ns-warn">
+								⚠ Wirkt nicht: Der Schoner kommt vorher, danach geht es ohnehin zur Startseite.
+							</small>
+						)}
+					</label>
 					{text('dimActive', 'Helligkeit in Benutzung (%)', undefined, 'number')}
 					{text('dimSaver', 'Helligkeit im Schoner (%)', undefined, 'number')}
 				</div>
@@ -521,25 +552,46 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 		backup,
 	};
 
+	const ownAreas = (panel: PanelEntry): string[] =>
+		GROUP_NAMES.filter(name => panel.own[name]).map(name => PANEL_GROUPS[name].label);
+	// the marks in the navigation only say something with several panels
+	const navGroup = (key: Section): PanelGroup | undefined => (panels.length > 1 ? SECTION_GROUP[key] : undefined);
 	const group = SECTION_GROUP[section];
-	// with several panels every area says for whom the changes count
+	const sharedWith = panels.filter(panel => group && !panel.own[group]).map(panel => panel.name || panel.id);
+	// with several panels every area says for whom the changes count, and switches right there
 	const scope = group && panels.length > 1 && (
-		<div className="ns-scope">
-			<span>
-				{editing.own[group]
-					? `${PANEL_GROUPS[group].label}: eigene Einstellungen, gelten nur für „${editing.name}“.`
-					: `${PANEL_GROUPS[group].label}: gemeinsam, Änderungen gelten für alle Panels ohne eigene Einstellungen.`}
-			</span>
-			<button
-				type="button"
-				role="switch"
-				aria-checked={!!editing.own[group]}
-				aria-label="Eigene Einstellungen"
-				className={`ns-switch${editing.own[group] ? ' on' : ''}`}
-				onClick={() => setOwn(group, !editing.own[group])}
+		<div className={`ns-scope${editing.own[group] ? ' own' : ''}`}>
+			<div
+				className="ns-segments"
+				role="radiogroup"
+				aria-label={`${PANEL_GROUPS[group].label}: Geltung`}
 			>
-				<span />
-			</button>
+				<button
+					type="button"
+					role="radio"
+					aria-checked={!editing.own[group]}
+					className={editing.own[group] ? '' : 'on'}
+					onClick={() => setOwn(group, false)}
+				>
+					Gemeinsam
+				</button>
+				<button
+					type="button"
+					role="radio"
+					aria-checked={!!editing.own[group]}
+					className={editing.own[group] ? 'on' : ''}
+					onClick={() => setOwn(group, true)}
+				>
+					Nur für „{editing.name || editing.id}“
+				</button>
+			</div>
+			<p>
+				{editing.own[group]
+					? `Änderungen an „${PANEL_GROUPS[group].label}“ gelten nur für dieses Panel.`
+					: sharedWith.length === panels.length
+						? `Änderungen an „${PANEL_GROUPS[group].label}“ gelten für alle Panels.`
+						: `Änderungen an „${PANEL_GROUPS[group].label}“ gelten für: ${sharedWith.join(', ')}.`}
+			</p>
 		</div>
 	);
 
@@ -576,6 +628,11 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 							>
 								<span className={`ns-dot${online[panel.id] ? ' ok' : ''}`} />
 								{panel.name || panel.id}
+								{ownAreas(panel).length > 0 && (
+									<small title={`Eigene Einstellungen: ${ownAreas(panel).join(', ')}`}>
+										{ownAreas(panel).length} eigen
+									</small>
+								)}
 							</button>
 						))}
 					</div>
@@ -605,6 +662,11 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 								<b>{s.label}</b>
 								<small>{s.sub}</small>
 							</span>
+							{navGroup(s.key) && (
+								<em className={editing.own[navGroup(s.key)!] ? 'own' : ''}>
+									{editing.own[navGroup(s.key)!] ? 'eigen' : 'gemeinsam'}
+								</em>
+							)}
 						</div>
 					))}
 				</div>

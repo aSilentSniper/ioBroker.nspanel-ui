@@ -6,6 +6,7 @@ import {
 	parseStatusMessage,
 	relayCommand,
 	statusRequests,
+	updateProgress,
 } from './device';
 
 describe('device', () => {
@@ -38,6 +39,22 @@ describe('device', () => {
 		const status = '{"StatusNET":{"IPAddress":"192.168.2.41"}}';
 		expect(parseStatusMessage('tele/nsp/INFO2', info, 'nsp')).to.deep.equal({ ip: '192.168.2.40' });
 		expect(parseStatusMessage('stat/nsp/STATUS5', status, 'nsp')).to.deep.equal({ ip: '192.168.2.41' });
+	});
+
+	it('turns the status of an update into a progress', () => {
+		expect(updateProgress('')).to.equal(undefined);
+		expect(updateProgress(undefined)).to.equal(undefined);
+		expect(updateProgress('Treiber wird geladen')).to.deep.equal({
+			state: 'running',
+			label: 'Treiber wird geladen',
+		});
+		expect(updateProgress('45 %')).to.deep.equal({
+			state: 'running',
+			label: 'Display wird aktualisiert',
+			percent: 45,
+		});
+		expect(updateProgress('fertig')).to.deep.equal({ state: 'done', label: 'Update fertig', percent: 100 });
+		expect(updateProgress('Fehler: Timeout')?.state).to.equal('error');
 	});
 
 	it('reads versions and update progress of the driver', () => {

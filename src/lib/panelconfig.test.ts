@@ -21,12 +21,13 @@ describe('panelconfig', () => {
 	it('prefers the panel list and fills missing fields', () => {
 		const panels = panelsOf({ panelTopic: 'alt', panels: [{ id: 'panel2', topic: 'neu' }] });
 		expect(panels).to.have.length(1);
-		expect(panels[0]).to.include({ id: 'panel2', topic: 'neu', homeAfter: 0 });
+		expect(panels[0]).to.include({ id: 'panel2', topic: 'neu', startPage: 'plan' });
 	});
 
 	it('assigns settings to their area', () => {
 		expect(groupOf('rooms')).to.equal('plan');
 		expect(groupOf('accent')).to.equal('display');
+		expect(groupOf('homeAfter')).to.equal('display');
 		expect(groupOf('weatherDays')).to.equal('weather');
 		expect(groupOf('mqttUrl')).to.equal(undefined);
 	});

@@ -2,6 +2,9 @@
 import {
 	buttonRelay,
 	DEVICE_COUNT,
+	UPDATE_DONE,
+	UPDATE_DRIVER,
+	UPDATE_TFT,
 	deviceTopics,
 	parseDeviceMessage,
 	parseStatusMessage,
@@ -38,10 +41,23 @@ import {
 	tileWrites,
 	type TilePart,
 } from './roompage';
+import {
+	buildShuttersPage,
+	DIRECTION,
+	directionOf,
+	MOVING_MS,
+	openPercent,
+	shutterIds,
+	shuttersStatus,
+	shutterWrites,
+	type Direction,
+} from './shutterpage';
 import { buildTrashPage, trashDoneWrites, trashIds, trashJsonId, trashStatus } from './trashpage';
 import { buildWeatherView, resolveWeather, weatherStateIds, type WeatherConfig } from './weather';
 
 const WEATHER_DEBOUNCE_MS = 2000;
+/** a finished update stays in the admin for so long */
+const DONE_SHOWN_MS = 30_000;
 /** the broker has forwarded a command by then */
 const ONE_SHOT_CLEAR_MS = 3000;
 /** states below panels.<id>.info */
@@ -79,8 +95,13 @@ export class PanelRuntime {
 	private weatherTimer: ioBroker.Timeout | undefined;
 	/** what each page wants to say right now; a change of the text opens pages that asked for it */
 	private readonly pageSignals = new Map<string, string>();
+	/** last position of the shutters, and which ones are moving */
+	private readonly shutterLevels = new Map<string, number | undefined>();
+	private readonly shutterMoves = new Map<string, { direction: Direction; timer: ioBroker.Timeout | undefined }>();
 	/** last known address of the panel */
 	public ip: string | undefined;
+	/** a driver update runs, it ends with the restart of Tasmota */
+	private driverUpdate = false;
 
 	/**
 	 * @param host connections to the adapter
@@ -204,7 +225,13 @@ export class PanelRuntime {
 
 	/** Runs with the heartbeat of the adapter. */
 	public tick(): void {
-		void this.panel.setNight(this.nightNow()).then(() => this.restartIdleTimer());
+		const night = this.panel.isNight;
+		void this.panel.setNight(this.nightNow()).then(() => {
+			// only a change of the night sets another time; otherwise the countdown would never run out
+			if (this.panel.isNight !== night) {
+				this.restartIdleTimer();
+			}
+		});
 		void this.panel.sendTime();
 		this.checkPages();
 		// the minutes of the departures run on
@@ -298,11 +325,29 @@ export class PanelRuntime {
 		});
 		void this.handleDevice(topic, payload);
 		const status = parseStatusMessage(topic, payload, this.entry.topic);
+		if (status.online && this.driverUpdate) {
+			// the driver reports no progress: it is through when Tasmota is back
+			this.driverUpdate = false;
+			status.flash = UPDATE_DONE;
+		}
 		void this.setStatus(status);
 		if (status.online) {
 			// the panel came back, maybe with new software
 			void this.requestStatus();
 		}
+		if (status.flash === UPDATE_DONE) {
+			this.adapter.setTimeout(() => void this.setStatus({ flash: '' }), DONE_SHOWN_MS);
+		}
+	}
+
+	/**
+	 * An update was started.
+	 *
+	 * @param what display software or driver
+	 */
+	public async updateStarted(what: 'tft' | 'driver'): Promise<void> {
+		this.driverUpdate = what === 'driver';
+		await this.setStatus({ flash: what === 'tft' ? UPDATE_TFT : UPDATE_DRIVER });
 	}
 
 	private async requestStatus(): Promise<void> {
@@ -408,7 +453,7 @@ export class PanelRuntime {
 			this.adapter.clearTimeout(this.homeTimer);
 			this.homeTimer = undefined;
 		}
-		const seconds = Number(this.entry.homeAfter ?? 0);
+		const seconds = Number(this.settings.homeAfter ?? this.entry.homeAfter ?? 0);
 		if (seconds > 0) {
 			this.homeTimer =
 				this.adapter.setTimeout(() => {
@@ -440,6 +485,9 @@ export class PanelRuntime {
 		if (page.type === 'wallbox') {
 			return wallboxIds(page.wallbox);
 		}
+		if (page.type === 'shutters') {
+			return shutterIds(page.shutters);
+		}
 		return page.type === 'trash' ? trashIds(page.trash) : tileIds(page.tiles ?? []);
 	}
 
@@ -460,6 +508,17 @@ export class PanelRuntime {
 		}
 		if (page.type === 'wallbox') {
 			return { kind: 'boxes', page: buildWallboxPage(page.wallbox, get) };
+		}
+		if (page.type === 'shutters') {
+			return {
+				kind: 'shutters',
+				page: buildShuttersPage(
+					page.name,
+					page.shutters,
+					id => get(id) ?? null,
+					id => this.shutterMoves.get(id)?.direction ?? DIRECTION.none,
+				),
+			};
 		}
 		return page.type === 'trash'
 			? { kind: 'trash', page: buildTrashPage(page.trash, get(trashJsonId(page.trash)), new Date()) }
@@ -519,6 +578,8 @@ export class PanelRuntime {
 			writes = trashDoneWrites(page.trash, view.page);
 		} else if (action.kind === 'button' && page.type === 'wallbox') {
 			writes = wallboxToggle(page.wallbox, stateId => values.get(stateId));
+		} else if (action.kind === 'shutters' && page.type === 'shutters') {
+			writes = shutterWrites(page.shutters, action.items, action.command);
 		} else if (action.kind === 'tile') {
 			const tile = normalizeTiles(page.tiles ?? []).find(entry => entry.slot === action.slot);
 			writes = tile ? tileWrites(tile, action.part, stateId => values.get(stateId)) : [];
@@ -545,6 +606,9 @@ export class PanelRuntime {
 		}
 		if (page.type === 'wallbox') {
 			return { icon, ...wallboxStatus(page.wallbox, stateId => values.get(stateId)) };
+		}
+		if (page.type === 'shutters') {
+			return { icon, ...shuttersStatus(page.shutters, stateId => values.get(stateId) ?? null) };
 		}
 		if (page.type === 'departures') {
 			return {
@@ -627,6 +691,7 @@ export class PanelRuntime {
 	 * @param id datapoint id
 	 */
 	public stateChanged(id: string): void {
+		this.watchShutter(id);
 		if (weatherStateIds(this.weather).includes(id)) {
 			this.scheduleWeather();
 		}
@@ -647,9 +712,43 @@ export class PanelRuntime {
 		}
 	}
 
+	/**
+	 * A shutter whose position changes is moving; it stopped when nothing changed for a while.
+	 *
+	 * @param id datapoint id
+	 */
+	private watchShutter(id: string): void {
+		const item = this.pages
+			.flatMap(page => (page.type === 'shutters' ? (page.shutters?.items ?? []) : []))
+			.find(entry => entry.levelId === id);
+		if (!item) {
+			return;
+		}
+		const now = openPercent(this.host.values.get(id) ?? null, item.invert);
+		const direction = directionOf(this.shutterLevels.get(id), now);
+		this.shutterLevels.set(id, now);
+		if (direction === DIRECTION.none) {
+			return;
+		}
+		const running = this.shutterMoves.get(id);
+		if (running?.timer) {
+			this.adapter.clearTimeout(running.timer);
+		}
+		const timer = this.adapter.setTimeout(() => {
+			this.shutterMoves.delete(id);
+			void this.panel.sendOwnPage();
+		}, MOVING_MS);
+		this.shutterMoves.set(id, { direction, timer: timer ?? undefined });
+	}
+
 	/** Stops the timers. */
 	public stop(): void {
-		for (const timer of [this.idleTimer, this.homeTimer, this.weatherTimer]) {
+		for (const timer of [
+			this.idleTimer,
+			this.homeTimer,
+			this.weatherTimer,
+			...[...this.shutterMoves.values()].map(move => move.timer),
+		]) {
 			if (timer) {
 				this.adapter.clearTimeout(timer);
 			}

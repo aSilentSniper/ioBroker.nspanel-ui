@@ -17,6 +17,7 @@ export type PanelEvent =
 	| { type: 'xy'; page: string; x: number; y: number }
 	| { type: 'nav'; direction: string }
 	| { type: 'wake' }
+	| { type: 'bad'; command: string }
 	| { type: 'unknown'; text: string };
 
 export type ThemeRole = 'bg' | 'tile' | 'tileAlt' | 'text' | 'muted' | 'accent' | 'ok' | 'warn' | 'info';
@@ -180,6 +181,9 @@ export function parseEvent(text: string): PanelEvent {
 	if (fields[0] === 'wake') {
 		return { type: 'wake' };
 	}
+	if (fields[0] === 'bad') {
+		return { type: 'bad', command: fields[1] ?? '' };
+	}
 	if (fields[0] === 'nav' && fields.length >= 2) {
 		return { type: 'nav', direction: fields[1] };
 	}
@@ -202,6 +206,23 @@ export function parseResult(payload: string): string | undefined {
 		// not JSON, ignore
 	}
 	return undefined;
+}
+
+/** longest payload of one MQTT message to the panel, Tasmota has a limit */
+const MAX_PAYLOAD = 900;
+
+/**
+ * Splits messages into payloads that are small enough for one MQTT message each.
+ *
+ * @param messages messages in the order they should be sent
+ * @returns as many messages as fit, and the rest
+ */
+export function nextBatch(messages: string[]): { batch: string[]; rest: string[] } {
+	let count = 1;
+	while (count < messages.length && sendPayload(messages.slice(0, count + 1)).length <= MAX_PAYLOAD) {
+		count++;
+	}
+	return { batch: messages.slice(0, count), rest: messages.slice(count) };
 }
 
 /**

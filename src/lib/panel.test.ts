@@ -77,6 +77,7 @@ function setup(
 		onRoomTap: index => roomTaps.push(index),
 		onActivity: () => activity++,
 		floors: ['EG', 'OG'],
+		sendGap: 0,
 		...extra,
 	});
 	return { panel, sent, roomTaps, activity: () => activity };
@@ -448,5 +449,33 @@ describe('Panel night', () => {
 		const { panel } = setup({ onHello: (tft, model) => seen.push(tft, model) });
 		await panel.handleMqtt('tele/nspanel_dev/RESULT', result('hello~0.2.0~0.1~eu~480~320'));
 		expect(seen).to.deep.equal(['0.2.0', 'eu']);
+	});
+
+	it('sends what comes in while a message is under way together and with a gap', async () => {
+		const sent: { at: number; messages: string[] }[] = [];
+		const panel = new Panel({
+			topic: 'p',
+			publish: (_topic, payload) => {
+				sent.push({ at: Date.now(), messages: (JSON.parse(payload) as { m: string[] }).m });
+				return Promise.resolve();
+			},
+			getRooms: () => ROOMS,
+			onRoomTap: () => undefined,
+			sendGap: 60,
+		});
+		await Promise.all([panel.sendTime(), panel.sendTime(), panel.sendTime()]);
+		expect(sent).to.have.length(2);
+		expect(sent[0].messages).to.have.length(1);
+		expect(sent[1].messages).to.have.length(2);
+		expect(sent[1].at - sent[0].at).to.be.at.least(55);
+	});
+
+	it('redraws after a damaged message, but not in a burst', async () => {
+		const { panel, sent } = setup();
+		await panel.handleMqtt('tele/nspanel_dev/RESULT', result('bad~b'));
+		expect(sent).to.have.length(1);
+		expect(sent[0].some(message => message.startsWith('fp~r~'))).to.equal(true);
+		await panel.handleMqtt('tele/nspanel_dev/RESULT', result('bad~r'));
+		expect(sent).to.have.length(1);
 	});
 });

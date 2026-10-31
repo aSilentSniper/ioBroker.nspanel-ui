@@ -1,6 +1,7 @@
 import { expect } from 'chai';
 import {
 	buildDeparturesPage,
+	departureChange,
 	departuresId,
 	departuresMessages,
 	departuresStatus,
@@ -78,6 +79,20 @@ const HAFAS = JSON.stringify([
 		cancelled: false,
 	},
 ]);
+
+describe('departure rows', () => {
+	const ROW = 'ab~r~64~937~S5~Paderborn Hbf~Gleis 4 · 14:40~~6 min~0';
+
+	it('sends only the cell when only the minutes change', () => {
+		expect(departureChange(ROW, ROW.replace('6 min', '5 min'))).to.equal('ab~w~64~5 min~0');
+	});
+
+	it('sends the whole row when more changes', () => {
+		expect(departureChange(ROW, ROW.replace('Paderborn', 'Hameln').replace('6 min', '5 min'))).to.equal(undefined);
+		expect(departureChange(ROW, ROW.replace('~~6 min', '~+3~6 min'))).to.equal(undefined);
+		expect(departureChange('fp~clr', ROW)).to.equal(undefined);
+	});
+});
 
 describe('departurepage', () => {
 	it('builds the datapoint id of both adapters', () => {

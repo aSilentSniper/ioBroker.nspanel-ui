@@ -1,7 +1,14 @@
 import { expect } from 'chai';
-import { DEMO_STATES, demoValues, isDevServer } from './demo';
+import { demoShutterStep, DEMO_STATES, demoValues, isDevServer } from './demo';
 
 describe('demo data', () => {
+	it('drives a demo shutter step by step and stops at the target', () => {
+		expect(demoShutterStep(50, 100)).to.equal(55);
+		expect(demoShutterStep(50, 0)).to.equal(45);
+		expect(demoShutterStep(98, 100)).to.equal(100);
+		expect(demoShutterStep(60, 60)).to.equal(60);
+	});
+
 	it('recognizes the dev-server by the controller folder', () => {
 		expect(
 			isDevServer('/home/me/ioBroker.nspanel-ui/.dev-server/default/node_modules/iobroker.js-controller'),

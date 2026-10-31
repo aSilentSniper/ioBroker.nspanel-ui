@@ -13,6 +13,40 @@ export interface PanelStatus {
 	flash?: string;
 }
 
+/** texts of an update in the status datapoint, besides "45 %" and "Fehler: ..." */
+export const UPDATE_DONE = 'fertig';
+export const UPDATE_TFT = 'Display wird vorbereitet';
+export const UPDATE_DRIVER = 'Treiber wird geladen';
+
+/** what the admin shows about an update; percent is missing while nobody knows how far it is */
+export interface UpdateProgress {
+	state: 'running' | 'done' | 'error';
+	label: string;
+	percent?: number;
+}
+
+/**
+ * Reads the status datapoint of an update.
+ *
+ * @param flash its value
+ * @returns nothing while no update runs
+ */
+export function updateProgress(flash: unknown): UpdateProgress | undefined {
+	if (typeof flash !== 'string' || flash === '') {
+		return undefined;
+	}
+	if (flash === UPDATE_DONE) {
+		return { state: 'done', label: 'Update fertig', percent: 100 };
+	}
+	if (flash.startsWith('Fehler')) {
+		return { state: 'error', label: flash };
+	}
+	const percent = /^(\d+) %$/.exec(flash);
+	return percent
+		? { state: 'running', label: 'Display wird aktualisiert', percent: Number(percent[1]) }
+		: { state: 'running', label: flash };
+}
+
 /** number of relays and buttons of the NSPanel */
 export const DEVICE_COUNT = 2;
 
@@ -65,7 +99,7 @@ function flashStatus(data: Record<string, unknown>): string | undefined {
 		return `${data.percent} %`;
 	}
 	if (data.done === true) {
-		return 'fertig';
+		return UPDATE_DONE;
 	}
 	return text(data.error) ? `Fehler: ${text(data.error)}` : undefined;
 }

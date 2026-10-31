@@ -25,7 +25,7 @@ class NspUi
   static PIN_TX = 16        # ESP32-TX  -> Display-RX
   static BAUD = 115200
   static MAX_QUEUE = 400    # mehr wartende Nachrichten verwirft der Treiber
-  static WINDOW = 3         # so viele Nachrichten duerfen unquittiert unterwegs sein
+  static WINDOW = 1         # naechste Nachricht erst nach der Quittung: waehrend das Display zeichnet, gehen Bytes verloren
   static ACK_TIMEOUT = 500  # ms, danach geht es auch ohne Quittung weiter
 
   var ser, buf, queue, pumping, gap, topic, model, tft, probes
@@ -148,6 +148,9 @@ class NspUi
       return
     end
     var now = tasmota.millis()
+    if self.acks && self.inflight >= self.WINDOW
+      self.receive()                                   # Quittung sofort abholen, nicht erst im 50-ms-Takt
+    end
     if self.acks && self.inflight >= self.WINDOW
       if now - self.sent_at < self.ACK_TIMEOUT
         tasmota.set_timer(5, def () self.pump() end)   # auf Quittung warten
@@ -500,6 +503,10 @@ class NspUi
       self.flash_poll()
       return
     end
+    self.receive()
+  end
+
+  def receive()
     if self.ser.available() > 0
       self.buf += self.ser.read()
     end

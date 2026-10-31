@@ -66,6 +66,12 @@ Auf der seriellen Leitung (115200 Baud, 8N1) ist jede Nachricht der reine Text, 
 
 Startet nur der Adapter neu, fragt er alle Panels mit `ping` an; ein Panel antwortet mit `hello`.
 
+## Zuverlässigkeit
+
+- Adapter: Nachrichten gehen gebündelt mit mindestens 100 ms Abstand raus, höchstens 900 Byte je MQTT-Nachricht. Der ioBroker-Broker liest beim Weiterleiten den aktuellen Wert eines Datenpunkts und würde von zwei schnellen Nachrichten die erste verlieren.
+- Treiber: Die nächste Nachricht geht erst nach der Quittung `k` des Displays raus.
+- Panel: `bad~<befehl>` meldet eine unbekannte, also unterwegs beschädigte Nachricht. Der Adapter zeichnet die Seite neu und schreibt eine Warnung ins Log. Ausnahme ist `connect`, damit fragt der Treiber das Modell ab.
+
 ## Theme und Farben
 
 `theme~<akzent>~<aufAkzent>`: Akzentfarbe und die Farbe von Text und Symbolen darauf, beide als RGB565, z. B. `theme~64325~4226`. Die Akzentfarbe ist im Admin wählbar, `aufAkzent` berechnet der Adapter aus der Helligkeit (dunkel auf hellen, hell auf dunklen Farben). Die übrigen Farben stehen fest in `hmi/src/Program.s`:
@@ -185,6 +191,13 @@ Listenseite (Müllabfuhr), Kopf wie `rm~hdr`:
 | `ls~c~farbe~oben~titel~unter~knopf~gross` | große Karte links (x 16, y 64, 196 × 240), Knopf unten (Tippfläche x 24..204, y 240..300), `gross` = 1: große Schrift für den Titel |
 | `ls~r~x~y~breite~farbe~name~datum~wann~gross` | eine Zeile (breite × 54) bei x/y mit Farbstreifen |
 | `ls~e~text` | leere Liste |
+
+Rollo-Seite: Kopfzeile wie die Raumseite (`rm~hdr~<titel>~<seite>`), `<seite>` = „1 / 2“ nur bei mehreren Seiten, Tippen darauf blättert.
+
+Abfahrten: `ab~w~<y>~<zeit>~<fällt aus>` ersetzt nur die Minuten einer Zeile, die Karte bleibt stehen.
+
+- `rl~bar~<filter, mit | getrennt>~<aktiv>`: Leiste y 64..122 mit Filtern und den Knöpfen alle hoch, stopp, runter.
+- `rl~t~<platz>~<name>~<text>~<farbe>~<fährt>~<stopp>`: Kachel 0..3 (216 × 83). `farbe` 0 Text, 1 Info, 2 gedämpft, 3 Akzent; `fährt` 0 nein, 1 hoch, 2 runter; `stopp` 1 = Stopp-Datenpunkt vorhanden, dann wird der Runter-Knopf beim Fahren zum Stopp-Knopf. `rl~t~<platz>~` leert den Platz.
 
 `fp~hdr` zeichnet zusätzlich den Menü-Knopf (x 420..464, y 16..48); Tippen bei x ≥ 408 im Kopf öffnet das Menü.
 

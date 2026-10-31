@@ -11,9 +11,11 @@ import {
 	type DeparturesConfig,
 	type TrashConfig,
 	DEMO_ENERGY_PAGE,
+	DEMO_SHUTTERS_PAGE,
 	DEMO_WALLBOX_PAGE,
 } from '../../../src/lib/pages';
 import PowerEditor from './power-editor';
+import ShutterEditor from './shutter-editor';
 import { DEFAULT_THEME } from '../../../src/lib/protocol';
 import { normalizeTiles, opensOf } from '../../../src/lib/roompage';
 import {
@@ -59,13 +61,13 @@ const TYPE_INFO: Record<PageType, { label: string; sub: string; kind: string }> 
 	},
 	energy: { label: 'Energie', sub: 'Netzbezug, Phasen, Heute', kind: 'Energieseite' },
 	wallbox: { label: 'Wallbox', sub: 'Laden, Leistung, Start/Stopp', kind: 'Wallboxseite' },
+	shutters: { label: 'Rollos', sub: 'alle Rollos, Filter, ▲ ▼', kind: 'Rolloseite' },
 };
 
 /** page types of the design that do not exist yet */
 const SOON: { label: string; sub: string }[] = [
 	{ label: 'Netzwerk', sub: 'Speed, Geräte, Gast-WLAN-QR' },
 	{ label: 'Musik', sub: 'Spotify / Alexa' },
-	{ label: 'Rollos', sub: 'alle Rollos, ▲ ▼' },
 	{ label: 'Leinwand', sub: 'Kino-Szene' },
 ];
 
@@ -638,11 +640,24 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 				? (entry.departures?.source ?? 'dbtimetables')
 				: entry.type === 'energy' || entry.type === 'wallbox'
 					? TYPE_INFO[entry.type].label
-					: `${(entry.tiles ?? []).length} von 6 Kacheln`;
+					: entry.type === 'shutters'
+						? `${(entry.shutters?.items ?? []).length} Rollos`
+						: `${(entry.tiles ?? []).length} von 6 Kacheln`;
 
 	if (designing && page && (page.type === 'energy' || page.type === 'wallbox')) {
 		return (
 			<PowerEditor
+				page={page}
+				onPatch={patch}
+				onBack={() => setDesigning(false)}
+				onPick={onPick}
+			/>
+		);
+	}
+
+	if (designing && page?.type === 'shutters') {
+		return (
+			<ShutterEditor
 				page={page}
 				onPatch={patch}
 				onBack={() => setDesigning(false)}
@@ -922,6 +937,16 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 						onClick={() => addDemo(DEMO_WALLBOX_PAGE)}
 					>
 						＋ Demo: Wallbox
+					</button>
+				)}
+				{props.demo && (
+					<button
+						type="button"
+						className="ns-btn"
+						title="Dev-Server: Seite mit Demo-Datenpunkten"
+						onClick={() => addDemo(DEMO_SHUTTERS_PAGE)}
+					>
+						＋ Demo: Rollos
 					</button>
 				)}
 			</div>
