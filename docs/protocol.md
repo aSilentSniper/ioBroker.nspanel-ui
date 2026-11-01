@@ -146,6 +146,8 @@ Die PIN liegt nur als Hash im Adapter. Die Ziffern laufen im Klartext über MQTT
 3. Richtig → eigentliche Seite, entsperrt bis „Sperren“ oder 120 s Inaktivität.
 4. Falsch → `ntf~PIN falsch~warn~3`; nach 3 Fehlversuchen 5 Minuten Sperre.
 
+Ohne PIN in den Einstellungen bleibt alles Geschützte gesperrt: Das Tastenfeld zeigt „Keine PIN gesetzt“ und nimmt nichts an.
+
 ## Zeichenbefehl
 
 Seiten, die der Adapter selbst zeichnet (Details, Meldungen, Thermostat, Alarm, Diagramm, Zeitplan), kommen ohne eigene Befehle aus. Der Kopf ist `rm~hdr`, darunter folgen Formen. x ist Entwurf-x, das HMI zieht 10 ab.

@@ -1,8 +1,18 @@
 import React, { useRef, useState } from 'react';
 import SymbolPicker from './symbol-picker';
+import { useConfirm } from './confirm';
 import { DEFAULT_THEME } from '../../../src/lib/protocol';
 import { MAX_ROOM_TILES, TILE_TYPES, type RoomTileConfig, type TileType } from '../../../src/lib/floorplan';
-import { buildTile, isBigValue, type PageTile, symbolPlace, TILE_LABELS, tileRect } from '../../../src/lib/roompage';
+import {
+	buildTile,
+	isBigValue,
+	type PageTile,
+	symbolPlace,
+	TILE_LABELS,
+	tileHasSettings,
+	tileRect,
+	withoutTypeSettings,
+} from '../../../src/lib/roompage';
 import { symbolGlyph } from '../../../src/lib/symbols';
 
 interface Props {
@@ -18,6 +28,8 @@ interface Props {
 	onPick: (current: string, apply: (id: string) => void) => void;
 	/** pages a tile can open */
 	linkPages?: { id: string; name: string; type: string }[];
+	/** a PIN is set, without one protected tiles stay locked */
+	hasPin: boolean;
 	/** label of the back button */
 	backLabel: string;
 	onBack: () => void;
@@ -74,6 +86,7 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 	const [slot, setSlot] = useState(0);
 	const dragFrom = useRef<number | null>(null);
 	const svgRef = useRef<SVGSVGElement>(null);
+	const [confirm, confirmDialog] = useConfirm();
 	const tileAt = (place: number): (RoomTileConfig & { slot: number }) | undefined =>
 		tiles.find(entry => entry.slot === place);
 	const tile = tileAt(slot);
@@ -408,17 +421,19 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 								Art
 								<select
 									value={tile.type}
-									onChange={e =>
-										patchTile({
-											type: e.target.value as TileType,
-											id: undefined,
-											ids: undefined,
-											powerId: undefined,
-											unit: undefined,
-											decimals: undefined,
-											pageId: undefined,
-										})
-									}
+									onChange={e => {
+										const type = e.target.value as TileType;
+										if (tileHasSettings(tile)) {
+											confirm({
+												title: `Kachel zu „${TILE_LABELS[type]}“ ändern?`,
+												text: 'Ihre Datenpunkte und Einstellungen gehen verloren. Titel und Symbol bleiben.',
+												ok: 'Ändern',
+												run: () => patchTile(withoutTypeSettings(type)),
+											});
+										} else {
+											patchTile(withoutTypeSettings(type));
+										}
+									}}
 								>
 									{TILE_TYPES.map(type => (
 										<option
@@ -656,6 +671,12 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 											<option value="free">ohne PIN</option>
 											<option value="pin">mit PIN</option>
 										</select>
+										{tile.pin && !props.hasPin && (
+											<small className="ns-warn">
+												⚠ Noch keine PIN gesetzt: Am Panel lässt sich nicht aufschließen. Die
+												PIN steht unter Anzeige.
+											</small>
+										)}
 									</label>
 								</>
 							)}
@@ -715,7 +736,20 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 									<button
 										type="button"
 										className="ns-btn danger"
-										onClick={() => setTiles(tiles.filter(entry => entry.slot !== slot))}
+										onClick={() => {
+											const remove = (): void =>
+												setTiles(tiles.filter(entry => entry.slot !== slot));
+											if (tileHasSettings(tile)) {
+												confirm({
+													title: `Kachel auf Platz ${slot + 1} entfernen?`,
+													text: 'Ihre Einstellungen gehen verloren.',
+													ok: 'Entfernen',
+													run: remove,
+												});
+											} else {
+												remove();
+											}
+										}}
 									>
 										Entfernen
 									</button>
@@ -728,6 +762,7 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 				</div>
 				{props.extra && <div className="ns-props">{props.extra(idField)}</div>}
 			</div>
+			{confirmDialog}
 		</div>
 	);
 }

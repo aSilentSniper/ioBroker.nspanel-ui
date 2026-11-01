@@ -1,7 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import SelectID from '@iobroker/adapter-react/Dialogs/SelectID';
 import type Connection from '@iobroker/adapter-react/Connection';
-import { floorNames, floorOf, MAX_FLOORS, parseRooms, titleFits, type RoomConfig } from '../../../src/lib/floorplan';
+import {
+	floorNameProblem,
+	floorNames,
+	floorOf,
+	MAX_FLOORS,
+	parseRooms,
+	titleFits,
+	type RoomConfig,
+} from '../../../src/lib/floorplan';
 import { serializeRooms } from '../../../src/lib/editor-model';
 import { resolveWeather, WEATHER_DAYS, WEATHER_PRESETS } from '../../../src/lib/weather';
 import { parsePages, serializePages } from '../../../src/lib/pages';
@@ -17,10 +25,13 @@ import {
 	type PanelGroup,
 } from '../../../src/lib/panelconfig';
 import { DEFAULT_THEME, normalizeAccent, onAccentColor } from '../../../src/lib/protocol';
+import { isPin } from '../../../src/lib/pinpage';
 import FloorplanEditor from './floorplan-editor';
 import PagesEditor from './pages-editor';
 import NoticeEditor from './notice-editor';
 import PanelsEditor from './panels-editor';
+import BackupEditor from './backup-editor';
+import { useConfirm } from './confirm';
 
 interface WeatherDay {
 	iconId: string;
@@ -59,7 +70,6 @@ const SECTION_GROUP: Partial<Record<Section, PanelGroup>> = {
 	pages: 'pages',
 	display: 'display',
 	weather: 'weather',
-	backup: 'plan',
 };
 
 const ACCENTS = [
@@ -72,6 +82,47 @@ const ACCENTS = [
 	{ name: 'Grün', color: '#34C759' },
 	{ name: 'Gelb', color: '#FFD60A' },
 ];
+
+/**
+ * Name of a floor. Rooms hang on this name, so it only changes when the input is finished and valid:
+ * an empty field on the way to a new name must not take the floor away.
+ *
+ * @param props floor, all floors and handler
+ * @param props.floor current name
+ * @param props.floors names of all floors
+ * @param props.onRename takes over the new name
+ */
+function FloorNameField(props: {
+	floor: string;
+	floors: string[];
+	onRename: (name: string) => void;
+}): React.JSX.Element {
+	const { floor, floors, onRename } = props;
+	const [draft, setDraft] = useState(floor);
+	useEffect(() => setDraft(floor), [floor]);
+	const problem = floorNameProblem(draft, floors, floor);
+	const commit = (): void => {
+		if (problem) {
+			setDraft(floor);
+		} else if (draft.trim() !== floor) {
+			onRename(draft.trim());
+		}
+	};
+	return (
+		<label className="ns-field">
+			Name der Etage (max. 4 Zeichen)
+			<input
+				value={draft}
+				maxLength={4}
+				aria-invalid={!!problem}
+				onChange={e => setDraft(e.target.value)}
+				onBlur={commit}
+				onKeyDown={e => e.key === 'Enter' && !problem && commit()}
+			/>
+			{problem && <small className="ns-warn">⚠ {problem} Beim Verlassen bleibt der alte Name.</small>}
+		</label>
+	);
+}
 
 /**
  * The adapter settings page: header with connection status, navigation on the left, content cards on the right.
@@ -88,18 +139,26 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 	const onChangeMany = (entries: [string, any][]): void =>
 		props.onChangeMany(routeChanges(panels, editing.id, entries));
 	const onChange = (attr: string, value: any): void => onChangeMany([[attr, value]]);
+	const [confirm, confirmDialog] = useConfirm();
 	const setOwn = (group: PanelGroup, on: boolean): void => {
 		if (on === !!editing.own[group]) {
 			return;
 		}
-		const label = PANEL_GROUPS[group].label;
-		if (!on && !window.confirm(`Eigene Einstellungen „${label}“ von „${editing.name}“ verwerfen?`)) {
+		const apply = (): void =>
+			props.onChange(
+				'panels',
+				panels.map(panel => (panel.id === editing.id ? withOwnGroup(stored, panel, group, on) : panel)),
+			);
+		if (on) {
+			apply();
 			return;
 		}
-		props.onChange(
-			'panels',
-			panels.map(panel => (panel.id === editing.id ? withOwnGroup(stored, panel, group, on) : panel)),
-		);
+		confirm({
+			title: 'Eigene Einstellungen verwerfen?',
+			text: `„${PANEL_GROUPS[group].label}“ von „${editing.name}“ nutzt danach wieder die gemeinsamen Einstellungen.`,
+			ok: 'Verwerfen',
+			run: apply,
+		});
 	};
 	const [section, setSection] = useState<Section>('plan');
 	const [floorIndex, setFloorIndex] = useState(0);
@@ -142,6 +201,7 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 		};
 	}, [props.socket, props.adapterName, props.instance, panelIds]);
 
+	const hasPin = isPin(stored.pinCode);
 	const rooms = parseRooms(native.rooms ?? '');
 	const pages = parsePages(native.pages ?? '');
 	const floors = floorNames(native.floors ?? ['EG', 'OG'], rooms.rooms);
@@ -265,14 +325,11 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 	const floorSettings = (
 		<>
 			<h4>Etage „{floor}“</h4>
-			<label className="ns-field">
-				Name der Etage (max. 4 Zeichen)
-				<input
-					value={floor}
-					maxLength={4}
-					onChange={e => renameFloor(e.target.value.slice(0, 4))}
-				/>
-			</label>
+			<FloorNameField
+				floor={floor}
+				floors={floors}
+				onRename={renameFloor}
+			/>
 			<label className="ns-field">
 				Titel der Seite (links oben)
 				<input
@@ -318,6 +375,7 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 				key={floorIndex}
 				rooms={floorRooms}
 				pages={pages.pages}
+				hasPin={hasPin}
 				onOpenPage={id => {
 					setPageFocus(id);
 					setSection('pages');
@@ -338,8 +396,7 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 			demo={demo}
 			accent={normalizeAccent(native.accent)}
 			socket={props.socket}
-			pin={stored.pinCode ?? ''}
-			onPin={pin => onChange('pinCode', pin)}
+			hasPin={hasPin}
 			secrets={stored.wifiPasswords ?? ''}
 			onSecrets={(next, secrets) =>
 				onChangeMany([
@@ -451,6 +508,29 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 					{text('nightWake', 'Antippen weckt für (Sekunden)', '0 = bleibt dunkel', 'number')}
 				</div>
 			</div>
+			<div className="ns-card">
+				<h2>PIN</h2>
+				<p className="ns-hint">
+					Schützt die Service-Seite, Seiten mit „PIN verlangen“, das Schloss und den Alarm. Sie gilt für alle
+					Panels und wird verschlüsselt gespeichert.
+				</p>
+				<div className="ns-grid">
+					<label className="ns-field">
+						PIN (4 Ziffern)
+						<input
+							type="password"
+							inputMode="numeric"
+							autoComplete="new-password"
+							maxLength={4}
+							value={stored.pinCode ?? ''}
+							onChange={e => props.onChange('pinCode', e.target.value.replace(/\D/g, ''))}
+						/>
+						{!hasPin && (
+							<small className="ns-warn">⚠ Ohne PIN bleibt alles Geschützte am Panel gesperrt.</small>
+						)}
+					</label>
+				</div>
+			</div>
 		</>
 	);
 
@@ -530,18 +610,11 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 	);
 
 	const backup = (
-		<div className="ns-card">
-			<h2>Import / Export</h2>
-			<p className="ns-hint">
-				Der Grundriss als JSON zum Sichern und Teilen. Leer = Beispiel-Grundriss. Kacheln: id, name, floor,
-				rects [[x, y, b, h]], stateId, tempId, windowIds.
-			</p>
-			<textarea
-				rows={16}
-				value={native.rooms ?? ''}
-				onChange={e => onChange('rooms', e.target.value)}
-			/>
-		</div>
+		<BackupEditor
+			native={stored}
+			roomsError={rooms.error}
+			onImport={props.onChangeMany}
+		/>
 	);
 
 	const panelsSection = (
@@ -708,6 +781,7 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 					}}
 				/>
 			)}
+			{confirmDialog}
 		</div>
 	);
 }

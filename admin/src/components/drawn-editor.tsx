@@ -14,10 +14,13 @@ import type {
 } from '../../../src/lib/pages';
 import { buildSchedulePage } from '../../../src/lib/schedulepage';
 import DrawnPreview from './drawn-preview';
+import { useConfirm } from './confirm';
 
 interface Props {
 	page: PageConfig;
 	accent: string;
+	/** a PIN is set, without one protected actions stay locked */
+	hasPin: boolean;
 	onPatch: (changes: Partial<PageConfig>) => void;
 	onBack: () => void;
 	onPick: (current: string, apply: (id: string) => void) => void;
@@ -73,6 +76,7 @@ function ClimateFields(props: Props): React.JSX.Element {
 	const { page, onPatch, onPick } = props;
 	const zones = page.climate?.zones ?? [];
 	const [selected, setSelected] = useState(0);
+	const [confirm, confirmDialog] = useConfirm();
 	const zone: ClimateZone | undefined = zones[selected];
 	const setZones = (next: ClimateZone[]): void => onPatch({ climate: { zones: next } });
 	const patch = (changes: Partial<ClimateZone>): void =>
@@ -124,10 +128,17 @@ function ClimateFields(props: Props): React.JSX.Element {
 							<button
 								type="button"
 								className="ns-btn danger"
-								onClick={() => {
-									setZones(zones.filter((_, i) => i !== selected));
-									setSelected(Math.max(0, selected - 1));
-								}}
+								onClick={() =>
+									confirm({
+										title: `Heizkreis „${zone.name || 'ohne Name'}“ entfernen?`,
+										text: 'Seine Datenpunkte gehen verloren.',
+										ok: 'Entfernen',
+										run: () => {
+											setZones(zones.filter((_, i) => i !== selected));
+											setSelected(Math.max(0, selected - 1));
+										},
+									})
+								}
 							>
 								Entfernen
 							</button>
@@ -215,7 +226,20 @@ function ClimateFields(props: Props): React.JSX.Element {
 											<button
 												type="button"
 												title="Entfernen"
-												onClick={() => setModes((zone.modes ?? []).filter((_, j) => j !== i))}
+												onClick={() => {
+													const remove = (): void =>
+														setModes((zone.modes ?? []).filter((_, j) => j !== i));
+													if (mode.label || mode.value) {
+														confirm({
+															title: 'Betriebsart entfernen?',
+															text: `„${mode.label || mode.value}“ steht auf dem Panel dann nicht mehr zur Wahl.`,
+															ok: 'Entfernen',
+															run: remove,
+														});
+													} else {
+														remove();
+													}
+												}}
 											>
 												✕
 											</button>
@@ -235,12 +259,13 @@ function ClimateFields(props: Props): React.JSX.Element {
 					)}
 				</>
 			)}
+			{confirmDialog}
 		</>
 	);
 }
 
 function AlarmFields(props: Props): React.JSX.Element {
-	const { page, onPatch, onPick } = props;
+	const { page, hasPin, onPatch, onPick } = props;
 	const config: AlarmConfig = page.alarm ?? {};
 	const patch = (changes: Partial<AlarmConfig>): void => onPatch({ alarm: { ...config, ...changes } });
 	const setValue = (mode: AlarmMode, value: string): void =>
@@ -283,7 +308,7 @@ function AlarmFields(props: Props): React.JSX.Element {
 			<div className="ns-switchrow">
 				<span>
 					Scharfschalten nur mit PIN
-					<small>Unscharf schalten verlangt immer die PIN, sie wird auf der Service-Seite gesetzt.</small>
+					<small>Unscharf schalten verlangt immer die PIN. Sie steht unter Anzeige.</small>
 				</span>
 				<button
 					type="button"
@@ -296,6 +321,12 @@ function AlarmFields(props: Props): React.JSX.Element {
 					<span />
 				</button>
 			</div>
+			{!hasPin && (
+				<p className="ns-warn">
+					⚠ Noch keine PIN gesetzt: Am Panel lässt sich die Anlage nicht unscharf schalten. Die PIN steht
+					unter Anzeige.
+				</p>
+			)}
 		</>
 	);
 }
@@ -381,6 +412,7 @@ function ScheduleFields(props: Props): React.JSX.Element {
 	const setItems = (next: ScheduleItem[]): void => onPatch({ schedule: { items: next } });
 	const patch = (index: number, changes: Partial<ScheduleItem>): void =>
 		setItems(items.map((item, i) => (i === index ? { ...item, ...changes } : item)));
+	const [confirm, confirmDialog] = useConfirm();
 	return (
 		<>
 			<h4>Schaltzeiten ({items.length})</h4>
@@ -446,7 +478,14 @@ function ScheduleFields(props: Props): React.JSX.Element {
 						<button
 							type="button"
 							className="ns-btn danger"
-							onClick={() => setItems(items.filter((_, j) => j !== i))}
+							onClick={() =>
+								confirm({
+									title: `Schaltzeit „${item.name || 'ohne Name'}“ entfernen?`,
+									text: 'Sie läuft dann nicht mehr.',
+									ok: 'Entfernen',
+									run: () => setItems(items.filter((_, j) => j !== i)),
+								})
+							}
 						>
 							Entfernen
 						</button>
@@ -462,6 +501,7 @@ function ScheduleFields(props: Props): React.JSX.Element {
 			>
 				＋ Schaltzeit
 			</button>
+			{confirmDialog}
 		</>
 	);
 }

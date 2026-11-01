@@ -1,5 +1,6 @@
 import React from 'react';
 import { NOTICE_LEVELS, type NoticeLevel, type NoticeRule } from '../../../src/lib/notice';
+import { useConfirm } from './confirm';
 
 interface Props {
 	rules: NoticeRule[];
@@ -24,6 +25,7 @@ const LEVEL_LABELS: Record<NoticeLevel, string> = { info: 'Hinweis', warn: 'Warn
  */
 export default function NoticeEditor(props: Props): React.JSX.Element {
 	const { rules, onChange, onPick } = props;
+	const [confirm, confirmDialog] = useConfirm();
 	const patch = (index: number, changes: Partial<NoticeRule>): void =>
 		onChange(rules.map((rule, i) => (i === index ? { ...rule, ...changes } : rule)));
 	return (
@@ -127,7 +129,14 @@ export default function NoticeEditor(props: Props): React.JSX.Element {
 						<button
 							type="button"
 							className="ns-btn danger"
-							onClick={() => onChange(rules.filter((_, j) => j !== i))}
+							onClick={() =>
+								confirm({
+									title: `Regel „${rule.title}“ entfernen?`,
+									text: 'Das Panel zeigt diese Meldung dann nicht mehr.',
+									ok: 'Entfernen',
+									run: () => onChange(rules.filter((_, j) => j !== i)),
+								})
+							}
 						>
 							Entfernen
 						</button>
@@ -141,6 +150,7 @@ export default function NoticeEditor(props: Props): React.JSX.Element {
 			>
 				＋ Regel
 			</button>
+			{confirmDialog}
 		</div>
 	);
 }

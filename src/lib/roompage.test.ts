@@ -1,5 +1,5 @@
 import { expect } from 'chai';
-import type { RoomConfig } from './floorplan';
+import type { RoomConfig, RoomTileConfig as RoomConfigTile } from './floorplan';
 import {
 	buildRoomPage,
 	buildTile,
@@ -8,9 +8,11 @@ import {
 	roomHeaderMessage,
 	roomTapAt,
 	roomTileMessage,
+	tileHasSettings,
 	tileRect,
 	tilesOf,
 	tileWrites,
+	withoutTypeSettings,
 } from './roompage';
 
 const ROOM: RoomConfig = {
@@ -147,5 +149,22 @@ describe('roomHasFunction', () => {
 		expect(roomHasFunction({ ...room, stateId: 'x.y' })).to.equal(true);
 		expect(roomHasFunction({ ...room, windowIds: ['x.y'] })).to.equal(true);
 		expect(roomHasFunction({ ...room, tiles: [{ type: 'value', id: 'x.y' }] })).to.equal(true);
+	});
+
+	it('forgets the settings of the old type when a tile changes its type', () => {
+		const tile: RoomConfigTile = {
+			type: 'light',
+			slot: 2,
+			name: 'DECKE',
+			icon: 'lamp',
+			ids: ['a.0.b'],
+			dimId: 'a.0.c',
+			dimMax: 255,
+		};
+		expect(tileHasSettings(tile)).to.equal(true);
+		const changed = JSON.parse(JSON.stringify({ ...tile, ...withoutTypeSettings('shutter') }));
+		expect(changed).to.deep.equal({ type: 'shutter', slot: 2, name: 'DECKE', icon: 'lamp' });
+		expect(tileHasSettings(changed)).to.equal(false);
+		expect(tileHasSettings({ type: 'light', ids: [], name: 'DECKE' })).to.equal(false);
 	});
 });

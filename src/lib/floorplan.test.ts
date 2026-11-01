@@ -1,6 +1,7 @@
 import { expect } from 'chai';
 import {
 	DEFAULT_ROOMS,
+	floorNameProblem,
 	floorNames,
 	floorOf,
 	floorplanMessages,
@@ -316,6 +317,7 @@ describe('floorplan', () => {
 		expect(floorNames(['EG', ' OG ', ''], [])).to.deep.equal(['EG', 'OG']);
 		expect(floorNames(['EG'], [{ floor: 'DG' }, { floor: 'EG' }, {}])).to.deep.equal(['EG', 'DG']);
 		expect(floorNames([], [])).to.deep.equal(['EG']);
+		expect(floorNames(['OG', 'OG', 'DG'], [])).to.deep.equal(['OG', 'DG']);
 		expect(floorOf({}, ['EG', 'OG'])).to.equal('EG');
 		expect(floorOf({ floor: 'OG' }, ['EG', 'OG'])).to.equal('OG');
 		expect(floorOf({ floor: 'XX' }, ['EG', 'OG'])).to.equal('EG');
@@ -374,5 +376,14 @@ describe('floorplan', () => {
 			]);
 		expect(tile(false)[1]).to.equal('fp~r~0~0~136~96~6372~8518~Müll~~0~0~1~morgen: Gelber Sack');
 		expect(tile(true)[1]).to.equal('fp~r~0~0~136~96~64325~64325~Müll~~1~0~1~morgen: Gelber Sack');
+	});
+
+	it('accepts only floor names that keep the floors apart', () => {
+		const floors = ['EG', 'OG'];
+		expect(floorNameProblem('KG', floors, 'EG')).to.equal(undefined);
+		expect(floorNameProblem(' EG ', floors, 'EG')).to.equal(undefined);
+		expect(floorNameProblem('', floors, 'EG')).to.equal('Bitte einen Namen eingeben.');
+		expect(floorNameProblem('   ', floors, 'EG')).to.equal('Bitte einen Namen eingeben.');
+		expect(floorNameProblem('OG', floors, 'EG')).to.equal('Diese Etage gibt es schon.');
 	});
 });

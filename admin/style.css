@@ -1011,6 +1011,18 @@ html {
 	}
 }
 
+.ns .ns-stack {
+	display: grid;
+	gap: 14px;
+}
+.ns .ns-stack > .ns-btn {
+	justify-self: start;
+}
+.ns .ns-stack > .ns-error,
+.ns .ns-stack > .ns-hint {
+	margin: 0;
+}
+
 /* symbols of the panel, the same font as on the display */
 @font-face {
 	font-family: 'NSPanel MDI';

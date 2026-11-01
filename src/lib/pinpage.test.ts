@@ -1,5 +1,5 @@
 import { expect } from 'chai';
-import { isPin, pinHint, pinMessages, pinStateMessage, pinTapAt } from './pinpage';
+import { isPin, pageNeedsPin, pinHint, pinMessages, pinStateMessage, pinTapAt } from './pinpage';
 
 describe('pin page', () => {
 	it('accepts four digits only', () => {
@@ -8,6 +8,12 @@ describe('pin page', () => {
 		expect(isPin('12a4')).to.equal(false);
 		expect(isPin('')).to.equal(false);
 		expect(isPin(undefined)).to.equal(false);
+	});
+
+	it('knows the pages that ask for the PIN', () => {
+		expect(pageNeedsPin({ type: 'service' })).to.equal(true);
+		expect(pageNeedsPin({ type: 'trash', pin: true })).to.equal(true);
+		expect(pageNeedsPin({ type: 'trash' })).to.equal(false);
 	});
 
 	it('words the hint', () => {

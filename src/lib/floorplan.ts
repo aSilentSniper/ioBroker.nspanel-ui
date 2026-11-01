@@ -358,13 +358,29 @@ export function seamBridges(rects: Rect[]): Rect[] {
  * @param rooms rooms with their floor
  */
 export function floorNames(configured: string[], rooms: { floor?: string }[]): string[] {
-	const names = configured.map(name => name.trim()).filter(name => name !== '');
+	const names = [...new Set(configured.map(name => name.trim()))].filter(name => name !== '');
 	for (const room of rooms) {
 		if (room.floor && !names.includes(room.floor)) {
 			names.push(room.floor);
 		}
 	}
 	return names.length > 0 ? names : ['EG'];
+}
+
+/**
+ * Why a floor cannot get this name: floors are told apart by their names.
+ *
+ * @param name the new name
+ * @param floors names of all floors
+ * @param current the floor being renamed
+ * @returns text for the user, undefined when the name is fine
+ */
+export function floorNameProblem(name: string, floors: string[], current: string): string | undefined {
+	const trimmed = name.trim();
+	if (trimmed === '') {
+		return 'Bitte einen Namen eingeben.';
+	}
+	return trimmed !== current && floors.includes(trimmed) ? 'Diese Etage gibt es schon.' : undefined;
 }
 
 /**

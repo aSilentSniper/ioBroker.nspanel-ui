@@ -97,6 +97,56 @@ export interface Write {
 	value: StateValue;
 }
 
+/** what belongs to the type of a tile; place, title and symbols stay when the type changes */
+const TYPE_SETTINGS = [
+	'id',
+	'ids',
+	'powerId',
+	'unit',
+	'sub',
+	'decimals',
+	'pageId',
+	'invert',
+	'dimId',
+	'dimMax',
+	'ctId',
+	'ctMin',
+	'ctMax',
+	'colorId',
+	'colorMode',
+	'setId',
+	'stopId',
+	'tiltId',
+	'speedId',
+	'speeds',
+	'speedPercent',
+	'options',
+	'minutes',
+	'openId',
+	'pin',
+] as const satisfies readonly (keyof RoomTileConfig)[];
+
+/**
+ * Is anything set that a change of the type would take away?
+ *
+ * @param tile tile settings
+ */
+export function tileHasSettings(tile: RoomTileConfig): boolean {
+	return TYPE_SETTINGS.some(key => {
+		const value = tile[key];
+		return Array.isArray(value) ? value.length > 0 : value !== undefined && value !== '';
+	});
+}
+
+/**
+ * Changes for a tile that gets another type.
+ *
+ * @param type the new type
+ */
+export function withoutTypeSettings(type: TileType): Partial<RoomTileConfig> {
+	return { type, ...Object.fromEntries(TYPE_SETTINGS.map(key => [key, undefined])) };
+}
+
 /**
  * Gives every tile a place 0..5: own place first, tiles without (or with a taken) place take the next free one.
  *

@@ -67,7 +67,7 @@ import {
 	type TilePart,
 } from './roompage';
 import { buildMusicPage, musicIds, musicStatus, musicWrites } from './musicpage';
-import { isPin } from './pinpage';
+import { isPin, pageNeedsPin } from './pinpage';
 import { serviceStatus, type ServiceAction, type ServicePage } from './servicepage';
 import { buildNetworkPage, networkIds, networkStatus } from './networkpage';
 import { buildScreenPage, linkScreenTiles, screenIds, screenStatus, screenWrites } from './screenpage';
@@ -226,6 +226,7 @@ export class PanelRuntime {
 			getWeather: () => buildWeatherView(this.weather, id => host.values.get(id), new Date()),
 			dimActive: settings.dimActive ?? 100,
 			isProtected: id => this.isProtected(id),
+			pinSet: () => isPin(this.settings.pinCode),
 			checkPin: pin => isPin(settings.pinCode) && pin === settings.pinCode,
 			longPressPage: this.pages.find(page => page.type === 'service' && page.longPress)?.id,
 			dimSaver: settings.dimSaver ?? 20,
@@ -387,13 +388,13 @@ export class PanelRuntime {
 	}
 
 	/**
-	 * Does the page ask for the PIN? Without a PIN in the settings nothing is protected.
+	 * Does the page ask for the PIN? Without a PIN in the settings it stays locked.
 	 *
 	 * @param id page id
 	 */
 	private isProtected(id: string): boolean {
 		const page = this.pages.find(entry => entry.id === id);
-		return isPin(this.settings.pinCode) && !!page && (page.type === 'service' || page.pin === true);
+		return !!page && pageNeedsPin(page);
 	}
 
 	/** Runs with the heartbeat of the adapter. */
@@ -798,7 +799,7 @@ export class PanelRuntime {
 		}
 		const writes = detailWrites(tile, tap.action, tap.ratio, id => this.host.values.get(id));
 		const opens = tap.action === 'unlock' || tap.action === 'open';
-		if (tile.type === 'lock' && tile.pin && opens && isPin(this.settings.pinCode)) {
+		if (tile.type === 'lock' && tile.pin && opens) {
 			await this.panel.askPin(tile.name ?? 'SCHLOSS', () => void this.write(writes));
 			return;
 		}
@@ -937,7 +938,7 @@ export class PanelRuntime {
 		} else if (page.type === 'alarm' && action.startsWith('mode:')) {
 			const mode = action.slice(5) as AlarmMode;
 			const writes = alarmWrites(page.alarm, mode, get);
-			if (alarmNeedsPin(page.alarm, mode) && isPin(this.settings.pinCode)) {
+			if (alarmNeedsPin(page.alarm, mode)) {
 				await this.panel.askPin(page.name, () => void this.write(writes));
 			} else {
 				await this.write(writes);

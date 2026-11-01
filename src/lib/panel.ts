@@ -27,6 +27,7 @@ import {
 	pinHint,
 	PIN_LENGTH,
 	PIN_LOCK_MS,
+	PIN_MISSING,
 	pinMessages,
 	pinStateMessage,
 	pinTapAt,
@@ -169,6 +170,8 @@ export interface PanelOptions {
 	sendGap?: number;
 	/** the page asks for the PIN first */
 	isProtected?: (id: string) => boolean;
+	/** false while the settings have no PIN: the keypad stays locked and says so */
+	pinSet?: () => boolean;
 	/** is this the PIN? */
 	checkPin?: (pin: string) => boolean;
 	/** page a long press on the title of the floor plan opens */
@@ -564,6 +567,9 @@ export class Panel {
 	}
 
 	private pinView(triesLeft?: number): PinView {
+		if (this.options.pinSet?.() === false) {
+			return { digits: 0, hint: PIN_MISSING };
+		}
 		const lockedFor = Math.max(0, this.pinLockedUntil - Date.now());
 		return { digits: this.pin?.entry.length ?? 0, hint: pinHint(lockedFor, triesLeft) };
 	}
@@ -590,7 +596,7 @@ export class Panel {
 			await this.sendPage();
 			return;
 		}
-		if (Date.now() < this.pinLockedUntil) {
+		if (this.options.pinSet?.() === false || Date.now() < this.pinLockedUntil) {
 			await this.send([pinStateMessage(this.pinView())]);
 			return;
 		}

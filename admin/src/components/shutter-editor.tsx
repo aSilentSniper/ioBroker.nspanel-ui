@@ -8,6 +8,7 @@ import {
 	shownShutters,
 	type ShuttersPage,
 } from '../../../src/lib/shutterpage';
+import { useConfirm } from './confirm';
 
 interface Props {
 	page: PageConfig;
@@ -223,6 +224,7 @@ export default function ShutterEditor(props: Props): React.JSX.Element {
 	const items = page.shutters?.items ?? [];
 	const [selected, setSelected] = useState(0);
 	const [filter, setFilter] = useState(0);
+	const [confirm, confirmDialog] = useConfirm();
 	const item: ShutterConfig | undefined = items[selected];
 
 	const setItems = (next: ShutterConfig[]): void => onPatch({ shutters: { ...page.shutters, items: next } });
@@ -393,10 +395,17 @@ export default function ShutterEditor(props: Props): React.JSX.Element {
 							<button
 								type="button"
 								className="ns-btn danger"
-								onClick={() => {
-									setItems(items.filter((_, i) => i !== selected));
-									setSelected(Math.max(0, selected - 1));
-								}}
+								onClick={() =>
+									confirm({
+										title: `Rollo „${item.name || 'ohne Name'}“ entfernen?`,
+										text: 'Seine Datenpunkte gehen verloren.',
+										ok: 'Entfernen',
+										run: () => {
+											setItems(items.filter((_, i) => i !== selected));
+											setSelected(Math.max(0, selected - 1));
+										},
+									})
+								}
 							>
 								Rollo entfernen
 							</button>
@@ -404,6 +413,7 @@ export default function ShutterEditor(props: Props): React.JSX.Element {
 					)}
 				</div>
 			</div>
+			{confirmDialog}
 		</div>
 	);
 }

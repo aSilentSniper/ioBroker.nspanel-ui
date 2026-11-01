@@ -14,6 +14,7 @@ import {
 } from '../../../src/lib/musicpage';
 import type { MusicPlayerConfig, PageConfig } from '../../../src/lib/pages';
 import { DEFAULT_THEME } from '../../../src/lib/protocol';
+import { useConfirm } from './confirm';
 
 interface Props {
 	page: PageConfig;
@@ -216,6 +217,7 @@ export default function MusicEditor(props: Props): React.JSX.Element {
 	const [instance, setInstance] = useState(0);
 	const [serial, setSerial] = useState('');
 	const [devices, setDevices] = useState<{ serial: string; name: string }[]>([]);
+	const [confirm, confirmDialog] = useConfirm();
 	const player: MusicPlayerConfig | undefined = players[selected];
 
 	const setPlayers = (next: MusicPlayerConfig[]): void => onPatch({ music: { players: next } });
@@ -441,10 +443,17 @@ export default function MusicEditor(props: Props): React.JSX.Element {
 									<button
 										type="button"
 										className="ns-btn danger"
-										onClick={() => {
-											setPlayers(players.filter((_, i) => i !== selected));
-											setSelected(Math.max(0, selected - 1));
-										}}
+										onClick={() =>
+											confirm({
+												title: `Player „${player.name || 'ohne Name'}“ entfernen?`,
+												text: 'Seine Datenpunkte gehen verloren.',
+												ok: 'Entfernen',
+												run: () => {
+													setPlayers(players.filter((_, i) => i !== selected));
+													setSelected(Math.max(0, selected - 1));
+												},
+											})
+										}
 									>
 										Player entfernen
 									</button>
@@ -498,6 +507,7 @@ export default function MusicEditor(props: Props): React.JSX.Element {
 					)}
 				</div>
 			</div>
+			{confirmDialog}
 		</div>
 	);
 }

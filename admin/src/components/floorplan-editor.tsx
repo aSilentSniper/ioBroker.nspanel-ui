@@ -15,6 +15,7 @@ import {
 import { opensOf, roomHasFunction, tilesOf } from '../../../src/lib/roompage';
 import { iconOf, PAGE_ICON_PATHS, type PageConfig } from '../../../src/lib/pages';
 import RoomPageEditor from './roompage-editor';
+import { useConfirm } from './confirm';
 import {
 	addRect,
 	addRoom,
@@ -48,6 +49,8 @@ interface Props {
 	rooms: RoomConfig[];
 	/** own pages a tap on a tile can open */
 	pages?: PageConfig[];
+	/** a PIN is set, without one protected tiles stay locked */
+	hasPin: boolean;
 	/** jumps to the page in the page settings */
 	onOpenPage?: (id: string) => void;
 	onChange: (rooms: RoomConfig[]) => void;
@@ -84,6 +87,7 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 	const [tool, setTool] = useState<Tool>('select');
 	const [preview, setPreview] = useState(false);
 	const [view, setView] = useState<'plan' | 'room'>('plan');
+	const [confirm, confirmDialog] = useConfirm();
 
 	const point = (event: React.PointerEvent): { x: number; y: number } => {
 		const box = svgRef.current!.getBoundingClientRect();
@@ -166,8 +170,21 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 		}
 	};
 
+	const removeRoom = (at: number): void =>
+		confirm({
+			title: `Kachel „${rooms[at]?.name || 'ohne Name'}“ löschen?`,
+			text: 'Ihre Datenpunkte und die Raumseite gehen verloren.',
+			ok: 'Löschen',
+			run: () => {
+				onChange(rooms.filter((_, j) => j !== at));
+				setSelected(null);
+			},
+		});
+
 	const removeSelectedRect = (): void => {
-		if (selected) {
+		if (selected && rooms[selected.room]?.rects.length === 1) {
+			removeRoom(selected.room);
+		} else if (selected) {
 			onChange(deleteRect(rooms, selected));
 			setSelected(null);
 		}
@@ -244,6 +261,7 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 				chipText={[room.tempId ? '21,5°' : '', room.humId ? '48 %' : ''].filter(part => part !== '').join('  ')}
 				tiles={tilesOf(room)}
 				linkPages={props.pages ?? []}
+				hasPin={props.hasPin}
 				onTiles={next => onChange(patchRoom(rooms, selected.room, { tiles: next }))}
 				onPick={onPick}
 				backLabel="← Grundriss"
@@ -526,10 +544,7 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 									<button
 										type="button"
 										className="ns-btn danger"
-										onClick={() => {
-											onChange(rooms.filter((_, j) => j !== index));
-											setSelected(null);
-										}}
+										onClick={() => removeRoom(index)}
 									>
 										Kachel löschen
 									</button>
@@ -733,6 +748,7 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 					)}
 				</div>
 			</div>
+			{confirmDialog}
 		</div>
 	);
 }

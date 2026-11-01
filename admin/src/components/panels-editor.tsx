@@ -12,6 +12,7 @@ import {
 } from '../../../src/lib/panelconfig';
 import { updateProgress } from '../../../src/lib/device';
 import { isOlder } from '../../../src/lib/protocol';
+import { useConfirm } from './confirm';
 
 interface PanelsEditorProps {
 	panels: PanelEntry[];
@@ -45,6 +46,7 @@ export default function PanelsEditor(props: PanelsEditorProps): React.JSX.Elemen
 	const [status, setStatus] = useState<Record<string, Status>>({});
 	const [shipped, setShipped] = useState<{ tft?: string; driver?: string }>({});
 	const [message, setMessage] = useState('');
+	const [confirm, confirmDialog] = useConfirm();
 	const problems = panelProblems(panels);
 	const ids = panels.map(panel => panel.id).join();
 
@@ -104,33 +106,39 @@ export default function PanelsEditor(props: PanelsEditorProps): React.JSX.Elemen
 		props.onSelect(panel.id);
 	};
 
-	const remove = (): void => {
-		if (window.confirm(`Panel „${selected.name}“ entfernen? Seine Datenpunkte werden gelöscht.`)) {
-			const rest = panels.filter(panel => panel.id !== selected.id);
-			props.onChange(rest);
-			props.onSelect(rest[0].id);
-		}
-	};
+	const remove = (): void =>
+		confirm({
+			title: `Panel „${selected.name}“ entfernen?`,
+			text: 'Seine Datenpunkte werden gelöscht.',
+			ok: 'Entfernen',
+			run: () => {
+				const rest = panels.filter(panel => panel.id !== selected.id);
+				props.onChange(rest);
+				props.onSelect(rest[0].id);
+			},
+		});
 
-	const update = async (what: 'tft' | 'driver'): Promise<void> => {
-		const label = what === 'tft' ? 'die Display-Software' : 'den Treiber';
-		const warning =
-			what === 'tft'
-				? 'Das Panel zeigt dabei nichts an und darf nicht vom Strom getrennt werden (ca. 5 Minuten).'
-				: 'Tasmota startet dabei neu.';
-		if (!window.confirm(`${label} von „${selected.name}“ aktualisieren? ${warning}`)) {
-			return;
-		}
-		setMessage('');
-		const answer = await ask('update', { panel: selected.id, what });
-		setMessage(
-			!answer
-				? 'Keine Antwort: Läuft der Adapter? Neue Panels vorher speichern.'
-				: answer.error
-					? `Fehler: ${answer.error}`
-					: '',
-		);
-	};
+	const update = (what: 'tft' | 'driver'): void =>
+		confirm({
+			title: `${what === 'tft' ? 'Display-Software' : 'Treiber'} von „${selected.name}“ aktualisieren?`,
+			text:
+				what === 'tft'
+					? 'Das Panel zeigt dabei nichts an und darf nicht vom Strom getrennt werden (ca. 5 Minuten).'
+					: 'Tasmota startet dabei neu.',
+			ok: 'Aktualisieren',
+			run: () => {
+				setMessage('');
+				void ask('update', { panel: selected.id, what }).then(answer =>
+					setMessage(
+						!answer
+							? 'Keine Antwort: Läuft der Adapter? Neue Panels vorher speichern.'
+							: answer.error
+								? `Fehler: ${answer.error}`
+								: '',
+					),
+				);
+			},
+		});
 
 	const shown = status[selected.id] ?? {};
 	const progress = updateProgress(shown.flash);
@@ -302,7 +310,7 @@ export default function PanelsEditor(props: PanelsEditorProps): React.JSX.Elemen
 									type="button"
 									className="ns-btn"
 									disabled={simulator || !shipped.tft || !shown.online}
-									onClick={() => void update('tft')}
+									onClick={() => update('tft')}
 								>
 									Aktualisieren
 								</button>
@@ -321,7 +329,7 @@ export default function PanelsEditor(props: PanelsEditorProps): React.JSX.Elemen
 									type="button"
 									className="ns-btn"
 									disabled={simulator || !shipped.driver || !shown.online}
-									onClick={() => void update('driver')}
+									onClick={() => update('driver')}
 								>
 									Aktualisieren
 								</button>
@@ -417,6 +425,7 @@ export default function PanelsEditor(props: PanelsEditorProps): React.JSX.Elemen
 					})}
 				</div>
 			</div>
+			{confirmDialog}
 		</>
 	);
 }

@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from 'react';
-import { isPin } from '../../../src/lib/pinpage';
 import type Connection from '@iobroker/adapter-react/Connection';
 import type { RoomConfig } from '../../../src/lib/floorplan';
 import {
@@ -28,8 +27,10 @@ import {
 	DEMO_SHUTTERS_PAGE,
 	DEMO_WALLBOX_PAGE,
 } from '../../../src/lib/pages';
+import { pageNeedsPin } from '../../../src/lib/pinpage';
 import { symbolGlyph } from '../../../src/lib/symbols';
 import SymbolPicker from './symbol-picker';
+import { useConfirm } from './confirm';
 import DrawnEditor from './drawn-editor';
 import MusicEditor from './music-editor';
 import NetworkEditor from './network-editor';
@@ -68,9 +69,8 @@ interface Props {
 	/** the demo datapoints exist (dev-server): offer the demo pages */
 	demo?: boolean;
 	socket: Connection;
-	/** PIN of the protected pages, the encrypted setting */
-	pin?: string;
-	onPin?: (pin: string) => void;
+	/** a PIN is set, without one protected pages stay locked */
+	hasPin: boolean;
 	/** passwords of the guest networks, the encrypted setting */
 	secrets?: string;
 	/** changes pages and passwords together */
@@ -623,6 +623,7 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 	const [designing, setDesigning] = useState(false);
 	const [picking, setPicking] = useState(false);
 	const [tomorrow, setTomorrow] = useState(true);
+	const [confirm, confirmDialog] = useConfirm();
 	const index = Math.min(selected, pages.length - 1);
 	const page: PageConfig | undefined = pages[index];
 
@@ -663,16 +664,25 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 		setSelected(pages.length);
 		setPicking(false);
 	};
-	const remove = (): void => {
-		const rest = pages.filter((_, i) => i !== index);
-		if (page?.type === 'network' && props.onSecrets) {
-			props.onSecrets(rest, withSecret(props.secrets, page.id, ''));
-		} else {
-			onChange(rest);
-		}
-		setSelected(Math.max(0, index - 1));
-		setDesigning(false);
-	};
+	const remove = (): void =>
+		confirm({
+			title: `Seite „${page?.name}“ löschen?`,
+			text:
+				page?.type === 'network'
+					? 'Alle Einstellungen der Seite und das WLAN-Passwort gehen verloren.'
+					: 'Alle Einstellungen der Seite gehen verloren.',
+			ok: 'Löschen',
+			run: () => {
+				const rest = pages.filter((_, i) => i !== index);
+				if (page?.type === 'network' && props.onSecrets) {
+					props.onSecrets(rest, withSecret(props.secrets, page.id, ''));
+				} else {
+					onChange(rest);
+				}
+				setSelected(Math.max(0, index - 1));
+				setDesigning(false);
+			},
+		});
 	const status = (entry: PageConfig): string =>
 		entry.type === 'trash'
 			? `trashschedule.${entry.trash?.instance ?? 0}`
@@ -707,6 +717,7 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 			<DrawnEditor
 				page={page}
 				accent={props.accent}
+				hasPin={props.hasPin}
 				onPatch={patch}
 				onBack={() => setDesigning(false)}
 				onPick={onPick}
@@ -787,6 +798,7 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 				chipText=""
 				tiles={normalizeTiles(page.tiles ?? [])}
 				linkPages={pages}
+				hasPin={props.hasPin}
 				onTiles={next => patch({ tiles: next })}
 				onPick={onPick}
 				backLabel="← Seiten"
@@ -1260,29 +1272,11 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 								onChange={on => patch({ menu: on ? undefined : false })}
 							/>
 							{page.type === 'service' ? (
-								<>
-									<Switch
-										label="Mit langem Druck öffnen (Titel im Grundriss, 1 Sekunde)"
-										on={page.longPress === true}
-										onChange={on => patch({ longPress: on ? true : undefined })}
-									/>
-									<label className="ns-field">
-										PIN (4 Ziffern)
-										<input
-											type="password"
-											inputMode="numeric"
-											maxLength={4}
-											value={props.pin ?? ''}
-											onChange={e => props.onPin?.(e.target.value.replace(/\D/g, ''))}
-										/>
-										<small>Gilt für alle geschützten Seiten, wird verschlüsselt gespeichert.</small>
-										{!isPin(props.pin) && (
-											<small className="ns-warn">
-												⚠ Ohne PIN öffnet sich die Service-Seite für jeden.
-											</small>
-										)}
-									</label>
-								</>
+								<Switch
+									label="Mit langem Druck öffnen (Titel im Grundriss, 1 Sekunde)"
+									on={page.longPress === true}
+									onChange={on => patch({ longPress: on ? true : undefined })}
+								/>
 							) : (
 								<Switch
 									label="PIN verlangen"
@@ -1290,8 +1284,11 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 									onChange={on => patch({ pin: on ? true : undefined })}
 								/>
 							)}
-							{page.pin === true && !isPin(props.pin) && (
-								<p className="ns-warn">⚠ Noch keine PIN gesetzt, das geht auf der Service-Seite.</p>
+							{pageNeedsPin(page) && !props.hasPin && (
+								<p className="ns-warn">
+									⚠ Noch keine PIN gesetzt: Die Seite bleibt am Panel gesperrt. Die PIN steht unter
+									Anzeige.
+								</p>
 							)}
 							{page.type === 'trash' && (
 								<Switch
@@ -1332,6 +1329,7 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 					)}
 				</div>
 			</div>
+			{confirmDialog}
 		</div>
 	);
 }

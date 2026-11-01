@@ -14,6 +14,8 @@ const BACK_WIDTH = 76;
 export const PIN_LENGTH = 4;
 export const PIN_TRIES = 3;
 export const PIN_LOCK_MS = 5 * 60 * 1000;
+/** on the keypad as long as the settings have no PIN: what it protects stays locked */
+export const PIN_MISSING = 'Keine PIN gesetzt';
 
 /** keys in reading order */
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'del', '0', 'ok'] as const;
@@ -31,6 +33,17 @@ export interface PinView {
  *
  * @param pin text from the settings
  */
+/**
+ * Does a page ask for the PIN? It does so whether a PIN is set or not, without one it stays locked.
+ *
+ * @param page the page
+ * @param page.type type of the page
+ * @param page.pin the setting of the page
+ */
+export function pageNeedsPin(page: { type: string; pin?: boolean }): boolean {
+	return page.type === 'service' || page.pin === true;
+}
+
 export function isPin(pin: unknown): pin is string {
 	return typeof pin === 'string' && new RegExp(`^\\d{${PIN_LENGTH}}$`).test(pin);
 }

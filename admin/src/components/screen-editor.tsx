@@ -2,6 +2,7 @@ import React from 'react';
 import type { PageConfig, ScreenConfig } from '../../../src/lib/pages';
 import { DEFAULT_THEME } from '../../../src/lib/protocol';
 import { buildScreenPage, sceneValue, type ScreenPage } from '../../../src/lib/screenpage';
+import { useConfirm } from './confirm';
 
 interface Props {
 	page: PageConfig;
@@ -194,6 +195,7 @@ export default function ScreenEditor(props: Props): React.JSX.Element {
 	const patch = (changes: Partial<ScreenConfig>): void => onPatch({ screen: { ...config, ...changes } });
 	const setScene = (next: ScreenConfig['scene']): void => patch({ scene: next });
 	const shown = buildScreenPage(page.name, config, () => false);
+	const [confirm, confirmDialog] = useConfirm();
 
 	const idField = (label: string, value: string, set: (id: string) => void, help?: string): React.JSX.Element => (
 		<div className="ns-field">
@@ -330,7 +332,19 @@ export default function ScreenEditor(props: Props): React.JSX.Element {
 									<button
 										type="button"
 										title="Eintrag entfernen"
-										onClick={() => setScene(scene.filter((_, j) => j !== i))}
+										onClick={() => {
+											const remove = (): void => setScene(scene.filter((_, j) => j !== i));
+											if (entry.id) {
+												confirm({
+													title: 'Eintrag entfernen?',
+													text: `Die Szene setzt ${entry.id} dann nicht mehr.`,
+													ok: 'Entfernen',
+													run: remove,
+												});
+											} else {
+												remove();
+											}
+										}}
 									>
 										✕
 									</button>
@@ -347,6 +361,7 @@ export default function ScreenEditor(props: Props): React.JSX.Element {
 					</button>
 				</div>
 			</div>
+			{confirmDialog}
 		</div>
 	);
 }

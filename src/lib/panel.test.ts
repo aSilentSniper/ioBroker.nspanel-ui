@@ -57,6 +57,7 @@ function setup(
 		getMenu?: () => MenuEntry[];
 		isProtected?: (id: string) => boolean;
 		checkPin?: (pin: string) => boolean;
+		pinSet?: () => boolean;
 		longPressPage?: string;
 		onHello?: (tft: string, model: string) => void;
 	} = {},
@@ -568,6 +569,44 @@ describe('Panel night', () => {
 		];
 		const OK: [number, number] = [400, 260];
 		const WRONG: [number, number][] = [[240, 40], OK];
+
+		describe('without a PIN in the settings', () => {
+			const noPin = (): ReturnType<typeof setup> =>
+				setup({
+					getPage: () => service,
+					isProtected: () => true,
+					checkPin: () => false,
+					pinSet: () => false,
+				});
+
+			it('keeps a protected page locked and says why, without counting mistakes', async () => {
+				const { panel, sent } = noPin();
+				await panel.showPage('service');
+				expect(panel.currentPage).to.equal('pin');
+				expect(sent.flat()).to.include('pn~s~0~Keine PIN gesetzt');
+				for (let i = 0; i < 4; i++) {
+					await type(panel, [...PIN_1234, OK]);
+				}
+				expect(panel.currentPage).to.equal('pin');
+				expect(
+					sent
+						.flat()
+						.filter(message => message.startsWith('pn~s~'))
+						.pop(),
+				).to.equal('pn~s~0~Keine PIN gesetzt');
+			});
+
+			it('does not run a protected action', async () => {
+				const { panel, sent } = noPin();
+				let ran = false;
+				await panel.askPin('SCHLOSS', () => {
+					ran = true;
+				});
+				expect(sent.flat()).to.include('pn~s~0~Keine PIN gesetzt');
+				await type(panel, [...PIN_1234, OK]);
+				expect(ran).to.equal(false);
+			});
+		});
 
 		it('asks before a protected page opens', async () => {
 			const { panel, sent } = locked();
