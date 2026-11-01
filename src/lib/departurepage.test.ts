@@ -3,6 +3,7 @@ import {
 	buildDeparturesPage,
 	departureChange,
 	departuresId,
+	destinationWidth,
 	departuresMessages,
 	departuresStatus,
 	parseDepartures,
@@ -168,11 +169,24 @@ describe('departurepage', () => {
 		expect(departuresStatus(undefined, '[]', NOW).status).to.equal('keine Abfahrt');
 	});
 
+	it('measures the destination for the line through it', () => {
+		expect(destinationWidth('Südring')).to.equal(63);
+		expect(destinationWidth('Hauptbahnhof')).to.equal(115);
+		expect(destinationWidth('Paderborn Hbf')).to.equal(117);
+		expect(destinationWidth('W'.repeat(30))).to.equal(206);
+	});
+
+	it('uses an own datapoint in place of the source', () => {
+		expect(departuresId({ stateId: 'a.0.b', source: 'public-transport' })).to.equal('a.0.b');
+	});
+
 	it('builds the messages', () => {
 		const m = departuresMessages(buildDeparturesPage(undefined, DB, NOW));
 		expect(m[0]).to.equal('fp~clr');
 		expect(m[1]).to.match(/^ab~r~64~\d+~RE 5~Hauptbahnhof~Gleis 2 · 17:06~\+3~6 min~0$/);
 		expect(m[3]).to.match(/^ab~r~184~\d+~RB 12~Südring~Fällt aus~~24 min~1$/);
+		expect(m[4]).to.equal('dr~f~102~201~63~2~42359');
+		expect(m).to.have.length(5);
 		expect(departuresMessages({ title: 'X', chip: '', rows: [] })).to.deep.equal([
 			'fp~clr',
 			'ab~e~Keine Abfahrten',

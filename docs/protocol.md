@@ -207,7 +207,7 @@ Listenseite (Müllabfuhr), Kopf wie `rm~hdr`:
 
 Rollo-Seite: Kopfzeile wie die Raumseite (`rm~hdr~<titel>~<seite>`), `<seite>` = „1 / 2“ nur bei mehreren Seiten, Tippen darauf blättert.
 
-Abfahrten: `ab~w~<y>~<zeit>~<fällt aus>` ersetzt nur die Minuten einer Zeile, die Karte bleibt stehen.
+Abfahrten: `ab~w~<y>~<zeit>~<fällt aus>` ersetzt nur die Minuten einer Zeile, die Karte bleibt stehen. Den Strich durch das Ziel einer ausfallenden Fahrt zeichnet der Adapter mit `dr~f` direkt nach `ab~r`.
 
 - `rl~bar~<filter, mit | getrennt>~<aktiv>`: Leiste y 64..122 mit Filtern und den Knöpfen alle hoch, stopp, runter.
 - `rl~t~<platz>~<name>~<text>~<farbe>~<fährt>~<stopp>`: Kachel 0..3 (216 × 83). `farbe` 0 Text, 1 Info, 2 gedämpft, 3 Akzent; `fährt` 0 nein, 1 hoch, 2 runter; `stopp` 1 = Stopp-Datenpunkt vorhanden, dann wird der Runter-Knopf beim Fahren zum Stopp-Knopf. `rl~t~<platz>~` leert den Platz.

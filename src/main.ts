@@ -5,7 +5,7 @@
 import { join } from 'node:path';
 import * as utils from '@iobroker/adapter-core';
 import { connect, type MqttClient } from 'mqtt';
-import { DEMO_SHUTTERS, demoShutterStep, DEMO_STATES, demoValues, isDevServer } from './lib/demo';
+import { demoDepartures, DEMO_SHUTTERS, demoShutterStep, DEMO_STATES, demoValues, isDevServer } from './lib/demo';
 import { DEVICE_COUNT } from './lib/device';
 import { PanelRuntime } from './lib/panel-runtime';
 import { panelPath, panelProblems, panelsOf, settingsFor } from './lib/panelconfig';
@@ -199,6 +199,7 @@ class NspanelUi extends utils.Adapter {
 			for (const [name, value] of Object.entries(demoValues(new Date(), charging))) {
 				await this.setStateChangedAsync(`demo.${name}`, value, true);
 			}
+			await this.setStateChangedAsync('demo.abfahrten', demoDepartures(new Date()), true);
 		};
 		await animate();
 		this.demoTimer = this.setInterval(() => void animate(), 10000);

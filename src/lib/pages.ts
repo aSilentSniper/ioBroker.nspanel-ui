@@ -33,6 +33,8 @@ export interface DeparturesConfig {
 	label?: string;
 	/** rows 3..4, default 4 */
 	rows?: number;
+	/** datapoint with the list, in place of source, instance and station */
+	stateId?: string;
 }
 
 export interface TrashConfig {
@@ -399,6 +401,13 @@ export const DEMO_SCREEN_PAGE: PageConfig = {
 			{ id: 'nspanel-ui.0.demo.rollo_wohnen_soll', value: 0 },
 		],
 	},
+};
+
+export const DEMO_DEPARTURES_PAGE: PageConfig = {
+	id: 'abfahrten',
+	name: 'ABFAHRTEN',
+	type: 'departures',
+	departures: { stateId: 'nspanel-ui.0.demo.abfahrten', label: 'Markt', rows: 4 },
 };
 
 export const DEMO_SERVICE_PAGE: PageConfig = { id: 'service', name: 'SERVICE', type: 'service' };

@@ -1,7 +1,7 @@
 /* eslint-disable jsdoc/require-jsdoc -- self-explanatory types */
 // The departure board, fed by the adapters dbtimetables (Deutsche Bahn) or public-transport (HAFAS, EFA, ...).
 import type { DeparturesConfig } from './pages';
-import { clean, hexToRgb565 } from './protocol';
+import { clean, DEFAULT_THEME, hexToRgb565 } from './protocol';
 import type { StateValue } from './roompage';
 
 export interface DepartureRow {
@@ -49,6 +49,26 @@ export const ROW_TOP = 64;
 export const ROW_STEP = 60;
 const FAR_MINUTES = 100;
 const DEFAULT_COLOR = '#5A6270';
+/** the destination of a row in design coordinates, and the line through it when the trip is cancelled */
+const DESTINATION_LEFT = 102;
+const DESTINATION_WIDTH = 206;
+const STRIKE_TOP = 17;
+const STRIKE_HEIGHT = 2;
+/** letter widths of the destination font (hmi/fonts/manrope22.zi), all others are 10 wide */
+const LETTER_WIDTHS: [string, number][] = [
+	[" '", 4],
+	[',.Iijl|', 5],
+	['!:;f', 6],
+	['-/1[\\]rt', 7],
+	['"()*J{}', 8],
+	['7?FL`ksvxyz', 9],
+	['&0<>ABKPRSVXZ^_Ä', 11],
+	['CDGHNOQU~ÖÜ', 12],
+	['=w', 13],
+	['M', 14],
+	['#%@m', 15],
+	['W', 16],
+];
 
 /** badge colors by product, see the design: regional red, S-Bahn green */
 const COLORS: [RegExp, string][] = [
@@ -66,6 +86,9 @@ const COLORS: [RegExp, string][] = [
  * @param config settings of the page
  */
 export function departuresId(config: DeparturesConfig | undefined): string {
+	if (config?.stateId) {
+		return config.stateId;
+	}
 	const instance = config?.instance ?? 0;
 	const station = config?.station ?? '0';
 	return config?.source === 'public-transport'
@@ -253,6 +276,30 @@ export function departureChange(before: string, after: string): string | undefin
 }
 
 /**
+ * Width of a destination on the panel.
+ *
+ * @param text the destination
+ */
+export function destinationWidth(text: string): number {
+	const width = [...clean(text)].reduce(
+		(sum, letter) => sum + (LETTER_WIDTHS.find(([letters]) => letters.includes(letter))?.[1] ?? 10),
+		0,
+	);
+	return Math.min(DESTINATION_WIDTH, width);
+}
+
+/**
+ * The line through the destination of a cancelled trip; the panel has no crossed out text.
+ *
+ * @param direction the destination
+ * @param y top of the row
+ */
+function strikeMessage(direction: string, y: number): string {
+	const color = hexToRgb565(DEFAULT_THEME.muted);
+	return `dr~f~${DESTINATION_LEFT}~${y + STRIKE_TOP}~${destinationWidth(direction)}~${STRIKE_HEIGHT}~${color}`;
+}
+
+/**
  * Messages that draw the rows.
  *
  * @param page what is shown
@@ -261,9 +308,10 @@ export function departuresMessages(page: DeparturesPage): string[] {
 	if (page.rows.length === 0) {
 		return ['fp~clr', 'ab~e~Keine Abfahrten'];
 	}
-	const rows = page.rows.map(
-		(row, i) =>
-			`ab~r~${ROW_TOP + i * ROW_STEP}~${row.color}~${clean(row.line)}~${clean(row.direction)}~${clean(row.sub)}~${row.delay > 0 ? `+${row.delay}` : ''}~${clean(row.when)}~${row.cancelled ? 1 : 0}`,
-	);
+	const rows = page.rows.flatMap((row, i) => {
+		const y = ROW_TOP + i * ROW_STEP;
+		const message = `ab~r~${y}~${row.color}~${clean(row.line)}~${clean(row.direction)}~${clean(row.sub)}~${row.delay > 0 ? `+${row.delay}` : ''}~${clean(row.when)}~${row.cancelled ? 1 : 0}`;
+		return row.cancelled ? [message, strikeMessage(row.direction, y)] : [message];
+	});
 	return ['fp~clr', ...rows];
 }

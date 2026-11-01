@@ -16,11 +16,43 @@ export const DEMO_SHUTTERS: [string, string, string, number][] = [
 	['Bad', 'OG', 'rollo_bad', 100],
 ];
 
+/** departures of the demo page: category, line, destination, minutes after the start of the round, delay, platform */
+const DEMO_DEPARTURES: [string, string, string, number, number, string][] = [
+	['RE', 'RE 5', 'Hauptbahnhof', 3, 3, '2'],
+	['S', 'S 1', 'Flughafen', 11, 0, '4'],
+	['S', 'S 3', 'Nordstadt', 18, 0, '3'],
+	['RB', 'RB 12', 'Südring', 24, 0, ''],
+];
+/** after this time the demo departures start over, so the board never runs empty */
+const DEMO_DEPARTURES_ROUND = 5 * 60_000;
+
+/**
+ * The list of the demo departure board, in the format of dbtimetables. The last trip is cancelled.
+ *
+ * @param now current time
+ */
+export function demoDepartures(now: Date): string {
+	const round = Math.floor(now.getTime() / DEMO_DEPARTURES_ROUND) * DEMO_DEPARTURES_ROUND;
+	const at = (minutes: number): string => new Date(round + minutes * 60_000).toISOString();
+	return JSON.stringify(
+		DEMO_DEPARTURES.map(([category, line, destination, minutes, delay, platform], i) => ({
+			category,
+			line,
+			destination,
+			plannedTime: at(minutes),
+			actualTime: at(minutes + delay),
+			platform,
+			cancelled: i === DEMO_DEPARTURES.length - 1,
+		})),
+	);
+}
+
 /** percent a demo shutter moves per second */
 const DEMO_SHUTTER_SPEED = 5;
 
 /** datapoints to try everything without own devices: name, type, role, start value */
 export const DEMO_STATES: DemoState[] = [
+	{ name: 'abfahrten', type: 'string', role: 'json', def: '[]' },
 	{ name: 'licht', type: 'boolean', role: 'switch', def: false },
 	{ name: 'steckdose', type: 'boolean', role: 'switch', def: false },
 	{ name: 'leistung', type: 'number', role: 'value.power', def: 120 },

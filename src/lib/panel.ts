@@ -193,12 +193,40 @@ interface Snapshot {
 }
 
 /**
- * A tile starts a new part; its symbol belongs to it.
+ * A tile or departure row starts a new part; what is drawn on it belongs to it.
  *
  * @param message message of the screen
  */
 function isTileMessage(message: string): boolean {
 	return !message.startsWith('dr~');
+}
+
+/**
+ * What to send of a changed group: the smaller messages when every change has one, otherwise all of it.
+ *
+ * @param before messages of the group so far
+ * @param after new messages of the group
+ * @param shorten a smaller message for a change, if there is one
+ */
+function changedPart(
+	before: string[],
+	after: string[],
+	shorten?: (before: string, after: string) => string | undefined,
+): string[] {
+	if (!shorten || before.length !== after.length) {
+		return after;
+	}
+	const small: string[] = [];
+	for (const [i, message] of after.entries()) {
+		if (message !== before[i]) {
+			const shorter = shorten(before[i], message);
+			if (shorter === undefined) {
+				return after;
+			}
+			small.push(shorter);
+		}
+	}
+	return small;
 }
 
 /**
@@ -1238,7 +1266,7 @@ export class Panel {
 		const last = this.shown;
 		this.shown = { key, messages: content };
 		if (diffable && last && last.key === key && last.messages.length === content.length) {
-			let changed: string[];
+			let changed: string[] | undefined;
 			if (startsGroup) {
 				// messages that belong together (a room with its seams) are sent together when one of them changed
 				const groups = (messages: string[]): string[][] => {
@@ -1252,23 +1280,25 @@ export class Panel {
 					return result;
 				};
 				const before = groups(last.messages);
-				changed = groups(content)
-					.filter((group, i) => group.join('\n') !== before[i]?.join('\n'))
-					.flat();
-				if (changed.some(message => message.startsWith('fp~')) && !changed.includes('fp~done')) {
-					changed.push('fp~done');
+				const after = groups(content);
+				// the same number of messages can be another number of groups: then a row is gone and has to be cleared
+				if (before.length === after.length) {
+					changed = after.flatMap((group, i) =>
+						group.join('\n') === before[i].join('\n') ? [] : changedPart(before[i], group, shorten),
+					);
+					if (changed.some(message => message.startsWith('fp~')) && !changed.includes('fp~done')) {
+						changed.push('fp~done');
+					}
 				}
 			} else {
-				changed = content.flatMap((message, i) =>
-					message === last.messages[i] || message === 'fp~clr'
-						? []
-						: [shorten?.(last.messages[i], message) ?? message],
-				);
+				changed = content.filter((message, i) => message !== last.messages[i] && message !== 'fp~clr');
 			}
-			if (changed.length > 0) {
-				await this.send(changed);
+			if (changed) {
+				if (changed.length > 0) {
+					await this.send(changed);
+				}
+				return;
 			}
-			return;
 		}
 		await this.send([...prefix, ...content]);
 	}
@@ -1289,7 +1319,7 @@ export class Panel {
 					view.kind === 'tiles' ? [this.ownPageHeader(view)] : [],
 					this.ownPageContent(view),
 					true,
-					view.kind === 'tiles' ? isTileMessage : undefined,
+					view.kind === 'tiles' || view.kind === 'departures' ? isTileMessage : undefined,
 					view.kind === 'departures' ? departureChange : undefined,
 				);
 			}

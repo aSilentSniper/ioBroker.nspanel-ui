@@ -17,6 +17,7 @@ import {
 	DEMO_ALARM_PAGE,
 	DEMO_CHART_PAGE,
 	DEMO_CLIMATE_PAGE,
+	DEMO_DEPARTURES_PAGE,
 	DEMO_DETAILS_PAGE,
 	DEMO_ENERGY_PAGE,
 	DEMO_MUSIC_PAGE,
@@ -351,6 +352,7 @@ function DeparturesPreview(props: { page: DeparturesPage }): React.JSX.Element {
 							fontSize={16}
 							fontWeight={700}
 							fill={row.cancelled ? C.muted : C.text}
+							textDecoration={row.cancelled ? 'line-through' : undefined}
 						>
 							{row.direction}
 						</text>
@@ -1031,6 +1033,16 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 				>
 					＋ Seite hinzufügen
 				</button>
+				{props.demo && (
+					<button
+						type="button"
+						className="ns-btn"
+						title="Dev-Server: Seite mit Demo-Datenpunkten"
+						onClick={() => addDemo(DEMO_DEPARTURES_PAGE)}
+					>
+						＋ Demo: Abfahrten
+					</button>
+				)}
 				{props.demo && (
 					<button
 						type="button"

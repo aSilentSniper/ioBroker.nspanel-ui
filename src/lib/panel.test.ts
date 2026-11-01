@@ -422,6 +422,44 @@ describe('Panel night', () => {
 		expect(panel.shownPage).to.equal('bahn');
 	});
 
+	it('keeps the line through a cancelled departure with its row', async () => {
+		const row = {
+			line: 'S 1',
+			direction: 'Nord',
+			color: 1,
+			minutes: 5,
+			delay: 0,
+			cancelled: true,
+			sub: 'Fällt aus',
+			when: '5 min',
+		};
+		let rows = [row];
+		const getPage = (): PageView => ({ kind: 'departures', page: { title: 'BAHN', chip: '', rows } });
+		const { panel, sent } = setup({ startPage: 'page:bahn', getPage });
+		await panel.sendOwnPage();
+		sent.length = 0;
+
+		// only the minutes: the row and its line stay
+		rows = [{ ...row, when: '4 min' }];
+		await panel.sendOwnPage();
+		expect(sent.flat()).to.deep.equal(['ab~w~64~4 min~1']);
+		sent.length = 0;
+
+		// the row is drawn again, so its line has to follow
+		rows = [{ ...row, when: '4 min', sub: 'Entfällt' }];
+		await panel.sendOwnPage();
+		expect(sent.flat().map(message => message.slice(0, 4))).to.deep.equal(['ab~r', 'dr~f']);
+		sent.length = 0;
+
+		// as many messages as before, but one row more
+		rows = [
+			{ ...row, cancelled: false },
+			{ ...row, cancelled: false },
+		];
+		await panel.sendOwnPage();
+		expect(sent.flat()[0]).to.equal('fp~clr');
+	});
+
 	it('falls back to the floor plan when the start page is gone', () => {
 		const { panel } = setup({ startPage: 'page:weg', getPage: () => undefined });
 		expect(panel.currentPage).to.equal('plan');
