@@ -1,3 +1,5 @@
+import { isOlder } from './protocol';
+
 /** Something the panel hardware reports: a relay switched or a button pressed. */
 export type DeviceEvent =
 	{ kind: 'relay'; index: number; on: boolean } | { kind: 'button'; index: number; action: string };
@@ -53,6 +55,69 @@ export function updateProgress(flash: unknown): UpdateProgress | undefined {
 
 /** number of relays and buttons of the NSPanel */
 export const DEVICE_COUNT = 2;
+
+/** what the update button of a panel offers */
+export interface UpdateAction {
+	label: string;
+	/** version to get, only when it is newer than the panel's */
+	shipped?: string;
+	/** the panel has what the adapter ships */
+	current?: boolean;
+	/** why the button is off */
+	reason?: string;
+}
+
+/**
+ * The update button: an update is offered when there is one, flashing the same version again is a choice of its own.
+ *
+ * @param state what is known
+ * @param state.have version on the panel
+ * @param state.shipped version the adapter ships
+ * @param state.online the panel answers
+ * @param state.simulator the panel is the simulator, it takes its display from the Nextion Editor
+ */
+export function updateAction(state: {
+	have: string | undefined;
+	shipped: string | undefined;
+	online: boolean;
+	simulator: boolean;
+}): UpdateAction {
+	const { have, shipped, online, simulator } = state;
+	const newer = !simulator && !!shipped && isOlder(have, shipped) ? shipped : undefined;
+	const label = newer || !shipped ? 'Aktualisieren' : 'Neu aufspielen';
+	if (simulator) {
+		return { label: 'Aktualisieren', reason: 'Im Simulator nicht möglich.' };
+	}
+	if (!shipped) {
+		return { label, reason: 'Der Adapter bringt keine Datei mit.' };
+	}
+	if (!online) {
+		return { label, shipped: newer, current: !newer, reason: 'Das Panel ist offline.' };
+	}
+	return { label, shipped: newer, current: !newer };
+}
+
+/**
+ * Status in the head of the settings.
+ *
+ * @param alive the adapter runs, undefined until it was read, null when reading failed
+ * @param connected the adapter reaches the broker
+ */
+export function adapterStatus(
+	alive: boolean | null | undefined,
+	connected: boolean | null,
+): { text: string; tone: '' | 'ok' | 'bad' } {
+	if (alive === undefined) {
+		return { text: 'Status wird gelesen …', tone: '' };
+	}
+	if (alive === false) {
+		return { text: 'Adapter läuft nicht', tone: 'bad' };
+	}
+	if (connected === null) {
+		return { text: 'Status unbekannt', tone: '' };
+	}
+	return connected ? { text: 'Broker verbunden', tone: 'ok' } : { text: 'Broker getrennt', tone: 'bad' };
+}
 
 const BUTTON_ACTIONS: Record<string, string> = {
 	SINGLE: 'single',

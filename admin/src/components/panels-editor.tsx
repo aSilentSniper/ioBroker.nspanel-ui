@@ -10,8 +10,7 @@ import {
 	type PanelEntry,
 	type PanelGroup,
 } from '../../../src/lib/panelconfig';
-import { updateProgress } from '../../../src/lib/device';
-import { isOlder } from '../../../src/lib/protocol';
+import { updateAction, updateProgress } from '../../../src/lib/device';
 import { useConfirm } from './confirm';
 
 interface PanelsEditorProps {
@@ -28,6 +27,8 @@ interface PanelsEditorProps {
 	socket: Connection;
 	adapterName: string;
 	instance: number;
+	/** the adapter does not run: what the panels reported may be old */
+	stopped: boolean;
 }
 
 type Status = Partial<Record<'online' | 'ip' | 'driver' | 'tft' | 'model' | 'flash', string | number | boolean | null>>;
@@ -146,6 +147,40 @@ export default function PanelsEditor(props: PanelsEditorProps): React.JSX.Elemen
 	const simulator = String(shown.driver ?? '').startsWith('bridge-');
 	const version = (have: string | number | boolean | null | undefined): string =>
 		have === undefined || have === '' ? 'unbekannt' : String(have);
+	const online = (panel: Status | undefined): string =>
+		props.stopped
+			? 'unbekannt'
+			: !panel || !('online' in panel)
+				? 'wird gelesen …'
+				: panel.online
+					? 'online'
+					: 'offline';
+	const updateRow = (what: 'tft' | 'driver'): React.JSX.Element[] => {
+		const action = updateAction({
+			have: shown[what] as string | undefined,
+			shipped: shipped[what],
+			online: shown.online === true && !props.stopped,
+			simulator,
+		});
+		return [
+			<td key="version">
+				{version(shown[what])}
+				{action.shipped && <em> → {action.shipped} verfügbar</em>}
+				{action.current && ' (aktuell)'}
+			</td>,
+			<td key="action">
+				<button
+					type="button"
+					className={`ns-btn${action.shipped ? ' primary' : ''}`}
+					disabled={!!action.reason}
+					onClick={() => update(what)}
+				>
+					{action.label}
+				</button>
+				{action.reason && <small className="ns-reason">{action.reason}</small>}
+			</td>,
+		];
+	};
 
 	return (
 		<>
@@ -169,7 +204,11 @@ export default function PanelsEditor(props: PanelsEditorProps): React.JSX.Elemen
 							{problems[panel.id] ? (
 								<em>{problems[panel.id]}</em>
 							) : (
-								<small>{status[panel.id]?.online ? status[panel.id]?.ip || 'online' : 'offline'}</small>
+								<small>
+									{status[panel.id]?.online && !props.stopped
+										? status[panel.id]?.ip || 'online'
+										: online(status[panel.id])}
+								</small>
 							)}
 						</button>
 					))}
@@ -198,6 +237,9 @@ export default function PanelsEditor(props: PanelsEditorProps): React.JSX.Elemen
 						Entfernen
 					</button>
 				</div>
+				{panels.length <= 1 && (
+					<small className="ns-reason">Das letzte Panel lässt sich nicht entfernen.</small>
+				)}
 			</div>
 
 			<div className="ns-card">
@@ -216,7 +258,7 @@ export default function PanelsEditor(props: PanelsEditorProps): React.JSX.Elemen
 							value={selected.topic}
 							onChange={e => edit({ topic: e.target.value.trim() })}
 						/>
-						<small>Tasmota-Topic des Panels, im Simulator nspanel_dev</small>
+						<small>Tasmota-Topic des Panels</small>
 					</label>
 					<label className="ns-field">
 						Startseite
@@ -284,7 +326,7 @@ export default function PanelsEditor(props: PanelsEditorProps): React.JSX.Elemen
 					<tbody>
 						<tr>
 							<th>Verbindung</th>
-							<td>{shown.online ? 'online' : 'offline'}</td>
+							<td>{props.stopped ? 'unbekannt, der Adapter läuft nicht' : online(shown)}</td>
 							<td />
 						</tr>
 						<tr>
@@ -299,41 +341,11 @@ export default function PanelsEditor(props: PanelsEditorProps): React.JSX.Elemen
 						</tr>
 						<tr>
 							<th>Display</th>
-							<td>
-								{version(shown.tft)}
-								{!simulator && shipped.tft && isOlder(shown.tft as string, shipped.tft) && (
-									<em> → {shipped.tft} verfügbar</em>
-								)}
-							</td>
-							<td>
-								<button
-									type="button"
-									className="ns-btn"
-									disabled={simulator || !shipped.tft || !shown.online}
-									onClick={() => update('tft')}
-								>
-									Aktualisieren
-								</button>
-							</td>
+							{updateRow('tft')}
 						</tr>
 						<tr>
 							<th>Treiber</th>
-							<td>
-								{version(shown.driver)}
-								{!simulator && shipped.driver && isOlder(shown.driver as string, shipped.driver) && (
-									<em> → {shipped.driver} verfügbar</em>
-								)}
-							</td>
-							<td>
-								<button
-									type="button"
-									className="ns-btn"
-									disabled={simulator || !shipped.driver || !shown.online}
-									onClick={() => update('driver')}
-								>
-									Aktualisieren
-								</button>
-							</td>
+							{updateRow('driver')}
 						</tr>
 					</tbody>
 				</table>
@@ -360,7 +372,14 @@ export default function PanelsEditor(props: PanelsEditorProps): React.JSX.Elemen
 						)}
 					</div>
 				)}
-				{message && <p className="ns-warn">{message}</p>}
+				{message && (
+					<div
+						className="ns-error"
+						role="alert"
+					>
+						{message}
+					</div>
+				)}
 			</div>
 
 			<div className="ns-card">

@@ -1,5 +1,7 @@
 import { expect } from 'chai';
 import {
+	adapterStatus,
+	updateAction,
 	buttonRelay,
 	deviceTopics,
 	parseDeviceMessage,
@@ -127,5 +129,29 @@ describe('device', () => {
 		expect(parseDeviceMessage('stat/nsp/RESULT', 'no json', 'nsp')).to.deep.equal([]);
 		expect(parseDeviceMessage('tele/nsp/RESULT', '{"POWER1":"ON"}', 'nsp')).to.deep.equal([]);
 		expect(parseDeviceMessage('stat/other/POWER1', 'ON', 'nsp')).to.deep.equal([]);
+	});
+
+	it('offers an update only when there is one, and says why not', () => {
+		const panel = { have: '0.3.0', shipped: '0.3.0', online: true, simulator: false };
+		expect(updateAction({ ...panel, have: '0.2.0' })).to.deep.equal({
+			label: 'Aktualisieren',
+			shipped: '0.3.0',
+			current: false,
+		});
+		expect(updateAction(panel)).to.deep.equal({ label: 'Neu aufspielen', shipped: undefined, current: true });
+		expect(updateAction({ ...panel, online: false }).reason).to.equal('Das Panel ist offline.');
+		expect(updateAction({ ...panel, shipped: undefined }).reason).to.equal('Der Adapter bringt keine Datei mit.');
+		expect(updateAction({ ...panel, have: '0.2.0', simulator: true })).to.deep.equal({
+			label: 'Aktualisieren',
+			reason: 'Im Simulator nicht möglich.',
+		});
+	});
+
+	it('tells a stopped adapter from a lost broker', () => {
+		expect(adapterStatus(undefined, null).text).to.equal('Status wird gelesen …');
+		expect(adapterStatus(false, true)).to.deep.equal({ text: 'Adapter läuft nicht', tone: 'bad' });
+		expect(adapterStatus(true, false)).to.deep.equal({ text: 'Broker getrennt', tone: 'bad' });
+		expect(adapterStatus(true, true)).to.deep.equal({ text: 'Broker verbunden', tone: 'ok' });
+		expect(adapterStatus(null, null)).to.deep.equal({ text: 'Status unbekannt', tone: '' });
 	});
 });

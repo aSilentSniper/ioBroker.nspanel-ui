@@ -272,7 +272,7 @@ export default function ShutterEditor(props: Props): React.JSX.Element {
 					← Seiten
 				</button>
 				<span className="ns-sep" />
-				<strong>Seite: {page.name}</strong>
+				<h2 className="ns-title">Seite: {page.name}</h2>
 			</div>
 			<div className="ns-editor">
 				<div>
@@ -303,7 +303,7 @@ export default function ShutterEditor(props: Props): React.JSX.Element {
 					</p>
 				</div>
 				<div className="ns-props">
-					<h4>Rollos ({items.length})</h4>
+					<h3>Rollos ({items.length})</h3>
 					<div className="ns-list">
 						{items.map((entry, i) => (
 							<button
@@ -330,7 +330,7 @@ export default function ShutterEditor(props: Props): React.JSX.Element {
 					</button>
 					{item && (
 						<>
-							<h4>{item.name || '—'}</h4>
+							<h3>{item.name || '—'}</h3>
 							<label className="ns-field">
 								Name
 								<input

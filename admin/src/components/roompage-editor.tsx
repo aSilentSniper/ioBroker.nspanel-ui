@@ -178,7 +178,7 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 					{props.backLabel}
 				</button>
 				<span className="ns-sep" />
-				<strong>{props.heading}</strong>
+				<h2 className="ns-title">{props.heading}</h2>
 			</div>
 
 			<div className="ns-editor">
@@ -299,7 +299,7 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 											height={h}
 											rx={16}
 											fill={view ? fill : 'none'}
-											stroke={view ? 'none' : '#4B5563'}
+											stroke={view ? 'none' : C.muted}
 											strokeDasharray={view ? undefined : '5 4'}
 										/>
 										{view ? (
@@ -383,7 +383,7 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 												y={y + h / 2 + 5}
 												fontSize={14}
 												fontWeight={700}
-												fill="#6B7280"
+												fill={C.muted}
 												textAnchor="middle"
 											>
 												＋ Kachel
@@ -416,7 +416,7 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 				<div className="ns-props">
 					{tile ? (
 						<>
-							<h4>Kachel auf Platz {slot + 1}</h4>
+							<h3>Kachel auf Platz {slot + 1}</h3>
 							<label className="ns-field">
 								Art
 								<select

@@ -251,7 +251,7 @@ export default function NetworkEditor(props: Props): React.JSX.Element {
 					← Seiten
 				</button>
 				<span className="ns-sep" />
-				<strong>Seite: {page.name}</strong>
+				<h2 className="ns-title">Seite: {page.name}</h2>
 			</div>
 			<div className="ns-editor">
 				<div>
@@ -267,7 +267,7 @@ export default function NetworkEditor(props: Props): React.JSX.Element {
 					</p>
 				</div>
 				<div className="ns-props">
-					<h4>Internet</h4>
+					<h3>Internet</h3>
 					<div className="ns-fields">
 						{idField('Online', 'onlineId', 'true = verbunden. Offline hebt das Panel die Seite hervor.')}
 						{idField('Online seit', 'sinceId', 'Sekunden oder fertiger Text')}
@@ -294,7 +294,7 @@ export default function NetworkEditor(props: Props): React.JSX.Element {
 							<small>Liefert der Datenpunkt Bit/s, hier 1000000 für Mbit/s eintragen.</small>
 						</label>
 					</div>
-					<h4>Gast-WLAN (QR-Code)</h4>
+					<h3>Gast-WLAN (QR-Code)</h3>
 					<div className="ns-fields">
 						<label className="ns-field">
 							Netzwerkname (SSID)

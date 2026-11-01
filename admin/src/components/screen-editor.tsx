@@ -228,7 +228,7 @@ export default function ScreenEditor(props: Props): React.JSX.Element {
 					← Seiten
 				</button>
 				<span className="ns-sep" />
-				<strong>Seite: {page.name}</strong>
+				<h2 className="ns-title">Seite: {page.name}</h2>
 			</div>
 			<div className="ns-editor">
 				<div>
@@ -241,7 +241,7 @@ export default function ScreenEditor(props: Props): React.JSX.Element {
 					<p className="ns-hint">Vorschau in Originalgröße. Knöpfe ohne Datenpunkt fehlen auf dem Panel.</p>
 				</div>
 				<div className="ns-props">
-					<h4>Leinwand</h4>
+					<h3>Leinwand</h3>
 					<label className="ns-field">
 						Raum (oben rechts)
 						<input
@@ -290,7 +290,7 @@ export default function ScreenEditor(props: Props): React.JSX.Element {
 							<span />
 						</button>
 					</div>
-					<h4>Szene (großer Knopf unten)</h4>
+					<h3>Szene (großer Knopf unten)</h3>
 					<label className="ns-field">
 						Titel
 						<input

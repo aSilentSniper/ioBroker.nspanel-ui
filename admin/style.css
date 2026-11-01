@@ -1,6 +1,6 @@
 /* You can delete those if you want. I just found them very helpful */
 * {
-	box-sizing: border-box
+	box-sizing: border-box;
 }
 .m {
 	/* Don't cut off dropdowns! */
@@ -55,6 +55,7 @@ label > i[title] {
 	--warn: #92400e;
 	--field: #ffffff;
 	--fieldline: #cfd4db;
+	--control: #7f8896;
 	--hover: #e9ebef;
 	--sunk: #e9ebef;
 	--panel: #fafbfc;
@@ -96,16 +97,20 @@ label > i[title] {
 	font-size: 13px;
 	font-weight: 600;
 }
+/* offline is a ring, online a filled dot: not only the color tells them apart */
 .ns-dot {
+	flex-shrink: 0;
 	width: 10px;
 	height: 10px;
+	border: 2px solid var(--control);
 	border-radius: 50%;
-	background: #9ca3af;
 }
 .ns-dot.ok {
+	border-color: var(--ok);
 	background: var(--ok);
 }
 .ns-dot.bad {
+	border-color: var(--bad);
 	background: var(--bad);
 }
 .ns-body {
@@ -186,7 +191,7 @@ label > i[title] {
 .ns-field select {
 	height: 36px;
 	padding: 0 10px;
-	border: 1px solid var(--fieldline);
+	border: 1px solid var(--control);
 	border-radius: 8px;
 	background: var(--field);
 	color: var(--text);
@@ -206,6 +211,7 @@ label > i[title] {
 	color: var(--muted);
 }
 .ns-field small {
+	font-size: 12px;
 	font-weight: 500;
 	color: var(--muted);
 }
@@ -296,7 +302,7 @@ label > i[title] {
 	gap: 12px 20px;
 	align-items: start;
 }
-.ns-props > h4,
+.ns-props > h3,
 .ns-props > .ns-list,
 .ns-props > .ns-chips,
 .ns-props > .ns-hint,
@@ -307,7 +313,7 @@ label > i[title] {
 .ns-props > .ns-btn {
 	justify-self: start;
 }
-.ns-props h4 {
+.ns-props h3 {
 	margin: 0;
 	font-size: 14px;
 	font-weight: 800;
@@ -401,7 +407,7 @@ label > i[title] {
 	width: 100%;
 	font-family: Consolas, monospace;
 	font-size: 12px;
-	border: 1px solid var(--fieldline);
+	border: 1px solid var(--control);
 	border-radius: 8px;
 	padding: 10px;
 	color: var(--text);
@@ -436,6 +442,7 @@ label > i[title] {
 	--warn: #fbbf24;
 	--field: #14171c;
 	--fieldline: #3a414c;
+	--control: #767f8e;
 	--hover: #2a3039;
 	--sunk: #0f1216;
 	--panel: #181c22;
@@ -464,7 +471,7 @@ label > i[title] {
 	background: var(--accent-soft);
 	color: var(--accent);
 }
-.ns .ns-props h4,
+.ns .ns-props h3,
 .ns .ns-card h2,
 .ns .ns-card h3,
 .ns .ns-head h1 {
@@ -476,10 +483,13 @@ label > i[title] {
 .ns .ns-card h3 {
 	color: var(--muted);
 }
-.ns .ns-props h4 {
+.ns .ns-props h3 {
 	margin: 0;
 	font-size: 14px;
 	font-weight: 800;
+	text-transform: none;
+	letter-spacing: 0;
+	color: var(--text);
 }
 .ns .ns-btn {
 	text-transform: none;
@@ -524,13 +534,9 @@ html {
 	line-height: 1.25;
 	cursor: pointer;
 	user-select: none;
-	outline: none;
 }
 .ns .ns-nav-item:hover {
 	background: var(--hover);
-}
-.ns .ns-nav-item:focus-visible {
-	box-shadow: inset 0 0 0 2px var(--accent);
 }
 .ns .ns-nav-item.active {
 	background: var(--accent-soft);
@@ -551,7 +557,7 @@ html {
 }
 .ns .ns-nav small {
 	display: block;
-	font-size: 11px;
+	font-size: 12px;
 	font-weight: 500;
 	color: var(--muted);
 }
@@ -578,7 +584,7 @@ html {
 }
 .ns .ns-tile small {
 	color: var(--muted);
-	font-size: 11px;
+	font-size: 12px;
 }
 .ns .ns-tile select {
 	height: 34px;
@@ -610,7 +616,6 @@ html {
 	background: var(--card);
 	cursor: pointer;
 	user-select: none;
-	outline: none;
 }
 .ns .ns-pagerow:hover {
 	background: var(--hover);
@@ -640,7 +645,7 @@ html {
 	color: var(--muted);
 }
 .ns .ns-badge {
-	font-size: 11px;
+	font-size: 12px;
 	font-weight: 700;
 	padding: 2px 8px;
 	border-radius: 10px;
@@ -703,7 +708,7 @@ html {
 	padding: 0;
 	border: none;
 	border-radius: 11px;
-	background: var(--fieldline) !important;
+	background: var(--control) !important;
 	cursor: pointer;
 }
 .ns .ns-switch.on {
@@ -811,7 +816,10 @@ html {
 	background: var(--accent);
 	color: var(--on-accent);
 }
-.ns .ns-tab.on .ns-dot:not(.ok) {
+.ns .ns-tab.on .ns-dot {
+	border-color: var(--on-accent);
+}
+.ns .ns-tab.on .ns-dot.ok {
 	background: var(--on-accent);
 }
 .ns .ns-scope {
@@ -865,7 +873,7 @@ html {
 	border-radius: 999px;
 	background: var(--accent-soft);
 	color: var(--text);
-	font-size: 11px;
+	font-size: 12px;
 }
 .ns .ns-tab.on small {
 	background: var(--on-accent);
@@ -874,7 +882,7 @@ html {
 .ns .ns-nav-item em {
 	margin-left: auto;
 	color: var(--muted);
-	font-size: 11px;
+	font-size: 12px;
 	font-style: normal;
 }
 .ns .ns-nav-item em.own {
@@ -911,7 +919,7 @@ html {
 	width: 40px;
 	height: 30px;
 	padding: 0;
-	border: 1px solid var(--fieldline);
+	border: 1px solid var(--control);
 	border-radius: 6px;
 	background: transparent;
 	cursor: pointer;
@@ -925,6 +933,7 @@ html {
 
 .ns .ns-warn {
 	color: var(--warn);
+	font-size: 13px;
 	font-weight: 600;
 }
 
@@ -984,7 +993,7 @@ html {
 	justify-content: space-between;
 	gap: 8px 16px;
 }
-.ns .ns-props-head h4 {
+.ns .ns-props-head h3 {
 	margin: 0;
 }
 .ns .ns-fields {
@@ -1039,7 +1048,7 @@ html {
 	gap: 8px;
 	min-height: 36px;
 	padding: 4px 10px;
-	border: 1px solid var(--ns-border, #cbd5e1);
+	border: 1px solid var(--control);
 	border-radius: 6px;
 	background: transparent;
 	color: inherit;
@@ -1083,4 +1092,31 @@ html {
 	border-color: var(--panel-accent);
 	background: var(--panel-accent);
 	color: var(--panel-on-accent);
+}
+
+.ns .ns-title {
+	margin: 0;
+	padding: 0;
+	background: none;
+	font-size: 14px;
+	font-weight: 700;
+	line-height: 1.3;
+	color: var(--text);
+}
+.ns .ns-reason {
+	display: block;
+	margin-top: 4px;
+	color: var(--muted);
+	font-size: 12px;
+}
+
+/* keyboard focus: everything shows it the same way; inside clipped boxes the ring goes inward */
+.ns :focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
+}
+.ns .ns-segments button:focus-visible,
+.ns .ns-symbol-grid button:focus-visible,
+.ns .ns-nav-item:focus-visible {
+	outline-offset: -2px;
 }

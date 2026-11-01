@@ -238,7 +238,7 @@ function timerDetail(canvas: Canvas, timer: TimerView): void {
 	});
 	canvas.part();
 	canvas.button(AREA.left, 256, 216, 48, timer.running ? 'PAUSE' : 'START', 'start', !timer.running);
-	canvas.button(244, 256, 216, 48, 'ZURÜCK', 'reset');
+	canvas.button(244, 256, 216, 48, 'ZURÜCKSETZEN', 'reset');
 }
 
 function lockDetail(canvas: Canvas, tile: RoomTileConfig, get: Getter): void {

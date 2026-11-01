@@ -648,7 +648,7 @@ export default function PowerEditor(props: Props): React.JSX.Element {
 					← Seiten
 				</button>
 				<span className="ns-sep" />
-				<strong>Seite: {page.name}</strong>
+				<h2 className="ns-title">Seite: {page.name}</h2>
 			</div>
 			<div className="ns-editor">
 				<div>
@@ -670,7 +670,7 @@ export default function PowerEditor(props: Props): React.JSX.Element {
 					</p>
 				</div>
 				<div className="ns-props">
-					<h4>{ELEMENT_TITLES[selected]}</h4>
+					<h3>{ELEMENT_TITLES[selected]}</h3>
 					{form}
 					{!configured(selected) && (
 						<p className="ns-hint">Noch nicht eingestellt: auf dem Panel fehlt dieses Element.</p>

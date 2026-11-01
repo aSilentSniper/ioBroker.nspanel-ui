@@ -305,7 +305,7 @@ export default function MusicEditor(props: Props): React.JSX.Element {
 					← Seiten
 				</button>
 				<span className="ns-sep" />
-				<strong>Seite: {page.name}</strong>
+				<h2 className="ns-title">Seite: {page.name}</h2>
 			</div>
 			<div className="ns-editor">
 				<div>
@@ -324,7 +324,7 @@ export default function MusicEditor(props: Props): React.JSX.Element {
 					</p>
 				</div>
 				<div className="ns-props">
-					<h4>Player ({players.length})</h4>
+					<h3>Player ({players.length})</h3>
 					{players.length > 0 && (
 						<div className="ns-list">
 							{players.map((entry, i) => (
@@ -418,7 +418,7 @@ export default function MusicEditor(props: Props): React.JSX.Element {
 					</div>
 					{source === 'alexa2' && devices.length > 0 && (
 						<>
-							<h4>Geräte zum Hinzufügen</h4>
+							<h3>Geräte zum Hinzufügen</h3>
 							<div className="ns-list">
 								{devices.map(found => (
 									<button
@@ -438,7 +438,7 @@ export default function MusicEditor(props: Props): React.JSX.Element {
 					{player && (
 						<>
 							<div className="ns-props-head">
-								<h4>{player.name || '—'}</h4>
+								<h3>{player.name || '—'}</h3>
 								<div className="ns-actions">
 									<button
 										type="button"

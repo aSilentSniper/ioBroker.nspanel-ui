@@ -268,7 +268,7 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 				onBack={() => setView('plan')}
 				extra={idField => (
 					<>
-						<h4>Kopfzeile der Raumseite</h4>
+						<h3>Kopfzeile der Raumseite</h3>
 						{idField('Temperatur', room.tempId ?? '', id =>
 							onChange(patchRoom(rooms, selected.room, { tempId: id })),
 						)}
@@ -322,7 +322,6 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 							style={{
 								background: COLORS.bg,
 								touchAction: 'none',
-								outline: 'none',
 								cursor: tool === 'select' ? 'default' : 'crosshair',
 							}}
 							tabIndex={0}
@@ -507,7 +506,8 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 					</div>
 					<p className="ns-help">
 						Kachel anklicken = auswählen und verschieben · Punkte ziehen = Größe · Pfeiltasten schieben ·
-						Entf löscht das Rechteck · auf leere Fläche ziehen = neue Kachel
+						Entf löscht das Rechteck · auf leere Fläche ziehen = neue Kachel · „＋ Teil“ braucht eine
+						gewählte Kachel
 					</p>
 				</div>
 
@@ -515,7 +515,7 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 					{room && rect && selected ? (
 						<>
 							<div className="ns-props-head">
-								<h4>Kachel: {room.name || '—'}</h4>
+								<h3>Kachel: {room.name || '—'}</h3>
 								<div className="ns-actions">
 									<button
 										type="button"
@@ -613,7 +613,7 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 							)}
 							{!opensOf(room).startsWith('page:') && (
 								<>
-									<h4>Datenpunkte</h4>
+									<h3>Datenpunkte</h3>
 									<div className="ns-fields">
 										{idField('Licht (Indikator, Antippen schaltet)', 'stateId')}
 										{idField('Temperatur', 'tempId')}
@@ -665,7 +665,7 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 									</div>
 								</>
 							)}
-							<h4>Position und Größe</h4>
+							<h3>Position und Größe</h3>
 							{room.rects.length > 1 && (
 								<div className="ns-chips">
 									{room.rects.map((_, j) => (
@@ -709,7 +709,7 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 					) : (
 						<>
 							{props.idlePanel}
-							<h4>Kacheln dieser Etage ({rooms.length})</h4>
+							<h3>Kacheln dieser Etage ({rooms.length})</h3>
 							<div className="ns-list">
 								{rooms.map((r, i) => (
 									<button

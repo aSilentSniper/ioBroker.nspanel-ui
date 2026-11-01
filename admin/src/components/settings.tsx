@@ -24,6 +24,7 @@ import {
 	type PanelEntry,
 	type PanelGroup,
 } from '../../../src/lib/panelconfig';
+import { adapterStatus } from '../../../src/lib/device';
 import { DEFAULT_THEME, normalizeAccent, onAccentColor } from '../../../src/lib/protocol';
 import { isPin } from '../../../src/lib/pinpage';
 import FloorplanEditor from './floorplan-editor';
@@ -167,6 +168,8 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 	const [pageFocus, setPageFocus] = useState<string | undefined>();
 	const [pick, setPick] = useState<{ current: string; apply: (id: string) => void } | null>(null);
 	const [connected, setConnected] = useState<boolean | null>(null);
+	// undefined until it was read, null when reading failed
+	const [running, setRunning] = useState<boolean | null | undefined>(undefined);
 	const [online, setOnline] = useState<Record<string, boolean>>({});
 	const panelIds = panels.map(panel => panel.id).join();
 
@@ -186,6 +189,10 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 				.getState(id)
 				.then(state => alive && setConnected(state ? !!state.val : null))
 				.catch(() => alive && setConnected(null));
+			props.socket
+				.getState(`system.adapter.${props.adapterName}.${props.instance}.alive`)
+				.then(state => alive && setRunning(state ? state.val === true : null))
+				.catch(() => alive && setRunning(null));
 			for (const panel of panels) {
 				props.socket
 					.getState(`${props.adapterName}.${props.instance}.${panelPath(panel.id)}.info.online`)
@@ -324,7 +331,7 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 
 	const floorSettings = (
 		<>
-			<h4>Etage „{floor}“</h4>
+			<h3>Etage „{floor}“</h3>
 			<FloorNameField
 				floor={floor}
 				floors={floors}
@@ -344,7 +351,6 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 				type="button"
 				className="ns-btn danger"
 				disabled={floors.length <= 1 || floorRooms.length > 0}
-				title="Nur möglich, wenn die Etage keine Kacheln hat"
 				onClick={() => {
 					onChange(
 						'floors',
@@ -355,6 +361,13 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 			>
 				Etage löschen
 			</button>
+			{(floors.length <= 1 || floorRooms.length > 0) && (
+				<p className="ns-hint">
+					{floors.length <= 1
+						? 'Die letzte Etage lässt sich nicht löschen.'
+						: 'Löschen geht erst, wenn die Etage keine Kacheln mehr hat.'}
+				</p>
+			)}
 		</>
 	);
 
@@ -367,8 +380,8 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 			</p>
 			{rooms.error && (
 				<div className="ns-error">
-					Der gespeicherte Grundriss ist ungültig ({rooms.error}). Es wird der Beispiel-Grundriss gezeigt;
-					sobald du etwas änderst, wird er überschrieben.
+					Der gespeicherte Grundriss ist ungültig ({rooms.error}). Gezeigt wird der Standard-Grundriss; sobald
+					du etwas änderst, wird er überschrieben.
 				</div>
 			)}
 			<FloorplanEditor
@@ -629,6 +642,7 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 			socket={props.socket}
 			adapterName={props.adapterName}
 			instance={props.instance}
+			stopped={running === false}
 		/>
 	);
 
@@ -685,6 +699,8 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 		</div>
 	);
 
+	const status = adapterStatus(running, connected);
+
 	return (
 		<div
 			className={`ns${props.themeType === 'dark' ? ' dark' : ''}`}
@@ -716,7 +732,11 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 								className={`ns-tab${panel.id === editing.id ? ' on' : ''}`}
 								onClick={() => setPanelId(panel.id)}
 							>
-								<span className={`ns-dot${online[panel.id] ? ' ok' : ''}`} />
+								<span
+									className={`ns-dot${online[panel.id] ? ' ok' : ''}`}
+									role="img"
+									aria-label={online[panel.id] ? 'online' : 'offline'}
+								/>
 								{panel.name || panel.id}
 								{ownAreas(panel).length > 0 && (
 									<small title={`Eigene Einstellungen: ${ownAreas(panel).join(', ')}`}>
@@ -728,12 +748,8 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 					</div>
 				)}
 				<div className="ns-status">
-					<span className={`ns-dot${connected === true ? ' ok' : connected === false ? ' bad' : ''}`} />
-					{connected === true
-						? 'Broker verbunden'
-						: connected === false
-							? 'Broker getrennt'
-							: 'Status unbekannt'}
+					<span className={`ns-dot ${status.tone}`} />
+					{status.text}
 				</div>
 			</header>
 			<div className="ns-body">

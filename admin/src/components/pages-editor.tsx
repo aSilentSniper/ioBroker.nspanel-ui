@@ -822,7 +822,7 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 						← Seiten
 					</button>
 					<span className="ns-sep" />
-					<strong>Seite: {page.name}</strong>
+					<h2 className="ns-title">Seite: {page.name}</h2>
 					<span style={{ flexGrow: 1 }} />
 					<button
 						type="button"
@@ -853,7 +853,7 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 						</p>
 					</div>
 					<div className="ns-props">
-						<h4>Datenquelle</h4>
+						<h3>Datenquelle</h3>
 						<label className="ns-field">
 							Adapter
 							<input
@@ -887,7 +887,7 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 							/>
 							<small>Namen so, wie sie in trashschedule heißen. Die Farben kommen von dort.</small>
 						</label>
-						<h4>Anzeige</h4>
+						<h3>Anzeige</h3>
 						<label className="ns-field">
 							Zeilen in der Liste
 							<select
@@ -947,7 +947,7 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 						← Seiten
 					</button>
 					<span className="ns-sep" />
-					<strong>Seite: {page.name}</strong>
+					<h2 className="ns-title">Seite: {page.name}</h2>
 				</div>
 				<div className="ns-editor">
 					<div>
@@ -958,12 +958,12 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 							<DeparturesPreview page={shown} />
 						</div>
 						<p className="ns-hint">
-							Vorschau in Originalgröße (480 × 320) mit Beispieldaten. Das rote „+3“ ist die Verspätung in
-							Minuten, eine ausfallende Fahrt steht grau mit „Fällt aus“.
+							Vorschau in Originalgröße (480 × 320) mit Beispieldaten. Das „+3“ ist die Verspätung in
+							Minuten, eine ausfallende Fahrt ist durchgestrichen und mit „Fällt aus“ markiert.
 						</p>
 					</div>
 					<div className="ns-props">
-						<h4>Datenquelle</h4>
+						<h3>Datenquelle</h3>
 						<label className="ns-field">
 							Adapter
 							<select
@@ -996,7 +996,7 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 									: 'Aus dem Objektbaum: public-transport.0.Stations.<ID>.json.'}
 							</small>
 						</label>
-						<h4>Anzeige</h4>
+						<h3>Anzeige</h3>
 						<label className="ns-field">
 							Name der Haltestelle (Kopfzeile)
 							<input
@@ -1194,7 +1194,7 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 							className="ns-card"
 							style={{ marginTop: 12 }}
 						>
-							<h4>Neue Seite: Art wählen</h4>
+							<h3>Neue Seite: Art wählen</h3>
 							<div className="ns-types">
 								{PAGE_TYPES.map(type => (
 									<button
@@ -1226,7 +1226,7 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 				<div className="ns-props">
 					{page ? (
 						<>
-							<h4>Seite: {page.name}</h4>
+							<h3>Seite: {page.name}</h3>
 							<label className="ns-field">
 								Name (Titel auf dem Panel)
 								<input
@@ -1303,7 +1303,7 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 								{openedBy.map(text => (
 									<span key={text}>{text}</span>
 								))}
-								<small>Im Grundriss: Kachel wählen, „Beim Antippen“ → Seite.</small>
+								<small>Im Grundriss: Kachel wählen, dann „Antippen im Grundriss“ → Seite.</small>
 							</div>
 							{page.type !== 'service' && (
 								<button
@@ -1325,7 +1325,7 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 							</div>
 						</>
 					) : (
-						<p className="ns-hint">Seite links wählen oder neu anlegen.</p>
+						<p className="ns-hint">Seite oben wählen oder neu anlegen.</p>
 					)}
 				</div>
 			</div>

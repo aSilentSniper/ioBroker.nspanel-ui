@@ -96,7 +96,7 @@ function ClimateFields(props: Props): React.JSX.Element {
 	);
 	return (
 		<>
-			<h4>Heizkreise ({zones.length})</h4>
+			<h3>Heizkreise ({zones.length})</h3>
 			<div className="ns-list">
 				{zones.map((entry, i) => (
 					<button
@@ -123,7 +123,7 @@ function ClimateFields(props: Props): React.JSX.Element {
 			{zone && (
 				<>
 					<div className="ns-props-head">
-						<h4>{zone.name || '—'}</h4>
+						<h3>{zone.name || '—'}</h3>
 						<div className="ns-actions">
 							<button
 								type="button"
@@ -190,7 +190,7 @@ function ClimateFields(props: Props): React.JSX.Element {
 					</div>
 					{zone.modeId && (
 						<>
-							<h4>Betriebsarten (bis {MAX_CLIMATE_MODES})</h4>
+							<h3>Betriebsarten (bis {MAX_CLIMATE_MODES})</h3>
 							{(zone.modes ?? []).map((mode, i) => (
 								<div
 									key={i}
@@ -272,7 +272,7 @@ function AlarmFields(props: Props): React.JSX.Element {
 		patch({ values: { ...config.values, [mode]: value || undefined } });
 	return (
 		<>
-			<h4>Alarmanlage</h4>
+			<h3>Alarmanlage</h3>
 			<div className="ns-fields">
 				<IdField
 					label="Betriebsart"
@@ -289,7 +289,7 @@ function AlarmFields(props: Props): React.JSX.Element {
 					help="true öffnet die Seite und piept, auch nachts"
 				/>
 			</div>
-			<h4>Werte im Datenpunkt</h4>
+			<h3>Werte im Datenpunkt</h3>
 			<div className="ns-fields">
 				{ALARM_MODES.map(({ mode, label }) => (
 					<label
@@ -337,7 +337,7 @@ function ChartFields(props: Props): React.JSX.Element {
 	const patch = (changes: Partial<ChartConfig>): void => onPatch({ chart: { ...config, ...changes } });
 	return (
 		<>
-			<h4>Daten</h4>
+			<h3>Daten</h3>
 			<div className="ns-fields">
 				<IdField
 					label="Datenpunkt mit Verlauf"
@@ -363,7 +363,7 @@ function ChartFields(props: Props): React.JSX.Element {
 					help='Zahlen oder [["08h", 1.2], ...]; hat Vorrang vor dem Verlauf'
 				/>
 			</div>
-			<h4>Anzeige</h4>
+			<h3>Anzeige</h3>
 			<div className="ns-fields">
 				<label className="ns-field">
 					Art
@@ -415,7 +415,7 @@ function ScheduleFields(props: Props): React.JSX.Element {
 	const [confirm, confirmDialog] = useConfirm();
 	return (
 		<>
-			<h4>Schaltzeiten ({items.length})</h4>
+			<h3>Schaltzeiten ({items.length})</h3>
 			<p className="ns-hint">
 				Der Adapter führt sie selbst aus. Zeit, Tage und An/Aus lassen sich auch auf dem Panel ändern, das hat
 				dann Vorrang vor diesen Werten.
@@ -552,7 +552,7 @@ export default function DrawnEditor(props: Props): React.JSX.Element {
 					← Seiten
 				</button>
 				<span className="ns-sep" />
-				<strong>Seite: {page.name}</strong>
+				<h2 className="ns-title">Seite: {page.name}</h2>
 			</div>
 			<div className="ns-editor">
 				<div>
