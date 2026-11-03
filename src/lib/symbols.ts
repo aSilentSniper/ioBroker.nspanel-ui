@@ -1,6 +1,6 @@
 // Symbols of the panel font "mdi" (font 8): Material Design Icons, one letter per symbol.
 // The panel fonts have one byte per letter, so a selection fits, not the whole collection.
-// hmi/icons/make_mdi_font.py builds the font from this list: change one, change the other.
+// make_mdi_font.py in the Nextion project (hmi/icons, not in git) builds the font from this list: change one, change the other.
 
 /** names in the order of the font; the admin offers them */
 export const SYMBOLS = [

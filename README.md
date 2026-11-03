@@ -21,7 +21,7 @@ Freely configurable user interface for the Sonoff NSPanel with floor plan, room 
 | `src/` | Adapter (TypeScript) |
 | `admin/src/` | Admin-Oberfläche (React) |
 | `docs/protocol.md` | Protokoll zwischen Adapter und Panel |
-| `hmi/` | Display-Projekt (TFT) |
+| `hmi/` | Kompilierte Display-Software `nspanel-ui.tft`. Das Nextion-Projekt liegt nicht im Repository. |
 | `berry/` | Tasmota-Berry-Treiber |
 | `tools/serial-bridge/` | Brücke Nextion-Simulator ⇄ MQTT, Entwicklung ohne Panel |
 

@@ -74,7 +74,7 @@ Startet nur der Adapter neu, fragt er alle Panels mit `ping` an; ein Panel antwo
 
 ## Theme und Farben
 
-`theme~<akzent>~<aufAkzent>`: Akzentfarbe und die Farbe von Text und Symbolen darauf, beide als RGB565, z. B. `theme~64325~4226`. Die Akzentfarbe ist im Admin wählbar, `aufAkzent` berechnet der Adapter aus der Helligkeit (dunkel auf hellen, hell auf dunklen Farben). Die übrigen Farben stehen fest in `hmi/src/Program.s`:
+`theme~<akzent>~<aufAkzent>`: Akzentfarbe und die Farbe von Text und Symbolen darauf, beide als RGB565, z. B. `theme~64325~4226`. Die Akzentfarbe ist im Admin wählbar, `aufAkzent` berechnet der Adapter aus der Helligkeit (dunkel auf hellen, hell auf dunklen Farben). Die übrigen Farben stehen fest im HMI (`Program.s` des Nextion-Projekts):
 
 | Rolle | Verwendung | Standard (Hex) |
 | --- | --- | --- |

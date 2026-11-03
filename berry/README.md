@@ -14,4 +14,3 @@ Zusatzbefehle in der Tasmota-Konsole: `NspInfo` (Status, Warteschlange), `NspGap
 
 Pins (NSPanel EU): RX = GPIO17, TX = GPIO16, 115200 Baud. Stehen oben in der Datei; wenn nichts ankommt, RX und TX vertauschen.
 
-Einrichtung: siehe `hmi/ANLEITUNG-Hardware.md`.
