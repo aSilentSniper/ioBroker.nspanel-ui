@@ -215,6 +215,19 @@ label > i[title] {
 	font-weight: 500;
 	color: var(--muted);
 }
+.ns-field .ns-count-row {
+	display: flex;
+	justify-content: space-between;
+	gap: 8px;
+}
+.ns-field .ns-count {
+	flex-shrink: 0;
+	font-variant-numeric: tabular-nums;
+}
+.ns-field .ns-count.over {
+	color: var(--warn);
+	font-weight: 700;
+}
 .ns-pick {
 	display: flex;
 	gap: 6px;
@@ -283,6 +296,11 @@ label > i[title] {
 	border: 1px solid var(--line);
 	border-radius: 10px;
 	padding: 16px;
+}
+.ns-canvas.ns-preview {
+	padding: 24px;
+	display: flex;
+	justify-content: center;
 }
 .ns-canvas svg {
 	display: block;

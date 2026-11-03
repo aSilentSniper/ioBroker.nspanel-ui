@@ -30,6 +30,15 @@ export interface NoticeRule {
 const TEXT = { letters: 34, lines: 4, top: 80, step: 30 };
 const CARD_HEIGHT = 168;
 const LEVEL_ORDER: Record<NoticeLevel, number> = { info: 0, warn: 1, alarm: 2 };
+/** more beeps only annoy */
+export const MAX_BEEPS = 9;
+
+/**
+ * @param value beeps as given
+ */
+function beeps(value: unknown): number {
+	return Math.min(MAX_BEEPS, Math.max(0, Math.round(Number(value)) || 0));
+}
 
 /**
  * Reads what a script wrote: plain text or JSON.
@@ -52,7 +61,7 @@ export function parseNotice(value: StateValue | undefined): Notice | undefined {
 		title: String(data.title ?? 'HINWEIS'),
 		text: String(data.text ?? ''),
 		level: NOTICE_LEVELS.includes(data.level as NoticeLevel) ? (data.level as NoticeLevel) : 'info',
-		beep: Math.max(0, Number(data.beep) || 0),
+		beep: beeps(data.beep),
 		timeout: Math.max(0, Number(data.timeout) || 0),
 	};
 }
@@ -109,7 +118,13 @@ export function parseRules(value: unknown): NoticeRule[] {
  * @param rule the rule
  */
 export function ruleNotice(rule: NoticeRule): Notice {
-	return { title: rule.title, text: rule.text ?? '', level: rule.level ?? 'info', beep: rule.beep ?? 0, timeout: 0 };
+	return {
+		title: rule.title,
+		text: rule.text ?? '',
+		level: rule.level ?? 'info',
+		beep: beeps(rule.beep),
+		timeout: 0,
+	};
 }
 
 /**

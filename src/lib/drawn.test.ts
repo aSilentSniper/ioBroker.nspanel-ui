@@ -5,7 +5,16 @@ import { buildClimatePage, climateIds, climateStatus, climateWrites } from './cl
 import { buildDetail, detailKind, detailWrites, tapOpensDetail, timerClock } from './detailpage';
 import { Canvas, drawnHeaderMessage, drawnTapAt, fit, hexToHue, hueToHex, isBackTap, themeOf, wrap } from './draw';
 import type { RoomTileConfig } from './floorplan';
-import { buildNoticePage, enqueueNotice, parseNotice, parseRules, ruleMatches, type Notice } from './notice';
+import {
+	buildNoticePage,
+	enqueueNotice,
+	MAX_BEEPS,
+	parseNotice,
+	parseRules,
+	ruleMatches,
+	ruleNotice,
+	type Notice,
+} from './notice';
 import type { AlarmConfig, ClimateConfig } from './pages';
 import { DEMO_CLIMATE_PAGE, DEMO_DETAILS_PAGE, parsePages } from './pages';
 import { buildTile, roomContentMessages, tileAt } from './roompage';
@@ -413,6 +422,11 @@ describe('notices', () => {
 		expect(parseNotice('{kaputt')?.text).to.equal('{kaputt');
 		expect(parseNotice('')).to.equal(undefined);
 		expect(parseNotice(null)).to.equal(undefined);
+	});
+
+	it('limits the beeps', () => {
+		expect(parseNotice('{"beep":500}')?.beep).to.equal(MAX_BEEPS);
+		expect(ruleNotice({ id: 'a', when: 'true', title: 'T', beep: -3 }).beep).to.equal(0);
 	});
 
 	it('puts the important ones first and drops repeats', () => {

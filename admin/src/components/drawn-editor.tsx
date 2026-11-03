@@ -15,6 +15,12 @@ import type {
 import { buildSchedulePage } from '../../../src/lib/schedulepage';
 import DrawnPreview from './drawn-preview';
 import { useConfirm } from './confirm';
+import EditorHeader from './editor-header';
+import IdField from './id-field';
+import NumberField from './number-field';
+import PreviewFrame from './preview-frame';
+import Switch from './switch';
+import TextField from './text-field';
 
 interface Props {
 	page: PageConfig;
@@ -33,45 +39,6 @@ const SAMPLE_POINTS: ChartPoint[] = Array.from({ length: 24 }, (_, hour) => ({
 }));
 const DAY_NAMES = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
 
-/**
- * Field with the datapoint dialog.
- *
- * @param props
- * @param props.label text
- * @param props.value datapoint
- * @param props.onChange handler
- * @param props.onPick opens the dialog
- * @param props.help optional small text
- */
-function IdField(props: {
-	label: string;
-	value: string | undefined;
-	onChange: (id: string) => void;
-	onPick: Props['onPick'];
-	help?: string;
-}): React.JSX.Element {
-	const value = props.value ?? '';
-	return (
-		<div className="ns-field">
-			{props.label}
-			<div className="ns-pick">
-				<input
-					value={value}
-					placeholder="kein Datenpunkt"
-					onChange={e => props.onChange(e.target.value)}
-				/>
-				<button
-					type="button"
-					onClick={() => props.onPick(value, props.onChange)}
-				>
-					…
-				</button>
-			</div>
-			{props.help && <small>{props.help}</small>}
-		</div>
-	);
-}
-
 function ClimateFields(props: Props): React.JSX.Element {
 	const { page, onPatch, onPick } = props;
 	const zones = page.climate?.zones ?? [];
@@ -85,12 +52,12 @@ function ClimateFields(props: Props): React.JSX.Element {
 	const number = (key: 'min' | 'max' | 'step', label: string, placeholder: string): React.JSX.Element => (
 		<label className="ns-field">
 			{label}
-			<input
-				type="number"
-				step="any"
-				value={zone?.[key] ?? ''}
+			<NumberField
+				value={zone?.[key]}
+				min={key === 'step' ? 0.01 : undefined}
+				optional
 				placeholder={placeholder}
-				onChange={e => patch({ [key]: e.target.value === '' ? undefined : Number(e.target.value) })}
+				onCommit={value => patch({ [key]: value })}
 			/>
 		</label>
 	);
@@ -145,14 +112,13 @@ function ClimateFields(props: Props): React.JSX.Element {
 						</div>
 					</div>
 					<div className="ns-fields">
-						<label className="ns-field">
-							Name
-							<input
-								value={zone.name}
-								maxLength={14}
-								onChange={e => patch({ name: e.target.value })}
-							/>
-						</label>
+						<TextField
+							label="Name"
+							value={zone.name}
+							limit={14}
+							hard
+							onChange={name => patch({ name })}
+						/>
 						<IdField
 							label="Isttemperatur"
 							value={zone.tempId}
@@ -196,24 +162,22 @@ function ClimateFields(props: Props): React.JSX.Element {
 									key={i}
 									className="ns-fields"
 								>
-									<label className="ns-field">
-										Text
-										<input
-											value={mode.label}
-											maxLength={10}
-											onChange={e =>
-												setModes(
-													(zone.modes ?? []).map((old, j) =>
-														j === i ? { ...old, label: e.target.value } : old,
-													),
-												)
-											}
-										/>
-									</label>
+									<TextField
+										label="Text"
+										value={mode.label}
+										limit={10}
+										hard
+										onChange={label =>
+											setModes(
+												(zone.modes ?? []).map((old, j) => (j === i ? { ...old, label } : old)),
+											)
+										}
+									/>
 									<div className="ns-field">
 										Wert im Datenpunkt
 										<div className="ns-pick">
 											<input
+												aria-label={`Wert im Datenpunkt: ${mode.label || i + 1}`}
 												value={mode.value}
 												onChange={e =>
 													setModes(
@@ -225,7 +189,9 @@ function ClimateFields(props: Props): React.JSX.Element {
 											/>
 											<button
 												type="button"
+												className="ns-btn"
 												title="Entfernen"
+												aria-label={`Betriebsart ${mode.label || mode.value || i + 1} entfernen`}
 												onClick={() => {
 													const remove = (): void =>
 														setModes((zone.modes ?? []).filter((_, j) => j !== i));
@@ -305,22 +271,12 @@ function AlarmFields(props: Props): React.JSX.Element {
 					</label>
 				))}
 			</div>
-			<div className="ns-switchrow">
-				<span>
-					Scharfschalten nur mit PIN
-					<small>Unscharf schalten verlangt immer die PIN. Sie steht unter Anzeige.</small>
-				</span>
-				<button
-					type="button"
-					role="switch"
-					aria-checked={!!config.pinToArm}
-					aria-label="Scharfschalten nur mit PIN"
-					className={`ns-switch${config.pinToArm ? ' on' : ''}`}
-					onClick={() => patch({ pinToArm: !config.pinToArm })}
-				>
-					<span />
-				</button>
-			</div>
+			<Switch
+				label="Scharfschalten nur mit PIN"
+				help="Unscharf schalten verlangt immer die PIN. Sie steht unter Anzeige."
+				on={!!config.pinToArm}
+				onChange={on => patch({ pinToArm: on })}
+			/>
 			{!hasPin && (
 				<p className="ns-warn">
 					⚠ Noch keine PIN gesetzt: Am Panel lässt sich die Anlage nicht unscharf schalten. Die PIN steht
@@ -375,15 +331,14 @@ function ChartFields(props: Props): React.JSX.Element {
 						<option value="line">Linie</option>
 					</select>
 				</label>
-				<label className="ns-field">
-					Einheit
-					<input
-						value={config.unit ?? ''}
-						maxLength={6}
-						placeholder="kWh"
-						onChange={e => patch({ unit: e.target.value || undefined })}
-					/>
-				</label>
+				<TextField
+					label="Einheit"
+					value={config.unit}
+					limit={6}
+					hard
+					placeholder="kWh"
+					onChange={unit => patch({ unit: unit || undefined })}
+				/>
 				<label className="ns-field">
 					Nachkommastellen
 					<select
@@ -423,14 +378,13 @@ function ScheduleFields(props: Props): React.JSX.Element {
 			{items.map((item, i) => (
 				<React.Fragment key={i}>
 					<div className="ns-fields">
-						<label className="ns-field">
-							Name
-							<input
-								value={item.name}
-								maxLength={20}
-								onChange={e => patch(i, { name: e.target.value })}
-							/>
-						</label>
+						<TextField
+							label="Name"
+							value={item.name}
+							limit={20}
+							hard
+							onChange={name => patch(i, { name })}
+						/>
 						<label className="ns-field">
 							Uhrzeit
 							<input
@@ -543,25 +497,15 @@ export default function DrawnEditor(props: Props): React.JSX.Element {
 	const { page, accent, onBack } = props;
 	return (
 		<div>
-			<div className="ns-toolbar">
-				<button
-					type="button"
-					className="ns-btn"
-					onClick={onBack}
-				>
-					← Seiten
-				</button>
-				<span className="ns-sep" />
-				<h2 className="ns-title">Seite: {page.name}</h2>
-			</div>
+			<EditorHeader
+				title={`Seite: ${page.name}`}
+				onBack={onBack}
+			/>
 			<div className="ns-editor">
 				<div>
-					<div
-						className="ns-canvas"
-						style={{ padding: 24, display: 'flex', justifyContent: 'center' }}
-					>
+					<PreviewFrame>
 						<DrawnPreview page={shownPage(page, accent)} />
-					</div>
+					</PreviewFrame>
 					<p className="ns-hint">Vorschau in Originalgröße mit Beispielwerten.</p>
 				</div>
 				<div className="ns-props">

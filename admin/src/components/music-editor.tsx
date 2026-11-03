@@ -4,6 +4,7 @@ import {
 	alexaDevices,
 	alexaPlayer,
 	buildMusicPage,
+	CHIP_LETTERS,
 	MAX_MUSIC_CHIPS,
 	mpdPlayer,
 	musicMessages,
@@ -15,6 +16,11 @@ import {
 import type { MusicPlayerConfig, PageConfig } from '../../../src/lib/pages';
 import { DEFAULT_THEME } from '../../../src/lib/protocol';
 import { useConfirm } from './confirm';
+import EditorHeader from './editor-header';
+import IdField from './id-field';
+import NumberField from './number-field';
+import PreviewFrame from './preview-frame';
+import TextField from './text-field';
 
 interface Props {
 	page: PageConfig;
@@ -296,28 +302,18 @@ export default function MusicEditor(props: Props): React.JSX.Element {
 
 	return (
 		<div>
-			<div className="ns-toolbar">
-				<button
-					type="button"
-					className="ns-btn"
-					onClick={onBack}
-				>
-					← Seiten
-				</button>
-				<span className="ns-sep" />
-				<h2 className="ns-title">Seite: {page.name}</h2>
-			</div>
+			<EditorHeader
+				title={`Seite: ${page.name}`}
+				onBack={onBack}
+			/>
 			<div className="ns-editor">
 				<div>
-					<div
-						className="ns-canvas"
-						style={{ padding: 24, display: 'flex', justifyContent: 'center' }}
-					>
+					<PreviewFrame>
 						<MusicPreview
 							page={shown}
 							selected={Math.min(selected, Math.max(0, players.length - 1))}
 						/>
-					</div>
+					</PreviewFrame>
 					<p className="ns-hint">
 						Vorschau in Originalgröße mit Beispielwerten. Ab zwei Playern gibt es den Knopf ALLE, er steuert
 						alle zusammen.
@@ -360,11 +356,11 @@ export default function MusicEditor(props: Props): React.JSX.Element {
 						{source !== 'custom' && (
 							<label className="ns-field">
 								Instanz
-								<input
-									type="number"
-									min={0}
+								<NumberField
 									value={instance}
-									onChange={e => setInstance(Math.max(0, Number(e.target.value) || 0))}
+									min={0}
+									integer
+									onCommit={value => setInstance(value ?? 0)}
 								/>
 							</label>
 						)}
@@ -460,13 +456,12 @@ export default function MusicEditor(props: Props): React.JSX.Element {
 								</div>
 							</div>
 							<div className="ns-fields">
-								<label className="ns-field">
-									Name (Knopf unten)
-									<input
-										value={player.name}
-										onChange={e => patch({ name: e.target.value })}
-									/>
-								</label>
+								<TextField
+									label="Name (Knopf unten)"
+									value={player.name}
+									limit={CHIP_LETTERS}
+									onChange={name => patch({ name })}
+								/>
 								<label className="ns-field">
 									Zeit in
 									<select
@@ -481,25 +476,13 @@ export default function MusicEditor(props: Props): React.JSX.Element {
 									const value = String(player[key] ?? '');
 									const set = (id: string): void => patch({ [key]: id });
 									return (
-										<div
+										<IdField
 											key={key}
-											className="ns-field"
-										>
-											{label}
-											<div className="ns-pick">
-												<input
-													value={value}
-													placeholder="kein Datenpunkt"
-													onChange={e => set(e.target.value)}
-												/>
-												<button
-													type="button"
-													onClick={() => onPick(value, set)}
-												>
-													…
-												</button>
-											</div>
-										</div>
+											label={label}
+											value={value}
+											onChange={set}
+											onPick={onPick}
+										/>
 									);
 								})}
 							</div>

@@ -5,10 +5,16 @@ import {
 	buildShuttersPage,
 	DIRECTION,
 	MAX_SHUTTER_GROUPS,
+	SHUTTER_NAME_LETTERS,
 	shownShutters,
 	type ShuttersPage,
 } from '../../../src/lib/shutterpage';
 import { useConfirm } from './confirm';
+import EditorHeader from './editor-header';
+import IdField from './id-field';
+import PreviewFrame from './preview-frame';
+import Switch from './switch';
+import TextField from './text-field';
 
 interface Props {
 	page: PageConfig;
@@ -242,49 +248,29 @@ export default function ShutterEditor(props: Props): React.JSX.Element {
 	const groupCount = new Set(items.map(entry => (entry.group ?? '').trim()).filter(Boolean)).size;
 
 	const idField = (label: string, value: string, set: (id: string) => void, help?: string): React.JSX.Element => (
-		<div className="ns-field">
-			{label}
-			<div className="ns-pick">
-				<input
-					value={value}
-					placeholder="kein Datenpunkt"
-					onChange={e => set(e.target.value)}
-				/>
-				<button
-					type="button"
-					onClick={() => onPick(value, set)}
-				>
-					…
-				</button>
-			</div>
-			{help && <small>{help}</small>}
-		</div>
+		<IdField
+			label={label}
+			value={value}
+			onChange={set}
+			onPick={onPick}
+			help={help}
+		/>
 	);
 
 	return (
 		<div>
-			<div className="ns-toolbar">
-				<button
-					type="button"
-					className="ns-btn"
-					onClick={onBack}
-				>
-					← Seiten
-				</button>
-				<span className="ns-sep" />
-				<h2 className="ns-title">Seite: {page.name}</h2>
-			</div>
+			<EditorHeader
+				title={`Seite: ${page.name}`}
+				onBack={onBack}
+			/>
 			<div className="ns-editor">
 				<div>
-					<div
-						className="ns-canvas"
-						style={{ padding: 24, display: 'flex', justifyContent: 'center' }}
-					>
+					<PreviewFrame>
 						<Preview
 							page={shown}
 							filter={Math.min(filter, shown.groups.length)}
 						/>
-					</div>
+					</PreviewFrame>
 					<div className="ns-chips">
 						{['ALLE', ...shown.groups].map((name, i) => (
 							<button
@@ -331,27 +317,25 @@ export default function ShutterEditor(props: Props): React.JSX.Element {
 					{item && (
 						<>
 							<h3>{item.name || '—'}</h3>
-							<label className="ns-field">
-								Name
-								<input
-									value={item.name}
-									onChange={e => patch({ name: e.target.value })}
-								/>
-							</label>
-							<label className="ns-field">
-								Gruppe (Filter oben)
-								<input
-									value={item.group ?? ''}
-									maxLength={5}
-									placeholder="EG"
-									onChange={e => patch({ group: e.target.value })}
-								/>
-								{groupCount > MAX_SHUTTER_GROUPS && (
-									<small className="ns-warn">
-										⚠ Es passen nur {MAX_SHUTTER_GROUPS} Gruppen auf das Panel.
-									</small>
-								)}
-							</label>
+							<TextField
+								label="Name"
+								value={item.name}
+								limit={SHUTTER_NAME_LETTERS}
+								onChange={name => patch({ name })}
+							/>
+							<TextField
+								label="Gruppe (Filter oben)"
+								value={item.group}
+								limit={5}
+								hard
+								placeholder="EG"
+								warning={
+									groupCount > MAX_SHUTTER_GROUPS
+										? `Es passen nur ${MAX_SHUTTER_GROUPS} Gruppen auf das Panel.`
+										: undefined
+								}
+								onChange={group => patch({ group })}
+							/>
 							{idField(
 								'Position',
 								item.levelId,
@@ -376,22 +360,12 @@ export default function ShutterEditor(props: Props): React.JSX.Element {
 								id => patch({ tiltId: id }),
 								'0 bis 100, langes Drücken auf dem Panel zeigt den Regler',
 							)}
-							<div className="ns-switchrow">
-								<span>
-									Umgekehrt zählen
-									<small>Der Datenpunkt meldet 100 = zu</small>
-								</span>
-								<button
-									type="button"
-									role="switch"
-									aria-checked={!!item.invert}
-									aria-label="Umgekehrt zählen"
-									className={`ns-switch${item.invert ? ' on' : ''}`}
-									onClick={() => patch({ invert: !item.invert })}
-								>
-									<span />
-								</button>
-							</div>
+							<Switch
+								label="Umgekehrt zählen"
+								help="Der Datenpunkt meldet 100 = zu"
+								on={!!item.invert}
+								onChange={on => patch({ invert: on })}
+							/>
 							<button
 								type="button"
 								className="ns-btn danger"

@@ -1,8 +1,19 @@
 import React from 'react';
 import type { PageConfig, ScreenConfig } from '../../../src/lib/pages';
 import { DEFAULT_THEME } from '../../../src/lib/protocol';
-import { buildScreenPage, sceneValue, type ScreenPage } from '../../../src/lib/screenpage';
+import {
+	buildScreenPage,
+	SCENE_TEXT_LETTERS,
+	SCENE_TITLE_LETTERS,
+	sceneValue,
+	type ScreenPage,
+} from '../../../src/lib/screenpage';
 import { useConfirm } from './confirm';
+import EditorHeader from './editor-header';
+import IdField from './id-field';
+import PreviewFrame from './preview-frame';
+import Switch from './switch';
+import TextField from './text-field';
 
 interface Props {
 	page: PageConfig;
@@ -198,46 +209,26 @@ export default function ScreenEditor(props: Props): React.JSX.Element {
 	const [confirm, confirmDialog] = useConfirm();
 
 	const idField = (label: string, value: string, set: (id: string) => void, help?: string): React.JSX.Element => (
-		<div className="ns-field">
-			{label}
-			<div className="ns-pick">
-				<input
-					value={value}
-					placeholder="kein Datenpunkt"
-					onChange={e => set(e.target.value)}
-				/>
-				<button
-					type="button"
-					onClick={() => onPick(value, set)}
-				>
-					…
-				</button>
-			</div>
-			{help && <small>{help}</small>}
-		</div>
+		<IdField
+			label={label}
+			value={value}
+			onChange={set}
+			onPick={onPick}
+			help={help}
+		/>
 	);
 
 	return (
 		<div>
-			<div className="ns-toolbar">
-				<button
-					type="button"
-					className="ns-btn"
-					onClick={onBack}
-				>
-					← Seiten
-				</button>
-				<span className="ns-sep" />
-				<h2 className="ns-title">Seite: {page.name}</h2>
-			</div>
+			<EditorHeader
+				title={`Seite: ${page.name}`}
+				onBack={onBack}
+			/>
 			<div className="ns-editor">
 				<div>
-					<div
-						className="ns-canvas"
-						style={{ padding: 24, display: 'flex', justifyContent: 'center' }}
-					>
+					<PreviewFrame>
 						<ScreenPreview page={shown} />
-					</div>
+					</PreviewFrame>
 					<p className="ns-hint">Vorschau in Originalgröße. Knöpfe ohne Datenpunkt fehlen auf dem Panel.</p>
 				</div>
 				<div className="ns-props">
@@ -274,39 +265,27 @@ export default function ScreenEditor(props: Props): React.JSX.Element {
 						id => patch({ stopId: id }),
 						'Wird auf true gesetzt, ohne ihn gibt es keinen Stopp-Knopf',
 					)}
-					<div className="ns-switchrow">
-						<span>
-							Umgekehrt zählen
-							<small>Der Status meldet true oder 100 = oben</small>
-						</span>
-						<button
-							type="button"
-							role="switch"
-							aria-checked={!!config.invert}
-							aria-label="Umgekehrt zählen"
-							className={`ns-switch${config.invert ? ' on' : ''}`}
-							onClick={() => patch({ invert: !config.invert })}
-						>
-							<span />
-						</button>
-					</div>
+					<Switch
+						label="Umgekehrt zählen"
+						help="Der Status meldet true oder 100 = oben"
+						on={!!config.invert}
+						onChange={on => patch({ invert: on })}
+					/>
 					<h3>Szene (großer Knopf unten)</h3>
-					<label className="ns-field">
-						Titel
-						<input
-							value={config.sceneTitle ?? ''}
-							placeholder="KINOMODUS"
-							onChange={e => patch({ sceneTitle: e.target.value })}
-						/>
-					</label>
-					<label className="ns-field">
-						Text darunter
-						<input
-							value={config.sceneText ?? ''}
-							placeholder="Leinwand runter · Licht 10 % · Rollos zu"
-							onChange={e => patch({ sceneText: e.target.value })}
-						/>
-					</label>
+					<TextField
+						label="Titel"
+						value={config.sceneTitle}
+						limit={SCENE_TITLE_LETTERS}
+						placeholder="KINOMODUS"
+						onChange={sceneTitle => patch({ sceneTitle })}
+					/>
+					<TextField
+						label="Text darunter"
+						value={config.sceneText}
+						limit={SCENE_TEXT_LETTERS}
+						placeholder="Leinwand runter · Licht 10 % · Rollos zu"
+						onChange={sceneText => patch({ sceneText })}
+					/>
 					<p className="ns-hint">
 						Ein Tipp auf den Knopf setzt alle Datenpunkte unten. Werte wie true, false oder 10 werden als
 						Schalter und Zahl geschrieben. Ohne Einträge fehlt der Knopf.
@@ -320,6 +299,7 @@ export default function ScreenEditor(props: Props): React.JSX.Element {
 								Wert
 								<div className="ns-pick">
 									<input
+										aria-label={`Wert für Datenpunkt ${i + 1}`}
 										value={String(entry.value ?? '')}
 										onChange={e =>
 											setScene(
@@ -331,7 +311,9 @@ export default function ScreenEditor(props: Props): React.JSX.Element {
 									/>
 									<button
 										type="button"
+										className="ns-btn"
 										title="Eintrag entfernen"
+										aria-label={`Eintrag ${entry.id || i + 1} entfernen`}
 										onClick={() => {
 											const remove = (): void => setScene(scene.filter((_, j) => j !== i));
 											if (entry.id) {

@@ -90,6 +90,16 @@ interface TextStyle {
 }
 
 /**
+ * About how many letters fit into a width, for the length hints in the admin.
+ *
+ * @param width room in pixels
+ * @param font font of the panel
+ */
+export function lettersFor(width: number, font: Font): number {
+	return Math.max(1, Math.floor(width / LETTER_WIDTH[font]));
+}
+
+/**
  * Shortens a text to what fits.
  *
  * @param text the text
@@ -97,7 +107,7 @@ interface TextStyle {
  * @param font font of the panel
  */
 export function fit(text: string, width: number, font: Font): string {
-	const letters = Math.max(1, Math.floor(width / LETTER_WIDTH[font]));
+	const letters = lettersFor(width, font);
 	return text.length <= letters ? text : `${text.slice(0, Math.max(1, letters - 1)).trimEnd()}.`;
 }
 

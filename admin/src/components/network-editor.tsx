@@ -2,6 +2,10 @@ import React from 'react';
 import { buildNetworkPage, MAX_QR_MODULES, type NetworkPage } from '../../../src/lib/networkpage';
 import type { NetworkConfig, PageConfig } from '../../../src/lib/pages';
 import { DEFAULT_THEME } from '../../../src/lib/protocol';
+import EditorHeader from './editor-header';
+import IdField from './id-field';
+import PreviewFrame from './preview-frame';
+import NumberField from './number-field';
 
 interface Props {
 	page: PageConfig;
@@ -220,47 +224,27 @@ export default function NetworkEditor(props: Props): React.JSX.Element {
 		const value = String(config[key] ?? '');
 		const set = (id: string): void => patch({ [key]: id });
 		return (
-			<div className="ns-field">
-				{label}
-				<div className="ns-pick">
-					<input
-						value={value}
-						placeholder="kein Datenpunkt"
-						onChange={e => set(e.target.value)}
-					/>
-					<button
-						type="button"
-						onClick={() => onPick(value, set)}
-					>
-						…
-					</button>
-				</div>
-				{help && <small>{help}</small>}
-			</div>
+			<IdField
+				label={label}
+				value={value}
+				onChange={set}
+				onPick={onPick}
+				help={help}
+			/>
 		);
 	};
 
 	return (
 		<div>
-			<div className="ns-toolbar">
-				<button
-					type="button"
-					className="ns-btn"
-					onClick={onBack}
-				>
-					← Seiten
-				</button>
-				<span className="ns-sep" />
-				<h2 className="ns-title">Seite: {page.name}</h2>
-			</div>
+			<EditorHeader
+				title={`Seite: ${page.name}`}
+				onBack={onBack}
+			/>
 			<div className="ns-editor">
 				<div>
-					<div
-						className="ns-canvas"
-						style={{ padding: 24, display: 'flex', justifyContent: 'center' }}
-					>
+					<PreviewFrame>
 						<NetworkPreview page={shown} />
-					</div>
+					</PreviewFrame>
 					<p className="ns-hint">
 						Vorschau in Originalgröße mit Beispielwerten. Ohne Datenpunkt bleibt der Platz leer, ohne
 						Netzwerkname entfällt der QR-Code und die Werte nutzen die volle Breite.
@@ -284,12 +268,12 @@ export default function NetworkEditor(props: Props): React.JSX.Element {
 						</label>
 						<label className="ns-field">
 							Teilen durch
-							<input
-								type="number"
-								min={0}
-								value={config.speedDivide ?? ''}
+							<NumberField
+								value={config.speedDivide}
+								min={1}
+								optional
 								placeholder="1"
-								onChange={e => patch({ speedDivide: Number(e.target.value) || undefined })}
+								onCommit={value => patch({ speedDivide: value })}
 							/>
 							<small>Liefert der Datenpunkt Bit/s, hier 1000000 für Mbit/s eintragen.</small>
 						</label>

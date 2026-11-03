@@ -1,6 +1,7 @@
 /* eslint-disable jsdoc/require-jsdoc -- self-explanatory types */
 // Shutter page after the design: filter bar with commands for all, below 2 x 2 tiles with the single shutters.
 import type { ShuttersConfig } from './pages';
+import { FONT, lettersFor } from './draw';
 import { clean } from './protocol';
 import type { StateValue } from './roompage';
 
@@ -25,6 +26,8 @@ const PAGER_LEFT = 334;
 export const SHUTTER_TILES = 4;
 /** groups in the filter bar, besides ALLE */
 export const MAX_SHUTTER_GROUPS = 3;
+/** letters of the name in a tile, the panel cuts off the rest (100 px, small font) */
+export const SHUTTER_NAME_LETTERS = lettersFor(100, FONT.small);
 /** a shutter counts as moving for this long after its position changed */
 export const MOVING_MS = 4000;
 

@@ -1,9 +1,14 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import type { EnergyConfig, HeroColor, PageConfig, WallboxConfig } from '../../../src/lib/pages';
 import { HERO_COLORS } from '../../../src/lib/pages';
 import { DEFAULT_THEME } from '../../../src/lib/protocol';
 import type { StateValue } from '../../../src/lib/roompage';
 import { type Box, type BoxesPage, buildEnergyPage, buildWallboxPage } from '../../../src/lib/powerpage';
+import EditorHeader from './editor-header';
+import IdField from './id-field';
+import NumberField from './number-field';
+import PreviewFrame from './preview-frame';
+import TextField from './text-field';
 
 interface Props {
 	page: PageConfig;
@@ -355,61 +360,6 @@ function BoxesPreview(props: {
 }
 
 /**
- * Number input you can type into: the text stays as typed, the value is taken over as soon as it is a valid number
- * (no jumping to the minimum while typing, no spin buttons).
- *
- * @param props
- * @param props.value current value, undefined when empty
- * @param props.min smallest allowed value
- * @param props.placeholder text when empty
- * @param props.onCommit called with the new value, undefined when emptied
- */
-function NumberField(props: {
-	value: number | undefined;
-	min: number;
-	placeholder?: string;
-	onCommit: (value: number | undefined) => void;
-}): React.JSX.Element {
-	const { value, min, onCommit } = props;
-	const [text, setText] = useState(value === undefined ? '' : String(value));
-	const [editing, setEditing] = useState(false);
-	// follow changes from outside (other element, undo) while not typing
-	useEffect(() => {
-		if (!editing) {
-			setText(value === undefined ? '' : String(value));
-		}
-	}, [value, editing]);
-	const parse = (input: string): number | undefined => {
-		const number = Number(input.trim().replace(',', '.'));
-		return input.trim() !== '' && Number.isFinite(number) && number >= min ? number : undefined;
-	};
-	return (
-		<input
-			type="text"
-			inputMode="decimal"
-			value={text}
-			placeholder={props.placeholder}
-			onFocus={() => setEditing(true)}
-			onChange={e => {
-				setText(e.target.value);
-				const number = parse(e.target.value);
-				if (number !== undefined) {
-					onCommit(number);
-				}
-			}}
-			onBlur={() => {
-				setEditing(false);
-				if (text.trim() === '') {
-					onCommit(undefined);
-				} else if (parse(text) === undefined) {
-					setText(value === undefined ? '' : String(value));
-				}
-			}}
-		/>
-	);
-}
-
-/**
  * Preview and settings of the energy and the wallbox page.
  *
  * @param props page, change handler and datapoint picker
@@ -473,24 +423,12 @@ export default function PowerEditor(props: Props): React.JSX.Element {
 		value: string | undefined,
 		set: (id: string | undefined) => void,
 	): React.JSX.Element => (
-		<label className="ns-field">
-			{label}
-			<div className="ns-pick">
-				<input
-					value={value ?? ''}
-					placeholder="kein Datenpunkt"
-					onChange={e => set(e.target.value.trim() || undefined)}
-				/>
-				<button
-					type="button"
-					className="ns-btn"
-					title="Datenpunkt wählen"
-					onClick={() => onPick(value ?? '', id => set(id || undefined))}
-				>
-					…
-				</button>
-			</div>
-		</label>
+		<IdField
+			label={label}
+			value={value}
+			onChange={id => set(id || undefined)}
+			onPick={onPick}
+		/>
 	);
 
 	const setPhase = (i: number, change: { name?: string; id?: string }): void => {
@@ -534,15 +472,14 @@ export default function PowerEditor(props: Props): React.JSX.Element {
 							{idField(`Phase ${i + 1}: Leistung in Watt`, phases[i]?.id, id =>
 								setPhase(i, { id: id ?? '' }),
 							)}
-							<label className="ns-field">
-								{`Phase ${i + 1}: Name`}
-								<input
-									value={phases[i]?.name ?? ''}
-									maxLength={6}
-									placeholder={`L${i + 1}`}
-									onChange={e => setPhase(i, { name: e.target.value })}
-								/>
-							</label>
+							<TextField
+								label={`Phase ${i + 1}: Name`}
+								value={phases[i]?.name}
+								limit={6}
+								hard
+								placeholder={`L${i + 1}`}
+								onChange={name => setPhase(i, { name })}
+							/>
 						</React.Fragment>
 					))}
 					<label className="ns-field">
@@ -568,19 +505,19 @@ export default function PowerEditor(props: Props): React.JSX.Element {
 						<NumberField
 							value={energy.price}
 							min={0}
+							optional
 							placeholder="z. B. 0,32"
 							onCommit={value => patchEnergy({ price: value })}
 						/>
 					</label>
-					<label className="ns-field">
-						Währung nach den Kosten
-						<input
-							value={energy.currency ?? 'EUR'}
-							maxLength={4}
-							onChange={e => patchEnergy({ currency: e.target.value })}
-						/>
-						<small>Die Panel-Schriften haben kein Euro-Zeichen, darum „EUR“.</small>
-					</label>
+					<TextField
+						label="Währung nach den Kosten"
+						value={energy.currency ?? 'EUR'}
+						limit={4}
+						hard
+						help="Die Panel-Schriften haben kein Euro-Zeichen, darum „EUR“."
+						onChange={currency => patchEnergy({ currency })}
+					/>
 				</>
 			);
 			break;
@@ -639,23 +576,13 @@ export default function PowerEditor(props: Props): React.JSX.Element {
 
 	return (
 		<div>
-			<div className="ns-toolbar">
-				<button
-					type="button"
-					className="ns-btn"
-					onClick={props.onBack}
-				>
-					← Seiten
-				</button>
-				<span className="ns-sep" />
-				<h2 className="ns-title">Seite: {page.name}</h2>
-			</div>
+			<EditorHeader
+				title={`Seite: ${page.name}`}
+				onBack={props.onBack}
+			/>
 			<div className="ns-editor">
 				<div>
-					<div
-						className="ns-canvas"
-						style={{ padding: 24, display: 'flex', justifyContent: 'center' }}
-					>
+					<PreviewFrame>
 						<BoxesPreview
 							page={shown}
 							elements={elements}
@@ -663,7 +590,7 @@ export default function PowerEditor(props: Props): React.JSX.Element {
 							configured={configured}
 							onSelect={setSelected}
 						/>
-					</div>
+					</PreviewFrame>
 					<p className="ns-help">
 						Element anklicken = Datenpunkt einstellen · blasse Elemente haben noch keinen Datenpunkt und
 						fehlen auf dem Panel · Werte in der Vorschau sind Beispiele

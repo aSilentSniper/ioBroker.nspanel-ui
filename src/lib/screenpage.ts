@@ -2,6 +2,7 @@
 // Projection screen page after the design: status, up / stop / down and a scene button ("KINOMODUS").
 import type { RoomTileConfig } from './floorplan';
 import type { PageConfig, SceneValue, ScreenConfig } from './pages';
+import { FONT, lettersFor } from './draw';
 import { clean } from './protocol';
 import type { StateValue } from './roompage';
 
@@ -10,6 +11,9 @@ const BUTTON_LEFT = 290;
 const BUTTON_WIDTH = 170;
 const BUTTON_HEIGHT = 51;
 const BUTTON_STEP = 59;
+/** letters of the scene button, the panel cuts off the rest (380 px wide) */
+export const SCENE_TITLE_LETTERS = lettersFor(380, FONT.num24);
+export const SCENE_TEXT_LETTERS = lettersFor(380, FONT.small);
 const TOP = 64;
 const SCENE_TOP = 241;
 const SCENE_HEIGHT = 63;

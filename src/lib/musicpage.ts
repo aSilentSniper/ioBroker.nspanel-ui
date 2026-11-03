@@ -14,7 +14,8 @@ const BACK_WIDTH = 76;
 const VOLUME_STEP = 5;
 /** chips in the bottom row: the players and ALLE */
 export const MAX_MUSIC_CHIPS = 4;
-const CHIP_LETTERS = 8;
+/** letters of a player name on its chip, the rest is cut off */
+export const CHIP_LETTERS = 8;
 /** fonts of the panel for the title: long ones get the smaller one to stay readable */
 const FONT_TITLE_LARGE = 3;
 const FONT_TITLE_SMALL = 1;

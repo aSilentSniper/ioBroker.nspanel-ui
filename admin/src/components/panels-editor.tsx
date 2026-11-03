@@ -12,6 +12,9 @@ import {
 } from '../../../src/lib/panelconfig';
 import { updateAction, updateProgress } from '../../../src/lib/device';
 import { useConfirm } from './confirm';
+import IdField from './id-field';
+import NumberField from './number-field';
+import Switch from './switch';
 
 interface PanelsEditorProps {
 	panels: PanelEntry[];
@@ -281,11 +284,11 @@ export default function PanelsEditor(props: PanelsEditorProps): React.JSX.Elemen
 					</label>
 					<label className="ns-field">
 						Temperatur-Korrektur (°C)
-						<input
-							type="number"
-							step="0.1"
+						<NumberField
 							value={selected.tempOffset ?? 0}
-							onChange={e => edit({ tempOffset: Number(e.target.value) })}
+							min={-10}
+							max={10}
+							onCommit={value => edit({ tempOffset: value ?? 0 })}
 						/>
 						<small>Der Fühler sitzt hinter dem Display und misst zu viel, z. B. -2.</small>
 					</label>
@@ -300,22 +303,12 @@ export default function PanelsEditor(props: PanelsEditorProps): React.JSX.Elemen
 						es eine eigene Kopie, die du getrennt ändern kannst. Ausschalten verwirft die Kopie.
 					</p>
 					{GROUP_NAMES.map(group => (
-						<div
+						<Switch
 							key={group}
-							className="ns-switchrow"
-						>
-							<span>{PANEL_GROUPS[group].label}: eigene Einstellungen</span>
-							<button
-								type="button"
-								role="switch"
-								aria-checked={!!selected.own[group]}
-								aria-label={`${PANEL_GROUPS[group].label}: eigene Einstellungen`}
-								className={`ns-switch${selected.own[group] ? ' on' : ''}`}
-								onClick={() => props.onOwn(group, !selected.own[group])}
-							>
-								<span />
-							</button>
-						</div>
+							label={`${PANEL_GROUPS[group].label}: eigene Einstellungen`}
+							on={!!selected.own[group]}
+							onChange={on => props.onOwn(group, on)}
+						/>
 					))}
 				</div>
 			)}
@@ -420,25 +413,13 @@ export default function PanelsEditor(props: PanelsEditorProps): React.JSX.Elemen
 										<option value="long">lang drücken</option>
 									</select>
 								</label>
-								<div
-									className="ns-field"
-									style={{ gridColumn: '1 / -1' }}
-								>
-									{`Taste ${index} schaltet zusätzlich Datenpunkt (umschalten)`}
-									<div className="ns-pick">
-										<input
-											value={selected[state]}
-											placeholder="leer = keiner"
-											onChange={e => edit({ [state]: e.target.value })}
-										/>
-										<button
-											type="button"
-											onClick={() => props.onPick(selected[state], id => edit({ [state]: id }))}
-										>
-											…
-										</button>
-									</div>
-								</div>
+								<IdField
+									label={`Taste ${index} schaltet zusätzlich Datenpunkt (umschalten)`}
+									value={selected[state]}
+									onChange={id => edit({ [state]: id })}
+									onPick={props.onPick}
+									wide
+								/>
 							</React.Fragment>
 						);
 					})}

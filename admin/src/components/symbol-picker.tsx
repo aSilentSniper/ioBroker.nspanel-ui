@@ -47,6 +47,7 @@ export default function SymbolPicker(props: Props): React.JSX.Element {
 						<button
 							type="button"
 							title={none}
+							aria-label={none}
 							className={value ? '' : 'on'}
 							onClick={() => choose(undefined)}
 						>

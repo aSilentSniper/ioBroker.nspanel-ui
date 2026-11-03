@@ -14,6 +14,10 @@ import {
 	withoutTypeSettings,
 } from '../../../src/lib/roompage';
 import { symbolGlyph } from '../../../src/lib/symbols';
+import EditorHeader from './editor-header';
+import IdField from './id-field';
+import NumberField from './number-field';
+import TextField from './text-field';
 
 interface Props {
 	/** page title in the toolbar, e.g. "Raumseite: WOHNEN" */
@@ -38,6 +42,15 @@ interface Props {
 		idField: (label: string, value: string, set: (id: string) => void) => React.JSX.Element,
 	) => React.ReactNode;
 }
+
+/** allowed values of the number fields: smallest and largest */
+const NUMBER_LIMITS: Record<'dimMax' | 'ctMin' | 'ctMax' | 'speeds' | 'minutes', [number, number | undefined]> = {
+	dimMax: [1, undefined],
+	ctMin: [0, undefined],
+	ctMax: [0, undefined],
+	speeds: [1, 5],
+	minutes: [1, 999],
+};
 
 const C = { ...DEFAULT_THEME, accent: 'var(--panel-accent)' };
 
@@ -128,24 +141,12 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 	};
 
 	const idField = (label: string, value: string, set: (id: string) => void): React.JSX.Element => (
-		<label className="ns-field">
-			{label}
-			<div className="ns-pick">
-				<input
-					value={value}
-					placeholder="kein Datenpunkt"
-					onChange={e => set(e.target.value)}
-				/>
-				<button
-					type="button"
-					className="ns-btn"
-					title="Datenpunkt wählen"
-					onClick={() => onPick(value, set)}
-				>
-					…
-				</button>
-			</div>
-		</label>
+		<IdField
+			label={label}
+			value={value}
+			onChange={set}
+			onPick={onPick}
+		/>
 	);
 
 	const number = (
@@ -155,11 +156,14 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 	): React.JSX.Element => (
 		<label className="ns-field">
 			{label}
-			<input
-				type="number"
-				value={tile?.[key] ?? ''}
+			<NumberField
+				value={tile?.[key]}
+				min={NUMBER_LIMITS[key][0]}
+				max={NUMBER_LIMITS[key][1]}
+				integer={key === 'speeds' || key === 'minutes'}
+				optional
 				placeholder={placeholder}
-				onChange={e => patchTile({ [key]: e.target.value === '' ? undefined : Number(e.target.value) })}
+				onCommit={value => patchTile({ [key]: value })}
 			/>
 		</label>
 	);
@@ -169,17 +173,11 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 
 	return (
 		<div>
-			<div className="ns-toolbar">
-				<button
-					type="button"
-					className="ns-btn"
-					onClick={props.onBack}
-				>
-					{props.backLabel}
-				</button>
-				<span className="ns-sep" />
-				<h2 className="ns-title">{props.heading}</h2>
-			</div>
+			<EditorHeader
+				title={props.heading}
+				backLabel={props.backLabel}
+				onBack={props.onBack}
+			/>
 
 			<div className="ns-editor">
 				<div>
@@ -482,6 +480,7 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 												<button
 													type="button"
 													title="Entfernen"
+													aria-label={`${id} entfernen`}
 													onClick={() =>
 														patchTile({ ids: (tile.ids ?? []).filter(x => x !== id) })
 													}
@@ -511,37 +510,34 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 							) : (
 								idField('Datenpunkt', tile.id ?? '', id => patchTile({ id }))
 							)}
-							<label className="ns-field">
-								Titel (optional)
-								<input
-									value={tile.name ?? ''}
-									maxLength={20}
-									placeholder={TILE_LABELS[tile.type]}
-									onChange={e => patchTile({ name: e.target.value || undefined })}
-								/>
-							</label>
+							<TextField
+								label="Titel (optional)"
+								value={tile.name}
+								limit={20}
+								hard
+								placeholder={TILE_LABELS[tile.type]}
+								onChange={name => patchTile({ name: name || undefined })}
+							/>
 							{(tile.type === 'value' || tile.type === 'switch') && (
-								<label className="ns-field">
-									Zweite Zeile (optional)
-									<input
-										value={tile.sub ?? ''}
-										maxLength={28}
-										onChange={e => patchTile({ sub: e.target.value || undefined })}
-									/>
-								</label>
+								<TextField
+									label="Zweite Zeile (optional)"
+									value={tile.sub}
+									limit={28}
+									hard
+									onChange={sub => patchTile({ sub: sub || undefined })}
+								/>
 							)}
 							{tile.type === 'value' && (
 								<>
-									<label className="ns-field">
-										Einheit
-										<input
-											value={tile.unit ?? ''}
-											maxLength={6}
-											placeholder="W, kW, kWh, %"
-											onChange={e => patchTile({ unit: e.target.value || undefined })}
-										/>
-										<small>W wird ab 1000 automatisch zu kW.</small>
-									</label>
+									<TextField
+										label="Einheit"
+										value={tile.unit}
+										limit={6}
+										hard
+										placeholder="W, kW, kWh, %"
+										help="W wird ab 1000 automatisch zu kW."
+										onChange={unit => patchTile({ unit: unit || undefined })}
+									/>
 									<label className="ns-field">
 										Nachkommastellen
 										<select

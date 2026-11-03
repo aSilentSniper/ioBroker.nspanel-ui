@@ -37,6 +37,8 @@ import {
 	snapEdges,
 	snapMove,
 } from '../../../src/lib/editor-model';
+import IdField from './id-field';
+import NumberField from './number-field';
 
 type Drag =
 	| { kind: 'create'; x0: number; y0: number }
@@ -215,33 +217,21 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 	const index = selected?.room ?? 0;
 
 	const idField = (label: string, attr: 'stateId' | 'tempId', hint?: string): React.JSX.Element => (
-		<label className="ns-field">
-			{label}
-			<div className="ns-pick">
-				<input
-					value={room?.[attr] ?? ''}
-					placeholder="kein Datenpunkt"
-					onChange={e => onChange(patchRoom(rooms, index, { [attr]: e.target.value }))}
-				/>
-				<button
-					type="button"
-					className="ns-btn"
-					title="Datenpunkt wählen"
-					onClick={() => onPick(room?.[attr] ?? '', id => onChange(patchRoom(rooms, index, { [attr]: id })))}
-				>
-					…
-				</button>
-			</div>
-			{hint && <small>{hint}</small>}
-		</label>
+		<IdField
+			label={label}
+			value={room?.[attr]}
+			onChange={id => onChange(patchRoom(rooms, index, { [attr]: id }))}
+			onPick={onPick}
+			help={hint}
+		/>
 	);
 
-	const setNumber = (position: 0 | 1 | 2 | 3, value: string): void => {
+	const setNumber = (position: 0 | 1 | 2 | 3, value: number): void => {
 		if (!selected || !rect) {
 			return;
 		}
 		const next = [...rect] as Rect;
-		next[position] = Number(value) || 0;
+		next[position] = value;
 		onChange(setRect(rooms, selected, clampRect(next)));
 	};
 
@@ -630,6 +620,7 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 														<button
 															type="button"
 															title="Entfernen"
+															aria-label={`${id} entfernen`}
 															onClick={() =>
 																onChange(
 																	patchRoom(rooms, index, {
@@ -687,11 +678,14 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 										className="ns-field"
 									>
 										{label}
-										<input
-											type="number"
-											step={GRID}
+										<NumberField
 											value={rect[k]}
-											onChange={e => setNumber(k as 0 | 1 | 2 | 3, e.target.value)}
+											min={0}
+											max={k % 2 === 0 ? PLAN_WIDTH : PLAN_HEIGHT}
+											integer
+											onCommit={value =>
+												value !== undefined && setNumber(k as 0 | 1 | 2 | 3, value)
+											}
 										/>
 									</label>
 								))}

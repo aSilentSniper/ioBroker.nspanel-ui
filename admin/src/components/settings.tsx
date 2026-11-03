@@ -27,12 +27,16 @@ import {
 import { adapterStatus } from '../../../src/lib/device';
 import { DEFAULT_THEME, normalizeAccent, onAccentColor } from '../../../src/lib/protocol';
 import { isPin } from '../../../src/lib/pinpage';
+import { mqttUrlProblem } from '../../../src/lib/input';
 import FloorplanEditor from './floorplan-editor';
 import PagesEditor from './pages-editor';
 import NoticeEditor from './notice-editor';
 import PanelsEditor from './panels-editor';
 import BackupEditor from './backup-editor';
 import { useConfirm } from './confirm';
+import IdField from './id-field';
+import NumberField from './number-field';
+import Switch from './switch';
 
 interface WeatherDay {
 	iconId: string;
@@ -250,13 +254,29 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 			customDays.map((d, j) => (j === index ? { ...d, [field]: value } : d)),
 		);
 
-	const text = (attr: string, label: string, help?: string, type?: string): React.JSX.Element => (
+	const text = (attr: string, label: string, help?: string, type?: string, warning?: string): React.JSX.Element => (
 		<label className="ns-field">
 			{label}
 			<input
 				type={type}
 				value={native[attr] ?? ''}
-				onChange={e => onChange(attr, type === 'number' ? Number(e.target.value) : e.target.value)}
+				onChange={e => onChange(attr, e.target.value)}
+			/>
+			{help && <small>{help}</small>}
+			{warning && <small className="ns-warn">⚠ {warning}</small>}
+		</label>
+	);
+
+	// whole number in a range; an emptied field goes back to the last value
+	const whole = (attr: string, label: string, min: number, max?: number, help?: string): React.JSX.Element => (
+		<label className="ns-field">
+			{label}
+			<NumberField
+				value={native[attr] === undefined || native[attr] === '' ? undefined : Number(native[attr])}
+				min={min}
+				max={max}
+				integer
+				onCommit={value => value !== undefined && onChange(attr, value)}
 			/>
 			{help && <small>{help}</small>}
 		</label>
@@ -264,25 +284,13 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 
 	// text field with a button for the datapoint dialog; read-only for presets
 	const idField = (label: string, value: string, set: (id: string) => void): React.JSX.Element => (
-		<label className="ns-field">
-			{label}
-			<div className="ns-pick">
-				<input
-					value={value}
-					disabled={!custom}
-					onChange={e => set(e.target.value)}
-				/>
-				{custom && (
-					<button
-						type="button"
-						className="ns-btn"
-						onClick={() => setPick({ current: value, apply: set })}
-					>
-						…
-					</button>
-				)}
-			</div>
-		</label>
+		<IdField
+			label={label}
+			value={value}
+			disabled={!custom}
+			onChange={set}
+			onPick={(current, apply) => setPick({ current, apply })}
+		/>
 	);
 
 	const connection = (
@@ -290,7 +298,13 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 			<h2>Verbindung</h2>
 			<p className="ns-hint">Der MQTT-Broker, über den Adapter und Panels (Tasmota) miteinander sprechen.</p>
 			<div className="ns-grid">
-				{text('mqttUrl', 'MQTT-Broker (URL)', 'z. B. mqtt://192.168.1.10:1883')}
+				{text(
+					'mqttUrl',
+					'MQTT-Broker (URL)',
+					'z. B. mqtt://192.168.1.10:1883',
+					undefined,
+					mqttUrlProblem(String(native.mqttUrl ?? '')),
+				)}
 				{text('mqttUser', 'Benutzer')}
 				{text('mqttPassword', 'Passwort', undefined, 'password')}
 			</div>
@@ -298,7 +312,7 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 			<p className="ns-hint">Die Panels holen Updates per HTTP direkt vom Adapter.</p>
 			<div className="ns-grid">
 				{text('updateHost', 'Adresse dieses Rechners', 'leer = automatisch')}
-				{text('updatePort', 'Port', 'Muss in der Firewall offen sein, Standard 8099', 'number')}
+				{whole('updatePort', 'Port', 1, 65535, 'Muss in der Firewall offen sein, Standard 8099')}
 			</div>
 		</div>
 	);
@@ -471,14 +485,14 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 					Startseite.
 				</p>
 				<div className="ns-grid">
-					{text('saverTimeout', 'Bildschirmschoner nach (Sekunden)', '0 = nie', 'number')}
+					{whole('saverTimeout', 'Bildschirmschoner nach (Sekunden)', 0, undefined, '0 = nie')}
 					<label className="ns-field">
 						Zurück zur Startseite nach (Sekunden)
-						<input
-							type="number"
-							min={0}
+						<NumberField
 							value={homeAfter}
-							onChange={e => onChange('homeAfter', Number(e.target.value))}
+							min={0}
+							integer
+							onCommit={value => value !== undefined && onChange('homeAfter', value)}
 						/>
 						<small>0 = nie</small>
 						{homeNever && (
@@ -487,8 +501,8 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 							</small>
 						)}
 					</label>
-					{text('dimActive', 'Helligkeit in Benutzung (%)', undefined, 'number')}
-					{text('dimSaver', 'Helligkeit im Schoner (%)', undefined, 'number')}
+					{whole('dimActive', 'Helligkeit in Benutzung (%)', 1, 100)}
+					{whole('dimSaver', 'Helligkeit im Schoner (%)', 0, 100, '0 = Display aus')}
 				</div>
 			</div>
 			<NoticeEditor
@@ -502,23 +516,15 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 					Zwischen den beiden Uhrzeiten ist die Anzeige aus. Ein Antippen weckt das Panel kurz auf, die Tasten
 					und Relais laufen weiter.
 				</p>
-				<div className="ns-switchrow">
-					<span>Nachtabschaltung benutzen</span>
-					<button
-						type="button"
-						role="switch"
-						aria-checked={native.nightOff === true}
-						aria-label="Nachtabschaltung benutzen"
-						className={`ns-switch${native.nightOff === true ? ' on' : ''}`}
-						onClick={() => onChange('nightOff', native.nightOff !== true)}
-					>
-						<span />
-					</button>
-				</div>
+				<Switch
+					label="Nachtabschaltung benutzen"
+					on={native.nightOff === true}
+					onChange={on => onChange('nightOff', on)}
+				/>
 				<div className="ns-grid">
 					{text('nightFrom', 'Aus ab (Uhrzeit)', 'z. B. 23:00', 'time')}
 					{text('nightTo', 'An ab (Uhrzeit)', 'z. B. 06:00', 'time')}
-					{text('nightWake', 'Antippen weckt für (Sekunden)', '0 = bleibt dunkel', 'number')}
+					{whole('nightWake', 'Antippen weckt für (Sekunden)', 0, undefined, '0 = bleibt dunkel')}
 				</div>
 			</div>
 			<div className="ns-card">
@@ -576,10 +582,11 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 				{!custom && (
 					<label className="ns-field">
 						Instanz
-						<input
-							type="number"
+						<NumberField
 							value={instance}
-							onChange={e => onChange('weatherInstance', Number(e.target.value))}
+							min={0}
+							integer
+							onCommit={value => value !== undefined && onChange('weatherInstance', value)}
 						/>
 					</label>
 				)}

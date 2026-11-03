@@ -1,6 +1,9 @@
 import React from 'react';
-import { NOTICE_LEVELS, type NoticeLevel, type NoticeRule } from '../../../src/lib/notice';
+import { MAX_BEEPS, NOTICE_LEVELS, type NoticeLevel, type NoticeRule } from '../../../src/lib/notice';
 import { useConfirm } from './confirm';
+import IdField from './id-field';
+import NumberField from './number-field';
+import TextField from './text-field';
 
 interface Props {
 	rules: NoticeRule[];
@@ -41,23 +44,12 @@ export default function NoticeEditor(props: Props): React.JSX.Element {
 					key={i}
 					className="ns-grid"
 				>
-					<div className="ns-field">
-						Datenpunkt
-						<div className="ns-pick">
-							<input
-								value={rule.id}
-								placeholder="kein Datenpunkt"
-								onChange={e => patch(i, { id: e.target.value })}
-							/>
-							<button
-								type="button"
-								className="ns-btn"
-								onClick={() => onPick(rule.id, id => patch(i, { id }))}
-							>
-								…
-							</button>
-						</div>
-					</div>
+					<IdField
+						label="Datenpunkt"
+						value={rule.id}
+						onChange={id => patch(i, { id })}
+						onPick={onPick}
+					/>
 					<label className="ns-field">
 						Wenn er
 						<select
@@ -83,22 +75,20 @@ export default function NoticeEditor(props: Props): React.JSX.Element {
 							/>
 						</label>
 					)}
-					<label className="ns-field">
-						Titel
-						<input
-							value={rule.title}
-							maxLength={18}
-							onChange={e => patch(i, { title: e.target.value })}
-						/>
-					</label>
-					<label className="ns-field">
-						Text
-						<input
-							value={rule.text ?? ''}
-							maxLength={120}
-							onChange={e => patch(i, { text: e.target.value })}
-						/>
-					</label>
+					<TextField
+						label="Titel"
+						value={rule.title}
+						limit={18}
+						hard
+						onChange={title => patch(i, { title })}
+					/>
+					<TextField
+						label="Text"
+						value={rule.text}
+						limit={120}
+						hard
+						onChange={text => patch(i, { text })}
+					/>
 					<label className="ns-field">
 						Stufe
 						<select
@@ -117,12 +107,12 @@ export default function NoticeEditor(props: Props): React.JSX.Element {
 					</label>
 					<label className="ns-field">
 						Pieptöne
-						<input
-							type="number"
-							min={0}
-							max={9}
+						<NumberField
 							value={rule.beep ?? 0}
-							onChange={e => patch(i, { beep: Math.max(0, Number(e.target.value) || 0) })}
+							min={0}
+							max={MAX_BEEPS}
+							integer
+							onCommit={value => patch(i, { beep: value ?? 0 })}
 						/>
 					</label>
 					<div className="ns-field-action">

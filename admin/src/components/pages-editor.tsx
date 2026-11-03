@@ -28,6 +28,7 @@ import {
 	DEMO_WALLBOX_PAGE,
 } from '../../../src/lib/pages';
 import { pageNeedsPin } from '../../../src/lib/pinpage';
+import { rgb565ToHex } from '../../../src/lib/draw';
 import { symbolGlyph } from '../../../src/lib/symbols';
 import SymbolPicker from './symbol-picker';
 import { useConfirm } from './confirm';
@@ -57,6 +58,11 @@ import {
 	type DeparturesPage,
 } from '../../../src/lib/departurepage';
 import RoomPageEditor from './roompage-editor';
+import EditorHeader from './editor-header';
+import NumberField from './number-field';
+import PreviewFrame from './preview-frame';
+import Switch from './switch';
+import TextField from './text-field';
 
 interface Props {
 	pages: PageConfig[];
@@ -142,41 +148,6 @@ function Icon(props: { icon: PageIcon; size?: number }): React.JSX.Element {
 }
 
 /**
- * Switch with a label.
- *
- * @param props
- * @param props.label text
- * @param props.on state
- * @param props.onChange handler
- * @param props.help optional small text
- */
-function Switch(props: {
-	label: string;
-	on: boolean;
-	onChange: (on: boolean) => void;
-	help?: string;
-}): React.JSX.Element {
-	return (
-		<div className="ns-switchrow">
-			<span>
-				{props.label}
-				{props.help && <small>{props.help}</small>}
-			</span>
-			<button
-				type="button"
-				role="switch"
-				aria-checked={props.on}
-				aria-label={props.label}
-				className={`ns-switch${props.on ? ' on' : ''}`}
-				onClick={() => props.onChange(!props.on)}
-			>
-				<span />
-			</button>
-		</div>
-	);
-}
-
-/**
  * Makes an id from a page name that no other page uses.
  *
  * @param name page name
@@ -196,18 +167,6 @@ function newId(name: string, pages: PageConfig[]): string {
 		id = `${base}${n}`;
 	}
 	return id;
-}
-
-/**
- * RGB565 back to "#rrggbb" (for the preview).
- *
- * @param value 16 bit color
- */
-function hex565(value: number): string {
-	const r = Math.round(((value >> 11) & 31) * (255 / 31));
-	const g = Math.round(((value >> 5) & 63) * (255 / 63));
-	const b = Math.round((value & 31) * (255 / 31));
-	return `#${[r, g, b].map(n => n.toString(16).padStart(2, '0')).join('')}`;
 }
 
 const SAMPLE = (days: number[]): string =>
@@ -334,7 +293,7 @@ function DeparturesPreview(props: { page: DeparturesPage }): React.JSX.Element {
 							width={60}
 							height={32}
 							rx={8}
-							fill={hex565(row.color)}
+							fill={rgb565ToHex(row.color)}
 						/>
 						<text
 							x={60}
@@ -475,7 +434,7 @@ function TrashPreview(props: { page: TrashPage }): React.JSX.Element {
 						width={CARD_RECT[2]}
 						height={CARD_RECT[3]}
 						rx={16}
-						fill={hex565(card.color)}
+						fill={rgb565ToHex(card.color)}
 					/>
 					<text
 						x={28}
@@ -558,7 +517,7 @@ function TrashPreview(props: { page: TrashPage }): React.JSX.Element {
 							y={y + 14}
 							width={8}
 							height={ROW_HEIGHT - 28}
-							fill={hex565(row.color)}
+							fill={rgb565ToHex(row.color)}
 						/>
 						<text
 							x={lx + 20}
@@ -813,16 +772,10 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 		const shown = buildTrashPage(config, SAMPLE(tomorrow ? [1, 2, 6, 8] : [3, 4, 6, 8]), SAMPLE_NOW);
 		return (
 			<div>
-				<div className="ns-toolbar">
-					<button
-						type="button"
-						className="ns-btn"
-						onClick={() => setDesigning(false)}
-					>
-						← Seiten
-					</button>
-					<span className="ns-sep" />
-					<h2 className="ns-title">Seite: {page.name}</h2>
+				<EditorHeader
+					title={`Seite: ${page.name}`}
+					onBack={() => setDesigning(false)}
+				>
 					<span style={{ flexGrow: 1 }} />
 					<button
 						type="button"
@@ -838,15 +791,12 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 					>
 						Vorschau: nichts morgen
 					</button>
-				</div>
+				</EditorHeader>
 				<div className="ns-editor">
 					<div>
-						<div
-							className="ns-canvas"
-							style={{ padding: 24, display: 'flex', justifyContent: 'center' }}
-						>
+						<PreviewFrame>
 							<TrashPreview page={shown} />
-						</div>
+						</PreviewFrame>
 						<p className="ns-hint">
 							Vorschau in Originalgröße (480 × 320) mit Beispieldaten. Die große Karte erscheint, sobald
 							eine Abholung ansteht; sonst zeigt die Seite nur die Liste.
@@ -864,11 +814,11 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 						</label>
 						<label className="ns-field">
 							Instanz
-							<input
-								type="number"
-								min={0}
+							<NumberField
 								value={config?.instance ?? 0}
-								onChange={e => patchTrash({ instance: Math.max(0, Number(e.target.value) || 0) })}
+								min={0}
+								integer
+								onCommit={value => patchTrash({ instance: value })}
 							/>
 						</label>
 						<label className="ns-field">
@@ -912,17 +862,17 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 						<label className="ns-field">
 							Erinnerung ab (Uhr am Vortag)
 							<input
+								type="time"
 								value={config?.remindFrom ?? '18:00'}
-								placeholder="18:00"
-								onChange={e => patchTrash({ remindFrom: e.target.value })}
+								onChange={e => patchTrash({ remindFrom: e.target.value || undefined })}
 							/>
 						</label>
 						<label className="ns-field">
 							„bis … raus“ in der Karte
 							<input
+								type="time"
 								value={config?.outBy ?? '06:00'}
-								placeholder="06:00"
-								onChange={e => patchTrash({ outBy: e.target.value })}
+								onChange={e => patchTrash({ outBy: e.target.value || undefined })}
 							/>
 						</label>
 					</div>
@@ -938,25 +888,15 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 		const source = config?.source ?? 'dbtimetables';
 		return (
 			<div>
-				<div className="ns-toolbar">
-					<button
-						type="button"
-						className="ns-btn"
-						onClick={() => setDesigning(false)}
-					>
-						← Seiten
-					</button>
-					<span className="ns-sep" />
-					<h2 className="ns-title">Seite: {page.name}</h2>
-				</div>
+				<EditorHeader
+					title={`Seite: ${page.name}`}
+					onBack={() => setDesigning(false)}
+				/>
 				<div className="ns-editor">
 					<div>
-						<div
-							className="ns-canvas"
-							style={{ padding: 24, display: 'flex', justifyContent: 'center' }}
-						>
+						<PreviewFrame>
 							<DeparturesPreview page={shown} />
-						</div>
+						</PreviewFrame>
 						<p className="ns-hint">
 							Vorschau in Originalgröße (480 × 320) mit Beispieldaten. Das „+3“ ist die Verspätung in
 							Minuten, eine ausfallende Fahrt ist durchgestrichen und mit „Fällt aus“ markiert.
@@ -976,11 +916,11 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 						</label>
 						<label className="ns-field">
 							Instanz
-							<input
-								type="number"
-								min={0}
+							<NumberField
 								value={config?.instance ?? 0}
-								onChange={e => patchDep({ instance: Math.max(0, Number(e.target.value) || 0) })}
+								min={0}
+								integer
+								onCommit={value => patchDep({ instance: value })}
 							/>
 						</label>
 						<label className="ns-field">
@@ -997,16 +937,15 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 							</small>
 						</label>
 						<h3>Anzeige</h3>
-						<label className="ns-field">
-							Name der Haltestelle (Kopfzeile)
-							<input
-								value={config?.label ?? ''}
-								maxLength={9}
-								placeholder="Hbf"
-								onChange={e => patchDep({ label: e.target.value })}
-							/>
-							<small>Erscheint als „ab Hbf“. Bis 9 Zeichen.</small>
-						</label>
+						<TextField
+							label="Name der Haltestelle (Kopfzeile)"
+							value={config?.label}
+							limit={9}
+							hard
+							placeholder="Hbf"
+							help="Erscheint als „ab Hbf“."
+							onChange={label => patchDep({ label })}
+						/>
 						<label className="ns-field">
 							Zeilen
 							<select
@@ -1227,14 +1166,13 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 					{page ? (
 						<>
 							<h3>Seite: {page.name}</h3>
-							<label className="ns-field">
-								Name (Titel auf dem Panel)
-								<input
-									value={page.name}
-									maxLength={12}
-									onChange={e => patch({ name: e.target.value })}
-								/>
-							</label>
+							<TextField
+								label="Name (Titel auf dem Panel)"
+								value={page.name}
+								limit={12}
+								hard
+								onChange={name => patch({ name })}
+							/>
 							<label className="ns-field">
 								Art
 								<select
