@@ -406,12 +406,33 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 						</svg>
 					</div>
 					<p className="ns-help">
-						Kachel anklicken = bearbeiten · leeren Platz anklicken = neue Kachel · Werte in der Vorschau
-						sind Beispiele
+						Kachel anklicken oder Platz in der Liste wählen = bearbeiten · leeren Platz anklicken = neue
+						Kachel · Werte in der Vorschau sind Beispiele
 					</p>
 				</div>
 
 				<div className="ns-props">
+					<div
+						className="ns-list"
+						role="group"
+						aria-label="Platz wählen"
+					>
+						{Array.from({ length: MAX_ROOM_TILES }, (_, i) => {
+							const entry = tileAt(i);
+							return (
+								<button
+									key={i}
+									type="button"
+									aria-pressed={i === slot}
+									className={i === slot ? 'on' : ''}
+									onClick={() => setSlot(i)}
+								>
+									Platz {i + 1}
+									<small>{entry ? entry.name || TILE_LABELS[entry.type] : 'leer'}</small>
+								</button>
+							);
+						})}
+					</div>
 					{tile ? (
 						<>
 							<h3>Kachel auf Platz {slot + 1}</h3>
@@ -753,7 +774,16 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 							</div>
 						</>
 					) : (
-						<p className="ns-hint">Noch keine Kachel. Einen leeren Platz im Bild anklicken.</p>
+						<>
+							<p className="ns-hint">Platz {slot + 1} ist leer.</p>
+							<button
+								type="button"
+								className="ns-btn"
+								onClick={() => setTiles([...tiles, { type: 'light', slot }])}
+							>
+								＋ Kachel anlegen
+							</button>
+						</>
 					)}
 				</div>
 				{props.extra && <div className="ns-props">{props.extra(idField)}</div>}

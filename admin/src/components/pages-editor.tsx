@@ -1093,36 +1093,40 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 					{pages.map((entry, i) => (
 						<div
 							key={entry.id}
-							role="button"
-							tabIndex={0}
 							className={`ns-pagerow${i === index ? ' active' : ''}`}
-							onClick={() => setSelected(i)}
-							onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && setSelected(i)}
 						>
-							<span className="ns-pageicon">
-								{entry.symbol ? (
-									<span className="ns-mdi">{symbolGlyph(entry.symbol)}</span>
-								) : (
-									<Icon icon={iconOf(entry)} />
-								)}
-							</span>
-							<span className="ns-pagename">
-								<strong>{entry.name}</strong>
-								<small>{TYPE_INFO[entry.type].kind}</small>
-							</span>
-							<span className="ns-pagestatus">{status(entry)}</span>
-							<span className={`ns-badge${entry.menu === false ? '' : ' on'}`}>
-								{entry.menu === false ? 'nicht im Menü' : 'im Menü'}
-							</span>
+							<button
+								type="button"
+								className="ns-pagerow-main"
+								aria-current={i === index ? 'true' : undefined}
+								onClick={() => setSelected(i)}
+							>
+								<span
+									className="ns-pageicon"
+									aria-hidden="true"
+								>
+									{entry.symbol ? (
+										<span className="ns-mdi">{symbolGlyph(entry.symbol)}</span>
+									) : (
+										<Icon icon={iconOf(entry)} />
+									)}
+								</span>
+								<span className="ns-pagename">
+									<strong>{entry.name}</strong>
+									<small>{TYPE_INFO[entry.type].kind}</small>
+								</span>
+								<span className="ns-pagestatus">{status(entry)}</span>
+								<span className={`ns-badge${entry.menu === false ? '' : ' on'}`}>
+									{entry.menu === false ? 'nicht im Menü' : 'im Menü'}
+								</span>
+							</button>
 							<button
 								type="button"
 								className="ns-btn icon"
-								aria-label="Nach oben"
+								aria-label={`${entry.name} nach oben`}
+								title="Nach oben"
 								disabled={i === 0}
-								onClick={e => {
-									e.stopPropagation();
-									move(i, -1);
-								}}
+								onClick={() => move(i, -1)}
 							>
 								↑
 							</button>

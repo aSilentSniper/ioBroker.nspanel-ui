@@ -544,8 +544,12 @@ html {
 	display: flex;
 	align-items: center;
 	gap: 12px;
+	width: 100%;
 	padding: 10px 12px;
+	border: 0;
 	border-left: 3px solid transparent;
+	font: inherit;
+	text-align: left;
 	border-radius: 8px;
 	background: transparent;
 	color: var(--text);
@@ -590,6 +594,10 @@ html {
 	line-height: 1.25;
 	box-shadow: none;
 }
+/* ioBroker's adapter.css paints every nav blue (.m nav, !important) */
+.m nav.ns-nav {
+	background-color: var(--card) !important;
+}
 
 .ns .ns-tile {
 	display: flex;
@@ -627,13 +635,27 @@ html {
 	display: flex;
 	align-items: center;
 	gap: 12px;
-	padding: 10px 12px;
+	padding: 0 12px 0 0;
 	margin-bottom: 6px;
 	border: 1px solid var(--line);
 	border-radius: 10px;
 	background: var(--card);
-	cursor: pointer;
 	user-select: none;
+}
+.ns .ns-pagerow-main {
+	display: flex;
+	flex: 1 1 auto;
+	align-items: center;
+	gap: 12px;
+	min-width: 0;
+	padding: 10px 0 10px 12px;
+	border: 0;
+	border-radius: 10px;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
 }
 .ns .ns-pagerow:hover {
 	background: var(--hover);
@@ -1135,6 +1157,7 @@ html {
 }
 .ns .ns-segments button:focus-visible,
 .ns .ns-symbol-grid button:focus-visible,
-.ns .ns-nav-item:focus-visible {
+.ns .ns-nav-item:focus-visible,
+.ns .ns-pagerow-main:focus-visible {
 	outline-offset: -2px;
 }

@@ -227,6 +227,19 @@ type Element = 'grid' | 'phases' | 'today' | 'cost' | 'power' | 'state' | 'energ
 const ENERGY_ELEMENTS: Element[] = ['grid', 'phases', 'phases', 'phases', 'phases', 'today', 'cost'];
 const WALLBOX_ELEMENTS: Element[] = ['power', 'energy', 'duration', 'button'];
 
+/** short names for the element list next to the preview (keyboard and screen readers) */
+const ELEMENT_NAMES: Record<Element, string> = {
+	grid: 'Netzleistung',
+	phases: 'Phasen',
+	today: 'Heute',
+	cost: 'Kosten',
+	power: 'Ladeleistung',
+	state: 'Verbunden',
+	energy: 'Geladen',
+	duration: 'Dauer',
+	button: 'Laden erlauben',
+};
+
 const ELEMENT_TITLES: Record<Element, string> = {
 	grid: 'Große Kachel: Netzleistung',
 	phases: 'Phasen (Balken)',
@@ -394,6 +407,10 @@ export default function PowerEditor(props: Props): React.JSX.Element {
 	const get = sampleValues({ ...page, energy: fullEnergy, wallbox: fullWallbox });
 	const shown = isEnergy ? buildEnergyPage(fullEnergy, get) : buildWallboxPage(fullWallbox, get);
 	const elements = isEnergy ? ENERGY_ELEMENTS : WALLBOX_ELEMENTS;
+	// every element once, the chip of the wallbox in reading order after the big tile
+	const choices: Element[] = isEnergy
+		? ['grid', 'phases', 'today', 'cost']
+		: ['power', 'state', 'energy', 'duration', 'button'];
 
 	const configured = (element: Element): boolean => {
 		switch (element) {
@@ -592,11 +609,29 @@ export default function PowerEditor(props: Props): React.JSX.Element {
 						/>
 					</PreviewFrame>
 					<p className="ns-help">
-						Element anklicken = Datenpunkt einstellen · blasse Elemente haben noch keinen Datenpunkt und
-						fehlen auf dem Panel · Werte in der Vorschau sind Beispiele
+						Element anklicken oder in der Liste wählen = Datenpunkt einstellen · blasse Elemente haben noch
+						keinen Datenpunkt und fehlen auf dem Panel · Werte in der Vorschau sind Beispiele
 					</p>
 				</div>
 				<div className="ns-props">
+					<div
+						className="ns-list"
+						role="group"
+						aria-label="Element wählen"
+					>
+						{choices.map(element => (
+							<button
+								key={element}
+								type="button"
+								aria-pressed={element === selected}
+								className={element === selected ? 'on' : ''}
+								onClick={() => setSelected(element)}
+							>
+								{ELEMENT_NAMES[element]}
+								{!configured(element) && <small>fehlt</small>}
+							</button>
+						))}
+					</div>
 					<h3>{ELEMENT_TITLES[selected]}</h3>
 					{form}
 					{!configured(selected) && (

@@ -674,13 +674,12 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 		<div className={`ns-scope${editing.own[group] ? ' own' : ''}`}>
 			<div
 				className="ns-segments"
-				role="radiogroup"
+				role="group"
 				aria-label={`${PANEL_GROUPS[group].label}: Geltung`}
 			>
 				<button
 					type="button"
-					role="radio"
-					aria-checked={!editing.own[group]}
+					aria-pressed={!editing.own[group]}
 					className={editing.own[group] ? '' : 'on'}
 					onClick={() => setOwn(group, false)}
 				>
@@ -688,8 +687,7 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 				</button>
 				<button
 					type="button"
-					role="radio"
-					aria-checked={!!editing.own[group]}
+					aria-pressed={!!editing.own[group]}
 					className={editing.own[group] ? 'on' : ''}
 					onClick={() => setOwn(group, true)}
 				>
@@ -727,15 +725,14 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 				{panels.length > 1 && (
 					<div
 						className="ns-tabs"
-						role="tablist"
+						role="group"
 						aria-label="Panel"
 					>
 						{panels.map(panel => (
 							<button
 								key={panel.id}
 								type="button"
-								role="tab"
-								aria-selected={panel.id === editing.id}
+								aria-pressed={panel.id === editing.id}
 								className={`ns-tab${panel.id === editing.id ? ' on' : ''}`}
 								onClick={() => setPanelId(panel.id)}
 							>
@@ -760,17 +757,24 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 				</div>
 			</header>
 			<div className="ns-body">
-				<div className="ns-nav">
+				<nav
+					className="ns-nav"
+					aria-label="Bereiche"
+				>
 					{SECTIONS.map(s => (
-						<div
+						<button
 							key={s.key}
-							role="button"
-							tabIndex={0}
+							type="button"
+							aria-current={section === s.key ? 'page' : undefined}
 							className={`ns-nav-item${section === s.key ? ' active' : ''}`}
 							onClick={() => setSection(s.key)}
-							onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && setSection(s.key)}
 						>
-							<span className="ns-nav-icon">{s.icon}</span>
+							<span
+								className="ns-nav-icon"
+								aria-hidden="true"
+							>
+								{s.icon}
+							</span>
 							<span>
 								<b>{s.label}</b>
 								<small>{s.sub}</small>
@@ -780,9 +784,9 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 									{editing.own[navGroup(s.key)!] ? 'eigen' : 'gemeinsam'}
 								</em>
 							)}
-						</div>
+						</button>
 					))}
-				</div>
+				</nav>
 				<main>
 					{scope}
 					{content[section]}

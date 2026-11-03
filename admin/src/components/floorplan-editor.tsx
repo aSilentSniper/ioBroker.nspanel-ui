@@ -22,6 +22,7 @@ import {
 	clampRect,
 	deleteRect,
 	findRectAt,
+	freeRect,
 	handleEdges,
 	GRID,
 	handlePositions,
@@ -278,14 +279,29 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 				{props.toolbarStart && <span className="ns-sep" />}
 				<button
 					type="button"
+					className="ns-btn"
+					title="Legt eine Kachel in Standardgröße auf einen freien Platz, Lage und Größe dann unten einstellen"
+					onClick={() => {
+						onChange(addRoom(rooms, freeRect(rooms)));
+						setSelected({ room: rooms.length, rect: 0 });
+						setTool('select');
+					}}
+				>
+					＋ Kachel anlegen
+				</button>
+				<button
+					type="button"
 					className={`ns-btn${tool === 'room' ? ' on' : ''}`}
+					aria-pressed={tool === 'room'}
+					title="Neue Kachel mit der Maus aufziehen"
 					onClick={() => setTool(tool === 'room' ? 'select' : 'room')}
 				>
-					▭ Neue Kachel
+					▭ Kachel zeichnen
 				</button>
 				<button
 					type="button"
 					className={`ns-btn${tool === 'part' ? ' on' : ''}`}
+					aria-pressed={tool === 'part'}
 					disabled={!selected}
 					title="Fügt der gewählten Kachel ein weiteres Rechteck hinzu (L-Form)"
 					onClick={() => setTool(tool === 'part' ? 'select' : 'part')}

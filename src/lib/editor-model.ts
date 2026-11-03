@@ -382,3 +382,28 @@ export function snapMove(rect: Rect, others: Rect[], threshold = MAGNET): Rect {
 		rect[3],
 	]);
 }
+
+/** size of a tile made without drawing it */
+export const DEFAULT_RECT_SIZE: [number, number] = [100, 64];
+
+/**
+ * A free place for a new tile, the first one from the top left that overlaps nothing.
+ * Without free room it lies on the top left corner.
+ *
+ * @param rooms existing rooms
+ * @param size width and height
+ */
+export function freeRect(rooms: RoomConfig[], size: [number, number] = DEFAULT_RECT_SIZE): Rect {
+	const [w, h] = size;
+	const taken = rooms.flatMap(room => room.rects);
+	const overlaps = (x: number, y: number): boolean =>
+		taken.some(([rx, ry, rw, rh]) => x < rx + rw && x + w > rx && y < ry + rh && y + h > ry);
+	for (let y = 0; y + h <= PLAN_HEIGHT; y += GRID) {
+		for (let x = 0; x + w <= PLAN_WIDTH; x += GRID) {
+			if (!overlaps(x, y)) {
+				return [x, y, w, h];
+			}
+		}
+	}
+	return [0, 0, w, h];
+}

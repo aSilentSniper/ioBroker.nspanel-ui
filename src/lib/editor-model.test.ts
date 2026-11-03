@@ -7,6 +7,7 @@ import {
 	clampRect,
 	deleteRect,
 	findRectAt,
+	freeRect,
 	handlePositions,
 	moveRect,
 	patchRoom,
@@ -86,6 +87,11 @@ describe('editor-model', () => {
 		expect(added[2].name).to.equal('RAUM 3');
 		expect(ROOMS).to.have.length(2);
 		expect(addRect(ROOMS, 0, [1, 2, 3, 4])[0].rects).to.have.length(2);
+	});
+
+	it('finds a free place for a new tile', () => {
+		expect(freeRect([])).to.deep.equal([0, 0, 100, 64]);
+		expect(freeRect(ROOMS)).to.deep.equal([172, 0, 100, 64]);
 	});
 
 	it('changes and deletes rectangles', () => {
