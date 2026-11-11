@@ -1377,3 +1377,15 @@ html {
 	text-transform: none;
 	letter-spacing: 0;
 }
+.ns .ns-setup li.skip {
+	color: var(--muted);
+}
+.ns .ns-setup li .ns-btn {
+	margin-top: var(--space-2);
+}
+
+/* own tab in the ioBroker menu: there is nothing to close, only "Speichern" stays */
+.ns-in-tab .MuiToolbar-root [aria-label='Save and close'],
+.ns-in-tab .MuiToolbar-root [aria-label='Close'] {
+	display: none !important;
+}

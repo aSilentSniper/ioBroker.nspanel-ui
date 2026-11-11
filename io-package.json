@@ -63,7 +63,25 @@
 		"connectionType": "local",
 		"dataSource": "push",
 		"adminUI": {
-			"config": "materialize"
+			"config": "materialize",
+			"tab": "materialize"
+		},
+		"adminTab": {
+			"name": {
+				"en": "NSPanel",
+				"de": "NSPanel",
+				"ru": "NSPanel",
+				"pt": "NSPanel",
+				"nl": "NSPanel",
+				"fr": "NSPanel",
+				"it": "NSPanel",
+				"es": "NSPanel",
+				"pl": "NSPanel",
+				"uk": "NSPanel",
+				"zh-cn": "NSPanel"
+			},
+			"icon": "nspanel-ui.svg",
+			"singleton": true
 		},
 		"eraseOnUpload": true,
 		"dependencies": [

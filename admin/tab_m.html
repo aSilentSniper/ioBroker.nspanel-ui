@@ -1,0 +1,41 @@
+<html lang="de">
+	<head>
+		<title>NSPanel UI</title>
+		<meta
+			name="viewport"
+			content="width=device-width, initial-scale=1"
+		/>
+
+		<!-- Load ioBroker scripts and styles-->
+		<link
+			rel="stylesheet"
+			type="text/css"
+			href="../../css/adapter.css"
+		/>
+		<script
+			type="text/javascript"
+			src="../../socket.io/socket.io.js"
+		></script>
+
+		<!-- Load our own files -->
+		<link
+			rel="stylesheet"
+			type="text/css"
+			href="style.css"
+		/>
+	</head>
+
+	<body class="ns-in-tab">
+		<!-- this is where the React components are loaded into -->
+		<div
+			class="m adapter-container"
+			id="root"
+		></div>
+
+		<!-- load compiled React scripts -->
+		<script
+			type="text/javascript"
+			src="build/index.js"
+		></script>
+	</body>
+</html>

@@ -2,6 +2,7 @@ import { expect } from 'chai';
 import {
 	adapterStatus,
 	setupSteps,
+	stillConfirmed,
 	updateAction,
 	buttonRelay,
 	deviceTopics,
@@ -159,28 +160,39 @@ describe('device', () => {
 	describe('setupSteps', () => {
 		const states = (steps: { state: string }[]): string[] => steps.map(step => step.state);
 		it('waits while nothing was read', () => {
-			expect(states(setupSteps(undefined, null, [{ name: 'Flur', online: undefined }]))).to.deep.equal([
-				'wait',
-				'wait',
-				'wait',
-			]);
+			expect(
+				states(setupSteps(undefined, null, [{ id: 'flur', name: 'Flur', online: undefined }])),
+			).to.deep.equal(['wait', 'wait', 'wait']);
 		});
 		it('says what to do with a missing step', () => {
-			const steps = setupSteps(true, false, [{ name: 'Flur', online: false }]);
+			const steps = setupSteps(true, false, [{ id: 'flur', name: 'Flur', online: false }]);
 			expect(states(steps)).to.deep.equal(['ok', 'bad', 'wait']);
 			expect(steps[1].todo).to.include('URL');
 			expect(steps[0].todo).to.equal(undefined);
 		});
 		it('checks every panel once the broker is there', () => {
 			const steps = setupSteps(true, true, [
-				{ name: 'Flur', online: true },
-				{ name: 'Bad', online: false },
+				{ id: 'flur', name: 'Flur', online: true },
+				{ id: 'bad', name: 'Bad', online: false },
 			]);
 			expect(states(steps)).to.deep.equal(['ok', 'ok', 'ok', 'bad']);
 			expect(steps[3].text).to.equal('Panel „Bad“ meldet sich');
 		});
+		it('lets a missing panel be confirmed as offline on purpose', () => {
+			const steps = setupSteps(true, true, [
+				{ id: 'flur', name: 'Flur', online: true },
+				{ id: 'sim', name: 'SIM', online: false, confirmed: true },
+			]);
+			expect(states(steps)).to.deep.equal(['ok', 'ok', 'ok', 'skip']);
+			expect(steps[3].panel).to.equal('sim');
+			expect(steps[3].todo).to.equal(undefined);
+		});
+		it('ends a confirmation once the panel is online again', () => {
+			expect(stillConfirmed(['sim', 'flur'], { flur: true, sim: false })).to.deep.equal(['sim']);
+			expect(stillConfirmed(['sim'], {})).to.deep.equal(['sim']);
+		});
 		it('does not blame the broker when the adapter is stopped', () => {
-			expect(states(setupSteps(false, null, [{ name: 'Flur', online: false }]))).to.deep.equal([
+			expect(states(setupSteps(false, null, [{ id: 'flur', name: 'Flur', online: false }]))).to.deep.equal([
 				'bad',
 				'wait',
 				'wait',

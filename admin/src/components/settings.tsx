@@ -25,7 +25,7 @@ import {
 	type PanelGroup,
 	unsavedSections,
 } from '../../../src/lib/panelconfig';
-import { adapterStatus, setupSteps } from '../../../src/lib/device';
+import { adapterStatus, setupSteps, stillConfirmed } from '../../../src/lib/device';
 import { DEFAULT_THEME, normalizeAccent, onAccentColor } from '../../../src/lib/protocol';
 import { isPin } from '../../../src/lib/pinpage';
 import { mqttUrlProblem } from '../../../src/lib/input';
@@ -184,10 +184,39 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 	const [running, setRunning] = useState<boolean | null | undefined>(undefined);
 	const [online, setOnline] = useState<Record<string, boolean>>({});
 	const panelIds = panels.map(panel => panel.id).join();
+	// panels confirmed as offline on purpose, kept in this browser until they come online again
+	const confirmKey = `${props.adapterName}.${props.instance}.offlineOk`;
+	const [confirmed, setConfirmed] = useState<string[]>(() => {
+		try {
+			const list: unknown = JSON.parse(window.localStorage.getItem(confirmKey) ?? '[]');
+			return Array.isArray(list) ? list.filter((id): id is string => typeof id === 'string') : [];
+		} catch {
+			return [];
+		}
+	});
+	const keepConfirmed = (next: string[]): void => {
+		setConfirmed(next);
+		try {
+			window.localStorage.setItem(confirmKey, JSON.stringify(next));
+		} catch {
+			// no storage: the confirmation lasts until the admin is closed
+		}
+	};
+	useEffect(() => {
+		const next = stillConfirmed(confirmed, online);
+		if (next.length !== confirmed.length) {
+			keepConfirmed(next);
+		}
+	}, [online]);
 	const steps = setupSteps(
 		running,
 		connected,
-		panels.map(panel => ({ name: panel.name || panel.id, online: online[panel.id] })),
+		panels.map(panel => ({
+			id: panel.id,
+			name: panel.name || panel.id,
+			online: online[panel.id],
+			confirmed: confirmed.includes(panel.id),
+		})),
 	);
 	const setupMissing = steps.some(step => step.state === 'bad');
 	// first start or something is missing: open on "Verbindung" with the checklist, once
@@ -333,7 +362,13 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 								className={step.state}
 							>
 								<span aria-hidden="true">
-									{step.state === 'ok' ? '✓' : step.state === 'bad' ? '✕' : '…'}
+									{step.state === 'ok'
+										? '✓'
+										: step.state === 'bad'
+											? '✕'
+											: step.state === 'skip'
+												? '–'
+												: '…'}
 								</span>
 								<span>
 									{step.text}
@@ -342,9 +377,21 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 											? ': erledigt'
 											: step.state === 'bad'
 												? ': fehlt'
-												: ': offen'}
+												: step.state === 'skip'
+													? ': gewollt offline'
+													: ': offen'}
 									</span>
 									{step.todo && <small>{step.todo}</small>}
+									{step.state === 'skip' && <small>Als gewollt offline bestätigt.</small>}
+									{step.state === 'bad' && step.panel && (
+										<button
+											type="button"
+											className="ns-btn"
+											onClick={() => keepConfirmed([...confirmed, step.panel!])}
+										>
+											Ist gewollt offline
+										</button>
+									)}
 								</span>
 							</li>
 						))}

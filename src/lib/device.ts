@@ -123,10 +123,12 @@ export function adapterStatus(
 export interface SetupStep {
 	/** what is checked */
 	text: string;
-	/** done, missing, or not known yet */
-	state: 'ok' | 'bad' | 'wait';
+	/** done, missing, not known yet, or missing on purpose (confirmed by the user) */
+	state: 'ok' | 'bad' | 'wait' | 'skip';
 	/** what to do while it is missing */
 	todo?: string;
+	/** id of the panel, a missing panel can be confirmed as offline on purpose */
+	panel?: string;
 }
 
 /**
@@ -134,12 +136,13 @@ export interface SetupStep {
  *
  * @param alive the adapter runs, undefined until it was read, null when reading failed
  * @param connected the adapter reaches the broker, null when unknown
- * @param panels name and online state of each panel, undefined until it was read
+ * @param panels id, name and online state of each panel (undefined until it was read), and whether it is
+ * confirmed to be offline on purpose
  */
 export function setupSteps(
 	alive: boolean | null | undefined,
 	connected: boolean | null,
-	panels: { name: string; online: boolean | undefined }[],
+	panels: { id: string; name: string; online: boolean | undefined; confirmed?: boolean }[],
 ): SetupStep[] {
 	const known = (value: boolean | null | undefined): SetupStep['state'] =>
 		value === true ? 'ok' : value === false ? 'bad' : 'wait';
@@ -155,13 +158,31 @@ export function setupSteps(
 			state: running ? known(connected) : 'wait',
 			todo: 'URL, Benutzer und Passwort unten prüfen und speichern. Der Adapter verbindet sich dann neu.',
 		},
-		...panels.map(panel => ({
-			text: `Panel „${panel.name}“ meldet sich`,
-			state: running && connected ? known(panel.online) : ('wait' as const),
-			todo: 'Unter Panels das Tasmota-Topic prüfen. Tasmota muss mit demselben Broker verbunden sein.',
-		})),
+		...panels.map(panel => {
+			const state = running && connected ? known(panel.online) : 'wait';
+			return {
+				text: `Panel „${panel.name}“ meldet sich`,
+				state: state === 'bad' && panel.confirmed ? ('skip' as const) : state,
+				todo: 'Unter Panels das Tasmota-Topic prüfen. Tasmota muss mit demselben Broker verbunden sein.',
+				panel: panel.id,
+			};
+		}),
 	];
-	return steps.map(step => (step.state === 'bad' ? step : { text: step.text, state: step.state }));
+	return steps.map(step =>
+		step.state === 'bad'
+			? step
+			: { text: step.text, state: step.state, ...(step.panel ? { panel: step.panel } : {}) },
+	);
+}
+
+/**
+ * Panels confirmed to be offline on purpose, without those that came online again: their confirmation ends.
+ *
+ * @param confirmed ids confirmed so far
+ * @param online online state by panel id
+ */
+export function stillConfirmed(confirmed: string[], online: Record<string, boolean>): string[] {
+	return confirmed.filter(id => online[id] !== true);
 }
 
 const BUTTON_ACTIONS: Record<string, string> = {
