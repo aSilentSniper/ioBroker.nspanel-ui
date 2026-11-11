@@ -58,6 +58,18 @@ class App extends GenericApp {
 		// executed when connection is ready
 	}
 
+	/**
+	 * Settings as last saved, readable. GenericApp keeps the saved ones with encrypted secrets, so every
+	 * password would count as changed; this copy is taken from what the admin showed when saving worked.
+	 */
+	private savedPlain: Record<string, any> | undefined;
+
+	componentDidUpdate(_props: unknown, previous: { changed?: boolean }): void {
+		if (previous.changed && !this.state.changed) {
+			this.savedPlain = JSON.parse(JSON.stringify(this.state.native));
+		}
+	}
+
 	render(): React.JSX.Element {
 		if (!this.state.loaded) {
 			return super.render();
@@ -69,7 +81,8 @@ class App extends GenericApp {
 			<div className="App">
 				<Settings
 					native={this.state.native}
-					saved={this.savedNative}
+					// nothing unsaved while ioBroker says so; otherwise compare with the readable saved settings
+					saved={this.state.changed ? (this.savedPlain ?? this.savedNative) : this.state.native}
 					onChange={(attr, value) => this.updateNativeValue(attr, value)}
 					onChangeMany={entries => this.updateMany(entries)}
 					socket={this.socket}
