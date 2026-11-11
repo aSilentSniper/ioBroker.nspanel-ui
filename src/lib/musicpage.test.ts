@@ -109,6 +109,9 @@ describe('music page', () => {
 		expect(musicTapAt(page, 210, 270)).to.deep.equal({ kind: 'select', player: 2 });
 		expect(musicTapAt(page, 370, 270)).to.deep.equal({ kind: 'command', command: 'quieter' });
 		expect(musicTapAt(page, 440, 270)).to.deep.equal({ kind: 'command', command: 'louder' });
+		// the volume buttons are drawn 36 wide but hit 50 wide
+		expect(musicTapAt(page, 353, 270)).to.deep.equal({ kind: 'command', command: 'quieter' });
+		expect(musicTapAt(page, 459, 270)).to.deep.equal({ kind: 'command', command: 'louder' });
 		expect(musicTapAt(page, 200, 120)).to.equal(undefined);
 	});
 

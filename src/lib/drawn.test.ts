@@ -66,6 +66,14 @@ describe('drawing', () => {
 		]);
 	});
 
+	it('gives small buttons a hit area of 44 x 44 pixels', () => {
+		const canvas = new Canvas(THEME);
+		canvas.button(100, 100, 68, 38, 'AN', 'switch');
+		const page = canvas.build('t');
+		expect(page.hits[0].rect).to.deep.equal([100, 97, 68, 44]);
+		expect(drawnTapAt(page, 130, 98)?.action).to.equal('switch');
+	});
+
 	it('keeps parts apart, so a change redraws only its part', () => {
 		const canvas = new Canvas(THEME);
 		canvas.fill(0, 0, 1, 1, 1).part().fill(0, 0, 2, 2, 2);

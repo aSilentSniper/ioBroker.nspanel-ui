@@ -70,14 +70,17 @@ const LETTER_WIDTHS: [string, number][] = [
 	['W', 16],
 ];
 
-/** badge colors by product, see the design: regional red, S-Bahn green */
+/**
+ * Badge colors by product, see the design: regional red, S-Bahn green. The HMI writes the line in light letters,
+ * so every color keeps at least 4.5:1 against them (tram: amber darkened from #D97706).
+ */
 const COLORS: [RegExp, string][] = [
 	[/^(S\d*|suburban)\b/i, '#00764A'],
 	[/^(RE|RB|IRE|RS|regional|regionalExpress)/i, '#C8102E'],
 	[/^(U\d*|subway)\b/i, '#0067B1'],
 	[/^(ICE|IC|EC|TGV|nationalExpress|national)/i, '#5A6270'],
 	[/^(bus|BUS)/i, '#7B2D8E'],
-	[/^(tram|STR|str)/i, '#D97706'],
+	[/^(tram|STR|str)/i, '#B45309'],
 ];
 
 /**

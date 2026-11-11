@@ -529,7 +529,7 @@ export default function DrawnEditor(props: Props): React.JSX.Element {
 					<PreviewFrame>
 						<DrawnPreview page={shownPage(page, accent)} />
 					</PreviewFrame>
-					<p className="ns-hint">Vorschau in Originalgröße mit Beispielwerten.</p>
+					<p className="ns-hint">Vorschau des Panels, vergrößert, mit Beispielwerten.</p>
 				</div>
 				<div className="ns-props">
 					{page.type === 'climate' && <ClimateFields {...props} />}

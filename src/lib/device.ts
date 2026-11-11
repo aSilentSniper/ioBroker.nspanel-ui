@@ -98,6 +98,29 @@ export function updateAction(state: {
 }
 
 /**
+ * Gesture a button reacts to: with immediate buttons Tasmota reports only single presses.
+ *
+ * @param gesture gesture from the settings
+ * @param immediate the buttons act at once
+ */
+export function buttonGesture(gesture: string | undefined, immediate: boolean | undefined): string {
+	return immediate ? 'single' : gesture || 'single';
+}
+
+/**
+ * Tasmota command for immediate buttons. Without it Tasmota waits about half a second for a second press.
+ *
+ * @param topic Tasmota topic
+ * @param immediate the buttons act at once
+ */
+export function immediateButtonsCommand(
+	topic: string,
+	immediate: boolean | undefined,
+): { topic: string; payload: string } {
+	return { topic: `cmnd/${topic}/SetOption13`, payload: immediate ? '1' : '0' };
+}
+
+/**
  * Status in the head of the settings.
  *
  * @param alive the adapter runs, undefined until it was read, null when reading failed

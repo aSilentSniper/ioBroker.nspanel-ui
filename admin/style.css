@@ -1102,6 +1102,25 @@ html {
 	font-family: 'NSPanel MDI';
 	src: url('nspanel-mdi.ttf') format('truetype');
 }
+/* fonts of the panel (SIL Open Font License, see admin/fonts): previews look like the display without a local install */
+@font-face {
+	font-family: Manrope;
+	font-weight: 200 800;
+	font-display: swap;
+	src: url('fonts/manrope.woff2') format('woff2');
+}
+@font-face {
+	font-family: 'Barlow Condensed';
+	font-weight: 700;
+	font-display: swap;
+	src: url('fonts/barlow-condensed-700.woff2') format('woff2');
+}
+@font-face {
+	font-family: 'Barlow Condensed';
+	font-weight: 800;
+	font-display: swap;
+	src: url('fonts/barlow-condensed-800.woff2') format('woff2');
+}
 .ns-mdi {
 	font-family: 'NSPanel MDI';
 	font-style: normal;

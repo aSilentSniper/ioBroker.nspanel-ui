@@ -32,11 +32,10 @@ export const TILE_W = 142;
 export const TILE_H = 116;
 export const TILE_GAP = 7;
 const COLUMNS = 3;
-/** size and position of the two buttons inside a tile (up/down, minus/plus) */
+/** top of the two buttons inside a tile (up/down, minus/plus; the HMI draws them 57 x 28 at x 11 and 74) */
 const BUTTON_Y = 80;
-const BUTTON_W = 57;
-const BUTTON_H = 28;
-const BUTTON_X = [11, 74];
+/** a button hits from this far above it, so the area is at least 44 pixels high */
+const BUTTON_REACH = 16;
 /** touch area of the back arrow */
 const BACK: Rect = [0, 0, 76, 60];
 
@@ -543,13 +542,12 @@ export function roomTapAt(tiles: PageTile[], x: number, y: number): RoomTap | un
 			continue;
 		}
 		if (tile.buttons > 0) {
-			for (let b = 0; b < 2; b++) {
-				// buttons get a little extra room, fingers are bigger than 57 x 28 pixels
-				if (inside([tx + BUTTON_X[b] - 4, ty + BUTTON_Y - 8, BUTTON_W + 8, BUTTON_H + 12], x, y)) {
-					return { kind: 'tile', slot, part: b === 0 ? 'first' : 'second' };
-				}
+			// the buttons are 57 x 28 pixels: each hits in its half of the tile, from just above it to the bottom
+			const top = ty + BUTTON_Y - BUTTON_REACH;
+			if (y < top) {
+				return undefined;
 			}
-			return undefined;
+			return { kind: 'tile', slot, part: x < tx + TILE_W / 2 ? 'first' : 'second' };
 		}
 		return { kind: 'tile', slot, part: 'body' };
 	}

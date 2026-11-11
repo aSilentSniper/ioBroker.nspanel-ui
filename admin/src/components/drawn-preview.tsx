@@ -1,6 +1,7 @@
 import React from 'react';
 import { DEFAULT_THEME } from '../../../src/lib/protocol';
 import { FONT, rgb565ToHex, type DrawnPage } from '../../../src/lib/draw';
+import PanelHeader from './panel-header';
 
 /** size of the fonts of the panel */
 const FONT_SIZE: Record<number, number> = { 0: 24, 1: 32, 2: 96, 3: 48, 4: 22, 5: 17, 6: 24, 7: 28, 8: 28 };
@@ -86,45 +87,10 @@ export default function DrawnPreview(props: { page: DrawnPage }): React.JSX.Elem
 			aria-label={`Vorschau ${page.title}`}
 			style={{ background: DEFAULT_THEME.bg, display: 'block', userSelect: 'none' }}
 		>
-			<rect
-				x={16}
-				y={14}
-				width={44}
-				height={36}
-				rx={12}
-				fill={DEFAULT_THEME.tile}
+			<PanelHeader
+				title={page.title}
+				chip={page.chip}
 			/>
-			<path
-				d="M42 24l-8 8 8 8"
-				stroke={DEFAULT_THEME.muted}
-				strokeWidth={2.4}
-				fill="none"
-				strokeLinecap="round"
-			/>
-			<text
-				x={70}
-				y={42}
-				fontSize={30}
-				fontWeight={800}
-				fontFamily="'Barlow Condensed', sans-serif"
-				letterSpacing={1}
-				fill={DEFAULT_THEME.text}
-			>
-				{page.title}
-			</text>
-			{page.chip && (
-				<text
-					x={456}
-					y={38}
-					fontSize={14}
-					fontWeight={700}
-					fontFamily="Manrope, sans-serif"
-					textAnchor="end"
-					fill={DEFAULT_THEME.muted}
-				>
-					{page.chip}
-				</text>
-			)}
 			{page.groups.flat().map((message, i) => shape(message, i))}
 		</svg>
 	);

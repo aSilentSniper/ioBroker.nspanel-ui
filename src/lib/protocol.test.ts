@@ -6,6 +6,9 @@ import {
 	nextBatch,
 	normalizeAccent,
 	onAccentColor,
+	contrastRatio,
+	DEFAULT_THEME,
+	MIN_TEXT_CONTRAST,
 	pageMessage,
 	parseEvent,
 	parseResult,
@@ -24,6 +27,14 @@ describe('protocol', () => {
 	it('builds the theme line: accent and the color on it', () => {
 		expect(themeMessage()).to.equal('theme~64325~4226');
 		expect(themeMessage('#0000FF')).to.equal(`theme~31~${hexToRgb565('#F2F3F5')}`);
+	});
+
+	it('measures the contrast of two colors', () => {
+		expect(contrastRatio('#000000', '#FFFFFF')).to.be.closeTo(21, 0.01);
+		expect(contrastRatio('#FFFFFF', '#000000')).to.be.closeTo(21, 0.01);
+		// accents as text on the tile: violet is too weak, orange is fine
+		expect(contrastRatio('#8B5CF6', DEFAULT_THEME.tile)).to.be.below(MIN_TEXT_CONTRAST);
+		expect(contrastRatio('#FF6B2C', DEFAULT_THEME.tile)).to.be.above(MIN_TEXT_CONTRAST);
 	});
 
 	it('chooses dark or light on the accent color', () => {

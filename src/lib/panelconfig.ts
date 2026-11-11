@@ -63,6 +63,8 @@ export interface PanelEntry {
 	/** foreign state a button toggles, empty = none */
 	button1State: string;
 	button2State: string;
+	/** the buttons act at once (Tasmota SetOption13): no waiting for a second press, only single presses */
+	buttonsImmediate?: boolean;
 	/** added to the temperature sensor of the panel, it sits behind the display and reads high */
 	tempOffset?: number;
 	/** own settings by area; an area that is missing uses the shared settings */

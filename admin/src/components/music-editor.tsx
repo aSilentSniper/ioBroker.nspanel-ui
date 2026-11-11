@@ -21,6 +21,7 @@ import IdField from './id-field';
 import NumberField from './number-field';
 import PreviewFrame from './preview-frame';
 import TextField from './text-field';
+import PanelHeader from './panel-header';
 
 interface Props {
 	page: PageConfig;
@@ -77,15 +78,7 @@ export function MusicPreview(props: { page: MusicPage; selected: number }): Reac
 			viewBox="0 0 480 320"
 			style={{ background: C.bg, fontFamily: 'Manrope, sans-serif' }}
 		>
-			<text
-				x={74}
-				y={42}
-				fontSize={26}
-				fontWeight={800}
-				fill={C.text}
-			>
-				{page.title}
-			</text>
+			<PanelHeader title={page.title} />
 			<text
 				x={20}
 				y={100}
@@ -326,8 +319,8 @@ export default function MusicEditor(props: Props): React.JSX.Element {
 						/>
 					</PreviewFrame>
 					<p className="ns-hint">
-						Vorschau in Originalgröße mit Beispielwerten. Ab zwei Playern gibt es den Knopf ALLE, er steuert
-						alle zusammen.
+						Vorschau des Panels, vergrößert, mit Beispielwerten. Ab zwei Playern gibt es den Knopf ALLE, er
+						steuert alle zusammen.
 					</p>
 				</div>
 				<div className="ns-props">

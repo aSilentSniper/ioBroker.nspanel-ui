@@ -1,6 +1,8 @@
 import { expect } from 'chai';
 import {
 	adapterStatus,
+	buttonGesture,
+	immediateButtonsCommand,
 	setupSteps,
 	stillConfirmed,
 	updateAction,
@@ -197,6 +199,24 @@ describe('device', () => {
 				'wait',
 				'wait',
 			]);
+		});
+	});
+
+	describe('immediate buttons', () => {
+		it('react only to single presses', () => {
+			expect(buttonGesture('double', true)).to.equal('single');
+			expect(buttonGesture('double', false)).to.equal('double');
+			expect(buttonGesture('', undefined)).to.equal('single');
+		});
+		it('switch Tasmota between waiting and acting at once', () => {
+			expect(immediateButtonsCommand('flur', true)).to.deep.equal({
+				topic: 'cmnd/flur/SetOption13',
+				payload: '1',
+			});
+			expect(immediateButtonsCommand('flur', undefined)).to.deep.equal({
+				topic: 'cmnd/flur/SetOption13',
+				payload: '0',
+			});
 		});
 	});
 });

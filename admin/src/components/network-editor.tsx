@@ -7,6 +7,7 @@ import IdField from './id-field';
 import PreviewFrame from './preview-frame';
 import NumberField from './number-field';
 import PasswordField from './password-field';
+import PanelHeader from './panel-header';
 
 interface Props {
 	page: PageConfig;
@@ -40,15 +41,7 @@ export function NetworkPreview(props: { page: NetworkPage }): React.JSX.Element 
 			viewBox="0 0 480 320"
 			style={{ background: C.bg, fontFamily: 'Manrope, sans-serif' }}
 		>
-			<text
-				x={74}
-				y={42}
-				fontSize={26}
-				fontWeight={800}
-				fill={C.text}
-			>
-				{page.title}
-			</text>
+			<PanelHeader title={page.title} />
 			<rect
 				x={LEFT}
 				y={64}
@@ -247,7 +240,7 @@ export default function NetworkEditor(props: Props): React.JSX.Element {
 						<NetworkPreview page={shown} />
 					</PreviewFrame>
 					<p className="ns-hint">
-						Vorschau in Originalgröße mit Beispielwerten. Ohne Datenpunkt bleibt der Platz leer, ohne
+						Vorschau des Panels, vergrößert, mit Beispielwerten. Ohne Datenpunkt bleibt der Platz leer, ohne
 						Netzwerkname entfällt der QR-Code und die Werte nutzen die volle Breite.
 					</p>
 				</div>

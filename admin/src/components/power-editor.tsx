@@ -9,6 +9,7 @@ import IdField from './id-field';
 import NumberField from './number-field';
 import PreviewFrame from './preview-frame';
 import TextField from './text-field';
+import PanelHeader from './panel-header';
 
 interface Props {
 	page: PageConfig;
@@ -291,32 +292,7 @@ function BoxesPreview(props: {
 			aria-label={`Vorschau ${page.title}`}
 			style={{ background: C.bg, display: 'block', fontFamily: 'Manrope, sans-serif', userSelect: 'none' }}
 		>
-			<rect
-				x={16}
-				y={14}
-				width={44}
-				height={36}
-				rx={12}
-				fill={C.tile}
-			/>
-			<path
-				d="M41 25 L34 32 L41 39"
-				fill="none"
-				stroke={C.muted}
-				strokeWidth={2.4}
-				strokeLinecap="round"
-				strokeLinejoin="round"
-			/>
-			<text
-				x={70}
-				y={42}
-				fontSize={30}
-				fontWeight={800}
-				fill={C.text}
-				letterSpacing={1}
-			>
-				{page.title}
-			</text>
+			<PanelHeader title={page.title} />
 			{page.chip && (
 				<g
 					style={{ cursor: 'pointer' }}

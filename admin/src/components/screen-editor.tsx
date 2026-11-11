@@ -14,6 +14,7 @@ import IdField from './id-field';
 import PreviewFrame from './preview-frame';
 import Switch from './switch';
 import TextField from './text-field';
+import PanelHeader from './panel-header';
 
 interface Props {
 	page: PageConfig;
@@ -44,27 +45,10 @@ export function ScreenPreview(props: { page: ScreenPage }): React.JSX.Element {
 			viewBox="0 0 480 320"
 			style={{ background: C.bg, fontFamily: 'Manrope, sans-serif' }}
 		>
-			<text
-				x={74}
-				y={42}
-				fontSize={26}
-				fontWeight={800}
-				fill={C.text}
-			>
-				{page.title}
-			</text>
-			{page.chip && (
-				<text
-					x={456}
-					y={38}
-					fontSize={13}
-					fontWeight={700}
-					fill={C.muted}
-					textAnchor="end"
-				>
-					{page.chip}
-				</text>
-			)}
+			<PanelHeader
+				title={page.title}
+				chip={page.chip}
+			/>
 			<rect
 				x={20}
 				y={64}
@@ -229,7 +213,9 @@ export default function ScreenEditor(props: Props): React.JSX.Element {
 					<PreviewFrame>
 						<ScreenPreview page={shown} />
 					</PreviewFrame>
-					<p className="ns-hint">Vorschau in Originalgröße. Knöpfe ohne Datenpunkt fehlen auf dem Panel.</p>
+					<p className="ns-hint">
+						Vorschau des Panels, vergrößert. Knöpfe ohne Datenpunkt fehlen auf dem Panel.
+					</p>
 				</div>
 				<div className="ns-props">
 					<h3>Leinwand</h3>

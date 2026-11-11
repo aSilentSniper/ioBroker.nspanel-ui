@@ -1,6 +1,8 @@
 /* eslint-disable jsdoc/require-jsdoc -- self-explanatory types */
 import {
+	buttonGesture,
 	buttonRelay,
+	immediateButtonsCommand,
 	buzzerCommand,
 	DEVICE_COUNT,
 	UPDATE_DONE,
@@ -328,6 +330,9 @@ export class PanelRuntime {
 		await this.requestStatus();
 		// the buzzer of the panel needs a frequency; Tasmota keeps this, sending it again changes nothing
 		await this.sendOnce(`cmnd/${this.entry.topic}/SetOption111`, '1');
+		// buttons at once or with multi-press; Tasmota keeps it, so it is set on every start
+		const immediate = immediateButtonsCommand(this.entry.topic, this.entry.buttonsImmediate);
+		await this.sendOnce(immediate.topic, immediate.payload);
 	}
 
 	private servicePage(page: PageConfig): ServicePage {
@@ -1041,7 +1046,10 @@ export class PanelRuntime {
 			}
 			this.adapter.log.debug(`${entry.name}: button ${event.index}: ${event.action}`);
 			await this.adapter.setStateAsync(`${this.path}.button${event.index}`, event.action, true);
-			const gesture = event.index === 1 ? entry.button1Gesture : entry.button2Gesture;
+			const gesture = buttonGesture(
+				event.index === 1 ? entry.button1Gesture : entry.button2Gesture,
+				entry.buttonsImmediate,
+			);
 			// coupled to a relay in the settings: switch it
 			const relay = buttonRelay(
 				event.index === 1 ? entry.button1Target : entry.button2Target,
@@ -1054,7 +1062,7 @@ export class PanelRuntime {
 			}
 			// and/or toggle any other datapoint
 			const target = event.index === 1 ? entry.button1State : entry.button2State;
-			if (target && (gesture || 'single') === event.action) {
+			if (target && gesture === event.action) {
 				await this.toggleState(target);
 			}
 		}

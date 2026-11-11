@@ -21,6 +21,8 @@ export const ALIGN = { left: 0, center: 1, right: 2 } as const;
 
 /** design coordinates of the safe area below the header */
 export const AREA = { left: 20, top: 64, width: 440, bottom: 304 } as const;
+/** smallest area a finger hits reliably, in pixels */
+export const MIN_TARGET = 44;
 const HEADER_BOTTOM = 60;
 const BACK_WIDTH = 76;
 
@@ -228,7 +230,10 @@ export class Canvas {
 			bg: color,
 			align: ALIGN.center,
 		});
-		return this.hit(x, y, w, h, action);
+		// fingers need 44 x 44 pixels: smaller buttons hit a little beyond their edge
+		const growX = Math.max(0, MIN_TARGET - w);
+		const growY = Math.max(0, MIN_TARGET - h);
+		return this.hit(x - Math.floor(growX / 2), y - Math.floor(growY / 2), w + growX, h + growY, action);
 	}
 
 	/**

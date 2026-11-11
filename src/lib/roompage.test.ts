@@ -88,6 +88,10 @@ describe('room page', () => {
 		expect(roomTapAt(page.tiles, x + 30, y + 90)).to.deep.equal({ kind: 'tile', slot: 1, part: 'first' });
 		expect(roomTapAt(page.tiles, x + 100, y + 90)).to.deep.equal({ kind: 'tile', slot: 1, part: 'second' });
 		expect(roomTapAt(page.tiles, x + 60, y + 40)).to.equal(undefined);
+		// buttons hit in their half of the tile, from 16 pixels above them to the bottom: at least 44 high
+		expect(roomTapAt(page.tiles, x + 5, y + 65)).to.deep.equal({ kind: 'tile', slot: 1, part: 'first' });
+		expect(roomTapAt(page.tiles, x + 137, y + 115)).to.deep.equal({ kind: 'tile', slot: 1, part: 'second' });
+		expect(roomTapAt(page.tiles, x + 70, y + 63)).to.equal(undefined);
 		expect(roomTapAt(page.tiles, tileRect(2)[0] + 10, 100)).to.equal(undefined);
 	});
 

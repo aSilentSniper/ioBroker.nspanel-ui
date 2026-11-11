@@ -64,6 +64,7 @@ import PreviewFrame from './preview-frame';
 import Switch from './switch';
 import TextField from './text-field';
 import Empty from './empty';
+import PanelHeader from './panel-header';
 
 interface Props {
 	pages: PageConfig[];
@@ -230,53 +231,10 @@ function DeparturesPreview(props: { page: DeparturesPage }): React.JSX.Element {
 			aria-label="Vorschau der Abfahrten"
 			style={{ background: C.bg, display: 'block', fontFamily: 'Manrope, sans-serif', userSelect: 'none' }}
 		>
-			<rect
-				x={16}
-				y={14}
-				width={44}
-				height={36}
-				rx={12}
-				fill={C.tile}
+			<PanelHeader
+				title={page.title}
+				chip={page.chip}
 			/>
-			<path
-				d="M42 24l-8 8 8 8"
-				stroke={C.muted}
-				strokeWidth={2.4}
-				fill="none"
-				strokeLinecap="round"
-			/>
-			<text
-				x={70}
-				y={42}
-				fontSize={30}
-				fontWeight={800}
-				fill={C.text}
-				letterSpacing={1}
-			>
-				{page.title}
-			</text>
-			{page.chip && (
-				<g>
-					<rect
-						x={338}
-						y={16}
-						width={126}
-						height={30}
-						rx={10}
-						fill={C.tile}
-					/>
-					<text
-						x={401}
-						y={37}
-						fontSize={14}
-						fontWeight={700}
-						fill={C.text}
-						textAnchor="middle"
-					>
-						{page.chip}
-					</text>
-				</g>
-			)}
 			{page.rows.map((row, i) => {
 				const y = DEP_TOP + i * DEP_STEP;
 				return (
@@ -385,49 +343,10 @@ function TrashPreview(props: { page: TrashPage }): React.JSX.Element {
 			aria-label="Vorschau der Müllseite"
 			style={{ background: C.bg, display: 'block', fontFamily: 'Manrope, sans-serif', userSelect: 'none' }}
 		>
-			<rect
-				x={16}
-				y={14}
-				width={44}
-				height={36}
-				rx={12}
-				fill={C.tile}
+			<PanelHeader
+				title={page.title}
+				chip={page.date}
 			/>
-			<path
-				d="M42 24l-8 8 8 8"
-				stroke={C.muted}
-				strokeWidth={2.4}
-				fill="none"
-				strokeLinecap="round"
-			/>
-			<text
-				x={70}
-				y={42}
-				fontSize={30}
-				fontWeight={800}
-				fill={C.text}
-				letterSpacing={1}
-			>
-				{page.title}
-			</text>
-			<rect
-				x={338}
-				y={16}
-				width={126}
-				height={30}
-				rx={10}
-				fill={C.tile}
-			/>
-			<text
-				x={401}
-				y={37}
-				fontSize={14}
-				fontWeight={700}
-				fill={C.text}
-				textAnchor="middle"
-			>
-				{page.date}
-			</text>
 			{card && (
 				<g>
 					<rect
@@ -814,8 +733,8 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 							<TrashPreview page={shown} />
 						</PreviewFrame>
 						<p className="ns-hint">
-							Vorschau in Originalgröße (480 × 320) mit Beispieldaten. Die große Karte erscheint, sobald
-							eine Abholung ansteht; sonst zeigt die Seite nur die Liste.
+							Vorschau des Panels, vergrößert, mit Beispieldaten. Die große Karte erscheint, sobald eine
+							Abholung ansteht; sonst zeigt die Seite nur die Liste.
 						</p>
 					</div>
 					<div className="ns-props">
@@ -910,8 +829,8 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 							<DeparturesPreview page={shown} />
 						</PreviewFrame>
 						<p className="ns-hint">
-							Vorschau in Originalgröße (480 × 320) mit Beispieldaten. Das „+3“ ist die Verspätung in
-							Minuten, eine ausfallende Fahrt ist durchgestrichen und mit „Fällt aus“ markiert.
+							Vorschau des Panels, vergrößert, mit Beispieldaten. Das „+3“ ist die Verspätung in Minuten,
+							eine ausfallende Fahrt ist durchgestrichen und mit „Fällt aus“ markiert.
 						</p>
 					</div>
 					<div className="ns-props">

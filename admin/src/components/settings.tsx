@@ -26,7 +26,13 @@ import {
 	unsavedSections,
 } from '../../../src/lib/panelconfig';
 import { adapterStatus, setupSteps, stillConfirmed } from '../../../src/lib/device';
-import { DEFAULT_THEME, normalizeAccent, onAccentColor } from '../../../src/lib/protocol';
+import {
+	contrastRatio,
+	DEFAULT_THEME,
+	MIN_TEXT_CONTRAST,
+	normalizeAccent,
+	onAccentColor,
+} from '../../../src/lib/protocol';
 import { isPin } from '../../../src/lib/pinpage';
 import { mqttUrlProblem } from '../../../src/lib/input';
 import { symbolGlyph } from '../../../src/lib/symbols';
@@ -562,6 +568,7 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 	);
 
 	const accent = normalizeAccent(native.accent);
+	const accentContrast = contrastRatio(accent, DEFAULT_THEME.tile);
 	const homeAfter = Number(native.homeAfter ?? editing.homeAfter ?? 0);
 	const saverAfter = Number(native.saverTimeout ?? 0);
 	const homeNever = homeAfter > 0 && saverAfter > 0 && homeAfter >= saverAfter;
@@ -601,6 +608,13 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 						Licht an
 					</span>
 				</div>
+				{accentContrast < MIN_TEXT_CONTRAST && (
+					<p className="ns-warn">
+						⚠ Als Schrift auf den Kacheln schwer lesbar ({accentContrast.toFixed(1).replace('.', ',')}:1,
+						empfohlen ab 4,5:1). Das betrifft Hinweise wie „Fällt aus“ oder Verspätungen. Eine hellere Farbe
+						ist am Panel besser zu lesen.
+					</p>
+				)}
 			</div>
 			<div className="ns-card">
 				<h2>Wenn niemand das Panel benutzt</h2>

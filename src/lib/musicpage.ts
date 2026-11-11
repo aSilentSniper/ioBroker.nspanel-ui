@@ -8,7 +8,8 @@ import type { StateValue } from './roompage';
 const LEFT = 20;
 const TRANSPORT = { top: 172, height: 62, prev: [20, 100], play: [128, 224], next: [360, 100] } as const;
 const CHIP = { top: 252, height: 44, step: 84, width: 78 };
-const VOLUME = { down: [356, 36], up: [424, 36] } as const;
+/** where the volume buttons hit: wider than the drawn 36 pixels, at least 44 for a finger */
+const VOLUME = { down: [352, 50], up: [410, 50] } as const;
 const HEADER_BOTTOM = 60;
 const BACK_WIDTH = 76;
 const VOLUME_STEP = 5;

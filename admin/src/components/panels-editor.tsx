@@ -6,6 +6,7 @@ import { updateAction, updateProgress } from '../../../src/lib/device';
 import { useConfirm } from './confirm';
 import IdField from './id-field';
 import NumberField from './number-field';
+import Switch from './switch';
 
 interface PanelsEditorProps {
 	panels: PanelEntry[];
@@ -355,6 +356,12 @@ export default function PanelsEditor(props: PanelsEditorProps): React.JSX.Elemen
 					<code>relay2</code> (schaltbar). Wer will, koppelt hier eine Taste an ein Relais und/oder einen
 					beliebigen Datenpunkt. Die Taste und die Geste (kurz, doppelt, lang) gelten für beides.
 				</p>
+				<Switch
+					label="Tasten sofort auslösen"
+					help="Ohne die Wartezeit von etwa einer halben Sekunde. Dafür gibt es nur noch „kurz drücken“, auch in den Datenpunkten button1 und button2 für Skripte."
+					on={selected.buttonsImmediate === true}
+					onChange={on => edit({ buttonsImmediate: on ? true : undefined })}
+				/>
 				<div className="ns-fields">
 					{([1, 2] as const).map(index => {
 						const target = `button${index}Target` as const;
@@ -376,7 +383,8 @@ export default function PanelsEditor(props: PanelsEditorProps): React.JSX.Elemen
 								<label className="ns-field">
 									{`bei Taste ${index}`}
 									<select
-										value={selected[gesture]}
+										value={selected.buttonsImmediate ? 'single' : selected[gesture]}
+										disabled={selected.buttonsImmediate}
 										onChange={e => edit({ [gesture]: e.target.value })}
 									>
 										<option value="single">kurz drücken</option>

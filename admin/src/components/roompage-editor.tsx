@@ -18,6 +18,7 @@ import EditorHeader from './editor-header';
 import IdField from './id-field';
 import NumberField from './number-field';
 import TextField from './text-field';
+import PanelHeader from './panel-header';
 
 interface Props {
 	/** page title in the toolbar, e.g. "Raumseite: WOHNEN" */
@@ -168,9 +169,6 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 		</label>
 	);
 
-	const chip = <>{props.chipText}</>;
-	const hasChip = props.chipText !== '';
-
 	return (
 		<div>
 			<EditorHeader
@@ -211,54 +209,10 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 								}
 							}}
 						>
-							<rect
-								x={16}
-								y={14}
-								width={44}
-								height={36}
-								rx={12}
-								fill={C.tile}
+							<PanelHeader
+								title={props.title.toUpperCase()}
+								chip={props.chipText}
 							/>
-							<path
-								d="M41 25 L34 32 L41 39"
-								fill="none"
-								stroke={C.muted}
-								strokeWidth={2.4}
-								strokeLinecap="round"
-								strokeLinejoin="round"
-							/>
-							<text
-								x={70}
-								y={42}
-								fontSize={30}
-								fontWeight={800}
-								fill={C.text}
-								letterSpacing={1}
-							>
-								{props.title.toUpperCase()}
-							</text>
-							{hasChip && (
-								<>
-									<rect
-										x={338}
-										y={16}
-										width={126}
-										height={30}
-										rx={10}
-										fill={C.tile}
-									/>
-									<text
-										x={401}
-										y={36}
-										fontSize={13}
-										fontWeight={700}
-										fill={C.text}
-										textAnchor="middle"
-									>
-										{chip}
-									</text>
-								</>
-							)}
 							{Array.from({ length: MAX_ROOM_TILES }, (_, i) => {
 								const [x, y, w, h] = tileRect(i);
 								const entry = tileAt(i);

@@ -16,6 +16,7 @@ import PreviewFrame from './preview-frame';
 import Switch from './switch';
 import TextField from './text-field';
 import Empty from './empty';
+import PanelHeader from './panel-header';
 
 interface Props {
 	page: PageConfig;
@@ -105,27 +106,10 @@ function Preview(props: { page: ShuttersPage; filter: number }): React.JSX.Eleme
 			viewBox="0 0 480 320"
 			style={{ background: C.bg, fontFamily: 'Manrope, sans-serif' }}
 		>
-			<text
-				x={74}
-				y={42}
-				fontSize={26}
-				fontWeight={800}
-				fill={C.text}
-			>
-				{page.title}
-			</text>
-			{pages > 1 && (
-				<text
-					x={456}
-					y={38}
-					fontSize={15}
-					fontWeight={600}
-					fill={C.muted}
-					textAnchor="end"
-				>
-					1 / {pages}
-				</text>
-			)}
+			<PanelHeader
+				title={page.title}
+				chip={pages > 1 ? `1 / ${pages}` : undefined}
+			/>
 			<rect
 				x={20}
 				y={64}
@@ -285,8 +269,8 @@ export default function ShutterEditor(props: Props): React.JSX.Element {
 						))}
 					</div>
 					<p className="ns-hint">
-						Vorschau in Originalgröße mit Beispielwerten, das vierte Rollo fährt gerade. Ab fünf Rollos
-						blättert das Panel mit der Anzeige oben rechts.
+						Vorschau des Panels, vergrößert, mit Beispielwerten, das vierte Rollo fährt gerade. Ab fünf
+						Rollos blättert das Panel mit der Anzeige oben rechts.
 					</p>
 				</div>
 				<div className="ns-props">

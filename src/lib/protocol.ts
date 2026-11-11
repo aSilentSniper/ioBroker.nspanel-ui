@@ -87,10 +87,33 @@ export function normalizeAccent(accent: unknown): string {
  * @param accent color like "#FF6B2C"
  */
 export function onAccentColor(accent: string): string {
+	return luminance(accent) > 0.18 ? INK_ON_COLOR : DEFAULT_THEME.text;
+}
+
+/** contrast text needs on the panel (WCAG AA for normal text) */
+export const MIN_TEXT_CONTRAST = 4.5;
+
+/**
+ * Relative luminance of a color (WCAG).
+ *
+ * @param color color like "#FF6B2C"
+ */
+function luminance(color: string): number {
 	const [r, g, b] = [1, 3, 5]
-		.map(start => parseInt(accent.slice(start, start + 2), 16) / 255)
+		.map(start => parseInt(color.slice(start, start + 2), 16) / 255)
 		.map(c => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
-	return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.18 ? INK_ON_COLOR : DEFAULT_THEME.text;
+	return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/**
+ * Contrast of two colors, from 1 (none) to 21 (black on white).
+ *
+ * @param a color like "#FF6B2C"
+ * @param b color like "#1A1D23"
+ */
+export function contrastRatio(a: string, b: string): number {
+	const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+	return (light + 0.05) / (dark + 0.05);
 }
 
 /**
