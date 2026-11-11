@@ -40,7 +40,7 @@ export const DEFAULT_THEME: Record<ThemeRole, string> = {
 export const INK_ON_COLOR = '#111111';
 
 /** HMI version this adapter expects and ships; older ones get an update offer */
-export const HMI_VERSION = '0.3.0';
+export const HMI_VERSION = '0.4.0';
 
 export const WEEKDAYS = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
 const WEEKDAYS_LONG = ['SONNTAG', 'MONTAG', 'DIENSTAG', 'MITTWOCH', 'DONNERSTAG', 'FREITAG', 'SAMSTAG'];
