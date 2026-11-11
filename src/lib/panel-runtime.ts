@@ -1070,13 +1070,14 @@ export class PanelRuntime {
 
 	/**
 	 * A script or the user switches a relay: tell the panel (its own message comes back with ack).
+	 * Sent once: the broker repeats stored commands after every reconnect and would switch the relay again.
 	 *
 	 * @param index relay number
 	 * @param on target state
 	 */
 	public switchRelay(index: number, on: boolean): void {
 		const command = relayCommand(this.entry.topic, index, on);
-		void this.host.publish(command.topic, command.payload);
+		void this.sendOnce(command.topic, command.payload);
 	}
 
 	/**
