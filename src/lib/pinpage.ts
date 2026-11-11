@@ -71,7 +71,8 @@ export function pinHint(lockedFor: number, triesLeft: number | undefined): strin
  * @param view what is shown
  */
 export function pinMessages(view: PinView): string[] {
-	return ['pn~k', pinStateMessage(view)];
+	// the title comes along: the HMI has no texts of its own (since HMI 0.4.0)
+	return [`pn~k~${t('PIN EINGEBEN')}`, pinStateMessage(view)];
 }
 
 /**

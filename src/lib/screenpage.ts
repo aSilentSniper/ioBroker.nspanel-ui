@@ -5,6 +5,7 @@ import type { PageConfig, SceneValue, ScreenConfig } from './pages';
 import { FONT, lettersFor } from './draw';
 import { clean } from './protocol';
 import type { StateValue } from './roompage';
+import { t } from './i18n';
 
 /** design coordinates inside the safe area x 20..460, y 64..304 */
 const BUTTON_LEFT = 290;
@@ -149,10 +150,11 @@ export function screenHeaderMessage(page: ScreenPage): string {
  */
 export function screenMessages(page: ScreenPage): string[] {
 	return [
-		`sc~st~Status~${clean(page.status)}`,
-		'sc~b~0~1',
-		`sc~b~1~${page.canStop ? 1 : 0}`,
-		'sc~b~2~1',
+		`sc~st~${t('Status')}~${clean(page.status)}`,
+		// labels come along: the HMI has no texts of its own (since HMI 0.4.0)
+		`sc~b~0~1~${t('HOCH')}`,
+		`sc~b~1~${page.canStop ? 1 : 0}~${t('STOPP')}`,
+		`sc~b~2~1~${t('RUNTER')}`,
 		page.scene ? `sc~k~${clean(page.scene.title)}~${clean(page.scene.text)}` : 'sc~k~',
 	];
 }

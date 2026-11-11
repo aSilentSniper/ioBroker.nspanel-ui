@@ -17,6 +17,8 @@ const DYNAMIC = [
 	UPDATE_TFT,
 	UPDATE_DRIVER,
 	PIN_MISSING,
+	// buttons of the shutter detail: the German word is also the action
+	...['HOCH', 'STOPP', 'RUNTER'],
 ];
 
 function sources(dir: string): string[] {

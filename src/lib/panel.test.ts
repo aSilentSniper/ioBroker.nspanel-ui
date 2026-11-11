@@ -612,7 +612,7 @@ describe('Panel night', () => {
 			const { panel, sent } = locked();
 			await panel.showPage('service');
 			expect(panel.currentPage).to.equal('pin');
-			expect(sent[0]).to.include('pn~k');
+			expect(sent[0]).to.include('pn~k~PIN EINGEBEN');
 		});
 
 		it('opens the page with the right PIN and keeps it open', async () => {

@@ -25,7 +25,7 @@ describe('pin page', () => {
 
 	it('builds the messages', () => {
 		const view = { digits: 2, hint: 'x' };
-		expect(pinMessages(view)).to.deep.equal(['pn~k', 'pn~s~2~x']);
+		expect(pinMessages(view)).to.deep.equal(['pn~k~PIN EINGEBEN', 'pn~s~2~x']);
 		expect(pinStateMessage(view)).to.equal('pn~s~2~x');
 	});
 

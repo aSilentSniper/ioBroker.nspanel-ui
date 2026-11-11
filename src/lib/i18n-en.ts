@@ -970,4 +970,8 @@ export const EN: Record<string, string> = {
 	'Update-Fortschritt': 'Update progress',
 	'Demo-Seite hinzufügen': 'Add demo page',
 	'＋ Demo-Seite …': '＋ Demo page …',
+	'PIN EINGEBEN': 'ENTER PIN',
+	HOCH: 'UP',
+	RUNTER: 'DOWN',
+	STOPP: 'STOP',
 };

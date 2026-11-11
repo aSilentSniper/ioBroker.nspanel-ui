@@ -73,13 +73,13 @@ describe('screen page', () => {
 		expect(screenHeaderMessage(page)).to.equal('rm~hdr~LEINWAND~Wohnzimmer');
 		expect(screenMessages(page)).to.deep.equal([
 			'sc~st~Status~OBEN',
-			'sc~b~0~1',
-			'sc~b~1~1',
-			'sc~b~2~1',
+			'sc~b~0~1~HOCH',
+			'sc~b~1~1~STOPP',
+			'sc~b~2~1~RUNTER',
 			'sc~k~KINOMODUS~Leinwand runter',
 		]);
 		const plain = screenMessages(buildScreenPage('L', { stateId: 's' }, up));
-		expect(plain[2]).to.equal('sc~b~1~0');
+		expect(plain[2]).to.equal('sc~b~1~0~STOPP');
 		expect(plain[4]).to.equal('sc~k~');
 	});
 
