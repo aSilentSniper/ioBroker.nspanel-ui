@@ -25,7 +25,7 @@ import {
 	type PanelGroup,
 	unsavedSections,
 } from '../../../src/lib/panelconfig';
-import { adapterStatus, setupSteps, stillConfirmed } from '../../../src/lib/device';
+import { adapterStatus, availableUpdates, setupSteps, stillConfirmed, type UpdateKind } from '../../../src/lib/device';
 import {
 	contrastRatio,
 	DEFAULT_THEME,
@@ -68,6 +68,13 @@ interface SettingsProps {
 }
 
 const CUSTOM = 'custom';
+
+/** names of what can be updated, in the language of the admin */
+const UPDATE_NAMES: Record<UpdateKind, () => string> = {
+	tft: () => t('Display-Software'),
+	driver: () => t('Treiber'),
+	tasmota: () => 'Tasmota',
+};
 
 const SECTIONS = [
 	{
@@ -301,6 +308,9 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 	// undefined until it was read, null when reading failed
 	const [running, setRunning] = useState<boolean | null | undefined>(undefined);
 	const [online, setOnline] = useState<Record<string, boolean>>({});
+	// versions the panels report and what the adapter could install, for the update note in the head
+	const [versions, setVersions] = useState<Record<string, { tft?: string; driver?: string; tasmota?: string }>>({});
+	const [shipped, setShipped] = useState<{ tft?: string; driver?: string; tasmota?: string }>({});
 	const panelIds = panels.map(panel => panel.id).join();
 	// panels confirmed as offline on purpose, kept in this browser until they come online again
 	const confirmKey = `${props.adapterName}.${props.instance}.offlineOk`;
@@ -370,10 +380,24 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 				.then(state => alive && setRunning(state ? state.val === true : null))
 				.catch(() => alive && setRunning(null));
 			for (const panel of panels) {
+				const info = `${props.adapterName}.${props.instance}.${panelPath(panel.id)}.info`;
 				props.socket
-					.getState(`${props.adapterName}.${props.instance}.${panelPath(panel.id)}.info.online`)
+					.getState(`${info}.online`)
 					.then(state => alive && setOnline(old => ({ ...old, [panel.id]: state?.val === true })))
 					.catch(() => undefined);
+				for (const key of ['tft', 'driver', 'tasmota'] as const) {
+					props.socket
+						.getState(`${info}.${key}`)
+						.then(
+							state =>
+								alive &&
+								setVersions(old => ({
+									...old,
+									[panel.id]: { ...old[panel.id], [key]: state?.val ? String(state.val) : undefined },
+								})),
+						)
+						.catch(() => undefined);
+				}
 			}
 		};
 		read();
@@ -383,6 +407,31 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 			clearInterval(timer);
 		};
 	}, [props.socket, props.adapterName, props.instance, panelIds]);
+
+	// what the adapter brings and the newest Tasmota; asked again now and then, the adapter looks once a day
+	useEffect(() => {
+		let alive = true;
+		const ask = (): void => {
+			(props.socket.sendTo(`${props.adapterName}.${props.instance}`, 'versions', {}) as Promise<unknown>)
+				.then(answer => alive && answer && typeof answer === 'object' && setShipped(answer))
+				.catch(() => undefined);
+		};
+		ask();
+		const timer = setInterval(ask, 10 * 60 * 1000);
+		return () => {
+			alive = false;
+			clearInterval(timer);
+		};
+	}, [props.socket, props.adapterName, props.instance, running]);
+	const updates = availableUpdates(
+		panels.map(panel => ({
+			id: panel.id,
+			name: panel.name || panel.id,
+			online: online[panel.id],
+			...versions[panel.id],
+		})),
+		shipped,
+	);
 
 	const hasPin = isPin(stored.pinCode);
 	const rooms = parseRooms(native.rooms ?? '');
@@ -1044,6 +1093,22 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 							</button>
 						))}
 					</div>
+				)}
+				{updates.length > 0 && (
+					<button
+						type="button"
+						className="ns-update-note"
+						onClick={() => {
+							setPanelId(updates[0].id);
+							setSection('panels');
+							setFromTile(false);
+							startChosen.current = true;
+						}}
+					>
+						{updates.length === 1
+							? t('Update verfügbar: %s auf „%s“', UPDATE_NAMES[updates[0].what](), updates[0].name)
+							: t('%s Updates verfügbar', updates.length)}
+					</button>
 				)}
 				{unsaved.length > 0 && (
 					<p

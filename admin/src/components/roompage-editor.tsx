@@ -412,7 +412,7 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 									onClick={() => setSlot(i)}
 								>
 									{t('Platz')} {i + 1}
-									<small>{entry ? entry.name || TILE_LABELS[entry.type] : 'leer'}</small>
+									<small>{entry ? entry.name || TILE_LABELS[entry.type] : t('leer')}</small>
 								</button>
 							);
 						})}

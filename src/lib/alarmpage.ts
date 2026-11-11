@@ -87,7 +87,7 @@ export function alarmTriggered(config: AlarmConfig | undefined, get: Getter): bo
 export function alarmStatus(config: AlarmConfig | undefined, get: Getter): { status: string; attention: boolean } {
 	const triggered = alarmTriggered(config, get);
 	const mode = ALARM_MODES.find(entry => entry.mode === alarmMode(config, get));
-	return { status: triggered ? 'ALARM' : (mode?.text ?? 'unbekannt'), attention: triggered };
+	return { status: triggered ? 'ALARM' : (mode?.text ?? t('unbekannt')), attention: triggered };
 }
 
 /**

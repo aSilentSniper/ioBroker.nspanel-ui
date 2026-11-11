@@ -974,4 +974,15 @@ export const EN: Record<string, string> = {
 	HOCH: 'UP',
 	RUNTER: 'DOWN',
 	STOPP: 'STOP',
+	'Tasmota-Version': 'Tasmota version',
+	'Tasmota wird aktualisiert': 'Updating Tasmota',
+	'Tasmota lädt die neue Version selbst von ota.tasmota.com und startet neu (1 bis 2 Minuten). Das Panel bitte nicht vom Strom trennen.':
+		'Tasmota fetches the new version itself from ota.tasmota.com and restarts (1 to 2 minutes). Please do not disconnect the panel from power.',
+	unbekannt: 'unknown',
+	'Update verfügbar: %s auf „%s“': 'Update available: %s on “%s”',
+	'%s Updates verfügbar': '%s updates available',
+	leer: 'empty',
+	online: 'online',
+	offline: 'offline',
+	'%s bis %s': '%s to %s',
 };

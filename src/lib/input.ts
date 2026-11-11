@@ -24,7 +24,7 @@ export interface ParsedNumber {
 export function numberRange(rule: NumberRule): string {
 	const { min, max } = rule;
 	if (min !== undefined && max !== undefined) {
-		return `${min} bis ${max}`;
+		return t('%s bis %s', min, max);
 	}
 	if (min !== undefined) {
 		return `ab ${min}`;

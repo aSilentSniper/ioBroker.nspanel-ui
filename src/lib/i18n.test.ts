@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import * as ts from 'typescript';
 import { language, setLanguage, t } from './i18n';
 import { EN } from './i18n-en';
-import { UPDATE_DRIVER, UPDATE_TFT } from './device';
+import { UPDATE_DRIVER, UPDATE_TASMOTA, UPDATE_TFT } from './device';
 import { PIN_MISSING } from './pinpage';
 import { WEEKDAYS } from './protocol';
 
@@ -16,6 +16,7 @@ const DYNAMIC = [
 	...['SONNTAG', 'MONTAG', 'DIENSTAG', 'MITTWOCH', 'DONNERSTAG', 'FREITAG', 'SAMSTAG'],
 	UPDATE_TFT,
 	UPDATE_DRIVER,
+	UPDATE_TASMOTA,
 	PIN_MISSING,
 	// buttons of the shutter detail: the German word is also the action
 	...['HOCH', 'STOPP', 'RUNTER'],

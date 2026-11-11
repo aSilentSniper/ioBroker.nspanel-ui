@@ -12,6 +12,8 @@ export interface PanelStatus {
 	driver?: string;
 	tft?: string;
 	model?: string;
+	/** Tasmota version, e.g. "15.0.1" */
+	tasmota?: string;
 	/** signal strength in dBm */
 	rssi?: number;
 	/** progress of an update, e.g. "45 %", "fertig" or a fault */
@@ -24,6 +26,69 @@ export interface PanelStatus {
 export const UPDATE_DONE = 'fertig';
 export const UPDATE_TFT = 'Display wird vorbereitet';
 export const UPDATE_DRIVER = 'Treiber wird geladen';
+export const UPDATE_TASMOTA = 'Tasmota wird aktualisiert';
+
+/** what can be updated on a panel */
+export type UpdateKind = 'tft' | 'driver' | 'tasmota';
+
+/**
+ * Version number of Tasmota without the build: "16.0.0.1(6b62acc-nspanel)" or "v15.0.1" gives "16.0.0.1" or "15.0.1".
+ *
+ * @param raw version as Tasmota or GitHub write it
+ */
+export function tasmotaVersion(raw: unknown): string | undefined {
+	const match = typeof raw === 'string' ? /^v?(\d+(?:\.\d+)*)/.exec(raw.trim()) : null;
+	return match ? match[1] : undefined;
+}
+
+/**
+ * Newest Tasmota release from the answer of the GitHub API (releases/latest).
+ *
+ * @param answer JSON of the API
+ */
+export function latestTasmota(answer: unknown): string | undefined {
+	return answer && typeof answer === 'object'
+		? tasmotaVersion((answer as { tag_name?: unknown }).tag_name)
+		: undefined;
+}
+
+/**
+ * Tasmota fetches its new version itself, from its OtaUrl (ota.tasmota.com), and restarts.
+ *
+ * @param topic Tasmota topic of the panel
+ */
+export function tasmotaUpgradeCommand(topic: string): { topic: string; payload: string } {
+	return { topic: `cmnd/${topic}/Upgrade`, payload: '1' };
+}
+
+/**
+ * Updates the panels could get: newer display software or driver from the adapter, newer Tasmota release.
+ *
+ * @param panels what each panel reports; the simulator gets no updates
+ * @param shipped versions the adapter brings and the newest Tasmota
+ * @param shipped.tft display software in the adapter
+ * @param shipped.driver driver in the adapter
+ * @param shipped.tasmota newest Tasmota release
+ */
+export function availableUpdates(
+	panels: { id: string; name: string; tft?: string; driver?: string; tasmota?: string; online?: boolean }[],
+	shipped: { tft?: string; driver?: string; tasmota?: string },
+): { id: string; name: string; what: UpdateKind }[] {
+	const found: { id: string; name: string; what: UpdateKind }[] = [];
+	for (const panel of panels) {
+		if (!panel.online || String(panel.driver ?? '').startsWith('bridge-')) {
+			continue;
+		}
+		for (const what of ['tft', 'driver', 'tasmota'] as const) {
+			const have = panel[what];
+			const wanted = shipped[what];
+			if (have && wanted && isOlder(have, wanted)) {
+				found.push({ id: panel.id, name: panel.name, what });
+			}
+		}
+	}
+	return found;
+}
 
 /** what the admin shows about an update; percent is missing while nobody knows how far it is */
 export interface UpdateProgress {
@@ -227,8 +292,10 @@ export function deviceTopics(topic: string): string[] {
 	return [
 		`stat/${topic}/RESULT`,
 		`tele/${topic}/STATE`,
+		`tele/${topic}/INFO1`,
 		`tele/${topic}/INFO2`,
 		`tele/${topic}/SENSOR`,
+		`stat/${topic}/STATUS2`,
 		`stat/${topic}/STATUS5`,
 		...Array.from({ length: DEVICE_COUNT }, (_, i) => `stat/${topic}/POWER${i + 1}`),
 	];
@@ -242,6 +309,7 @@ export function deviceTopics(topic: string): string[] {
 export function statusRequests(topic: string): { topic: string; payload: string }[] {
 	return [
 		{ topic: `cmnd/${topic}/STATUS`, payload: '5' },
+		{ topic: `cmnd/${topic}/STATUS`, payload: '2' },
 		{ topic: `cmnd/${topic}/NspInfo`, payload: '' },
 	];
 }
@@ -347,6 +415,15 @@ export function watchTick(watch: PanelWatch, now: number): { watch: PanelWatch; 
  * @param panelTopic Tasmota topic of the panel
  */
 export function parseStatusMessage(topic: string, payload: string, panelTopic: string): PanelStatus {
+	if (topic === `tele/${panelTopic}/INFO1` || topic === `stat/${panelTopic}/STATUS2`) {
+		try {
+			const data = JSON.parse(payload) as { Info1?: { Version?: unknown }; StatusFWR?: { Version?: unknown } };
+			const tasmota = tasmotaVersion(data.Info1?.Version ?? data.StatusFWR?.Version);
+			return tasmota ? { tasmota } : {};
+		} catch {
+			return {};
+		}
+	}
 	if (topic === `tele/${panelTopic}/LWT`) {
 		// "Online" may be an old message the broker keeps; only "Offline" is sure, "Online" is checked by asking
 		return payload.trim() === 'Online' ? {} : { online: false };

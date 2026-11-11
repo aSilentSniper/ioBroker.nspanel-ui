@@ -12,7 +12,9 @@ import {
 	DEVICE_COUNT,
 	UPDATE_DONE,
 	UPDATE_DRIVER,
+	UPDATE_TASMOTA,
 	UPDATE_TFT,
+	type UpdateKind,
 	deviceTopics,
 	parseDeviceMessage,
 	parseStatusMessage,
@@ -164,6 +166,14 @@ const STATUS_STATES: {
 		},
 		type: 'number',
 		role: 'value.rssi',
+	},
+	{
+		key: 'tasmota',
+		get name(): string {
+			return t('Tasmota-Version');
+		},
+		type: 'string',
+		role: 'text',
 	},
 	{
 		key: 'flash',
@@ -1092,11 +1102,14 @@ export class PanelRuntime {
 	/**
 	 * An update was started.
 	 *
-	 * @param what display software or driver
+	 * @param what display software, driver or Tasmota
 	 */
-	public async updateStarted(what: 'tft' | 'driver'): Promise<void> {
-		this.driverUpdate = what === 'driver';
-		await this.setStatus({ flash: what === 'tft' ? UPDATE_TFT : UPDATE_DRIVER });
+	public async updateStarted(what: UpdateKind): Promise<void> {
+		// driver and Tasmota report no progress: they are through when Tasmota is back
+		this.driverUpdate = what !== 'tft';
+		await this.setStatus({
+			flash: what === 'tft' ? UPDATE_TFT : what === 'driver' ? UPDATE_DRIVER : UPDATE_TASMOTA,
+		});
 	}
 
 	private async requestStatus(): Promise<void> {

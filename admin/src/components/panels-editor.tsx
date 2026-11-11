@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import type Connection from '@iobroker/adapter-react/Connection';
 import type { PageConfig } from '../../../src/lib/pages';
 import { newPanel, panelPath, panelProblems, type PanelEntry } from '../../../src/lib/panelconfig';
-import { updateAction, updateProgress } from '../../../src/lib/device';
+import { updateAction, updateProgress, type UpdateKind } from '../../../src/lib/device';
 import { useConfirm } from './confirm';
 import IdField from './id-field';
 import NumberField from './number-field';
@@ -25,10 +25,18 @@ interface PanelsEditorProps {
 	stopped: boolean;
 }
 
-type Status = Partial<Record<'online' | 'ip' | 'driver' | 'tft' | 'model' | 'flash', string | number | boolean | null>>;
-const STATUS_KEYS = ['online', 'ip', 'driver', 'tft', 'model', 'flash'] as const;
+type Status = Partial<
+	Record<'online' | 'ip' | 'driver' | 'tft' | 'tasmota' | 'model' | 'flash', string | number | boolean | null>
+>;
+const STATUS_KEYS = ['online', 'ip', 'driver', 'tft', 'tasmota', 'model', 'flash'] as const;
 
 const NO_ANSWER_MS = 5000;
+/** names of what can be updated, in the language of the admin */
+const WHAT: Record<UpdateKind, () => string> = {
+	tft: () => t('Display-Software'),
+	driver: () => t('Treiber'),
+	tasmota: () => 'Tasmota',
+};
 
 /**
  * List of the panels, and everything that belongs to one panel: topic, start page, buttons, status and updates.
@@ -39,7 +47,7 @@ export default function PanelsEditor(props: PanelsEditorProps): React.JSX.Elemen
 	const { panels, selected, socket } = props;
 	const adapter = `${props.adapterName}.${props.instance}`;
 	const [status, setStatus] = useState<Record<string, Status>>({});
-	const [shipped, setShipped] = useState<{ tft?: string; driver?: string }>({});
+	const [shipped, setShipped] = useState<{ tft?: string; driver?: string; tasmota?: string }>({});
 	const [message, setMessage] = useState('');
 	const [confirm, confirmDialog] = useConfirm();
 	const problems = panelProblems(panels);
@@ -113,13 +121,17 @@ export default function PanelsEditor(props: PanelsEditorProps): React.JSX.Elemen
 			},
 		});
 
-	const update = (what: 'tft' | 'driver'): void =>
+	const update = (what: UpdateKind): void =>
 		confirm({
-			title: t('%s von „%s“ aktualisieren?', what === 'tft' ? 'Display-Software' : t('Treiber'), selected.name),
+			title: t('%s von „%s“ aktualisieren?', WHAT[what](), selected.name),
 			text:
 				what === 'tft'
 					? t('Das Panel zeigt dabei nichts an und darf nicht vom Strom getrennt werden (ca. 5 Minuten).')
-					: t('Tasmota startet dabei neu.'),
+					: what === 'driver'
+						? t('Tasmota startet dabei neu.')
+						: t(
+								'Tasmota lädt die neue Version selbst von ota.tasmota.com und startet neu (1 bis 2 Minuten). Das Panel bitte nicht vom Strom trennen.',
+							),
 			ok: t('Aktualisieren'),
 			run: () => {
 				setMessage('');
@@ -128,7 +140,7 @@ export default function PanelsEditor(props: PanelsEditorProps): React.JSX.Elemen
 						!answer
 							? t('Keine Antwort: Läuft der Adapter? Neue Panels vorher speichern.')
 							: answer.error
-								? `Fehler: ${answer.error}`
+								? t('Fehler: %s', answer.error)
 								: '',
 					),
 				);
@@ -140,16 +152,16 @@ export default function PanelsEditor(props: PanelsEditorProps): React.JSX.Elemen
 	// the serial bridge: the simulator takes its HMI from the Nextion Editor
 	const simulator = String(shown.driver ?? '').startsWith('bridge-');
 	const version = (have: string | number | boolean | null | undefined): string =>
-		have === undefined || have === '' ? 'unbekannt' : String(have);
+		have === undefined || have === '' ? t('unbekannt') : String(have);
 	const online = (panel: Status | undefined): string =>
 		props.stopped
-			? 'unbekannt'
+			? t('unbekannt')
 			: !panel || !('online' in panel)
 				? t('wird gelesen …')
 				: panel.online
-					? 'online'
-					: 'offline';
-	const updateRow = (what: 'tft' | 'driver'): React.JSX.Element[] => {
+					? t('online')
+					: t('offline');
+	const updateRow = (what: UpdateKind): React.JSX.Element[] => {
 		const action = updateAction({
 			have: shown[what] as string | undefined,
 			shipped: shipped[what],
@@ -168,15 +180,20 @@ export default function PanelsEditor(props: PanelsEditorProps): React.JSX.Elemen
 				{action.current && t(' (aktuell)')}
 			</td>,
 			<td key="action">
-				<button
-					type="button"
-					className={`ns-btn${action.shipped ? ' primary' : ''}`}
-					disabled={!!action.reason}
-					onClick={() => update(what)}
-				>
-					{action.label}
-				</button>
-				{action.reason && <small className="ns-reason">{action.reason}</small>}
+				{/* Tasmota is only offered when there is something newer; reinstalling it makes no sense */}
+				{(what !== 'tasmota' || action.shipped) && (
+					<button
+						type="button"
+						className={`ns-btn${action.shipped ? ' primary' : ''}`}
+						disabled={!!action.reason}
+						onClick={() => update(what)}
+					>
+						{action.label}
+					</button>
+				)}
+				{action.reason && (what !== 'tasmota' || action.shipped) && (
+					<small className="ns-reason">{action.reason}</small>
+				)}
 			</td>,
 		];
 	};
@@ -321,6 +338,12 @@ export default function PanelsEditor(props: PanelsEditorProps): React.JSX.Elemen
 							<th>{t('Treiber')}</th>
 							{updateRow('driver')}
 						</tr>
+						{!simulator && (
+							<tr>
+								<th>Tasmota</th>
+								{updateRow('tasmota')}
+							</tr>
+						)}
 					</tbody>
 				</table>
 				{progress && (

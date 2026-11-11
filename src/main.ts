@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import * as utils from '@iobroker/adapter-core';
 import { connect, type MqttClient } from 'mqtt';
 import { demoDepartures, DEMO_SHUTTERS, demoShutterStep, DEMO_STATES, demoValues, isDevServer } from './lib/demo';
-import { DEVICE_COUNT } from './lib/device';
+import { DEVICE_COUNT, latestTasmota, tasmotaUpgradeCommand, type UpdateKind } from './lib/device';
 import { PanelRuntime } from './lib/panel-runtime';
 import { panelPath, panelProblems, panelsOf, settingsFor } from './lib/panelconfig';
 import { setLanguage } from './lib/i18n';
@@ -14,6 +14,9 @@ import { HMI_VERSION } from './lib/protocol';
 import { addressFor, DRIVER_FILE, driverCommand, TFT_FILE, tftCommand, UpdateServer } from './lib/updates';
 
 const HEARTBEAT_MS = 30_000;
+/** the newest Tasmota release is looked up once a day */
+const TASMOTA_CHECK_MS = 24 * 60 * 60 * 1000;
+const TASMOTA_RELEASES = 'https://api.github.com/repos/arendst/Tasmota/releases/latest';
 const DEFAULT_UPDATE_PORT = 8099;
 
 class NspanelUi extends utils.Adapter {
@@ -24,6 +27,9 @@ class NspanelUi extends utils.Adapter {
 	private mqtt: MqttClient | undefined;
 	private runtimes: PanelRuntime[] = [];
 	private heartbeat: ioBroker.Interval | undefined;
+	private tasmotaCheck: ioBroker.Interval | undefined;
+	/** newest Tasmota release, empty until it was read */
+	private tasmotaLatest = '';
 	private updates: UpdateServer | undefined;
 	private readonly values = new Map<string, ioBroker.StateValue>();
 
@@ -184,6 +190,26 @@ class NspanelUi extends utils.Adapter {
 				runtime.tick();
 			}
 		}, HEARTBEAT_MS);
+
+		void this.checkTasmota();
+		this.tasmotaCheck = this.setInterval(() => void this.checkTasmota(), TASMOTA_CHECK_MS);
+	}
+
+	/** Looks up the newest Tasmota release; without internet there is simply no offer. */
+	private async checkTasmota(): Promise<void> {
+		try {
+			const answer = await fetch(TASMOTA_RELEASES, {
+				headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'ioBroker.nspanel-ui' },
+				signal: AbortSignal.timeout(10_000),
+			});
+			const latest = answer.ok ? latestTasmota(await answer.json()) : undefined;
+			if (latest) {
+				this.tasmotaLatest = latest;
+				this.log.debug(`Newest Tasmota release: ${latest}`);
+			}
+		} catch (error) {
+			this.log.debug(`Tasmota release not read: ${(error as Error).message}`);
+		}
 	}
 
 	private async createDemoStates(): Promise<void> {
@@ -257,9 +283,10 @@ class NspanelUi extends utils.Adapter {
 			reply({
 				tft: this.updates?.fileOf(TFT_FILE) ? HMI_VERSION : '',
 				driver: this.updates?.shippedDriver ?? '',
+				tasmota: this.tasmotaLatest,
 			});
 		} else if (message.command === 'update') {
-			const { panel, what } = message.message as { panel: string; what: 'tft' | 'driver' };
+			const { panel, what } = message.message as { panel: string; what: UpdateKind };
 			try {
 				await this.startUpdate(panel, what);
 				reply({ ok: true });
@@ -276,10 +303,18 @@ class NspanelUi extends utils.Adapter {
 	 * @param id panel id
 	 * @param what display software or driver
 	 */
-	private async startUpdate(id: string, what: 'tft' | 'driver'): Promise<void> {
+	private async startUpdate(id: string, what: UpdateKind): Promise<void> {
 		const runtime = this.runtimes.find(entry => entry.entry.id === id);
 		if (!runtime || !this.updates) {
 			throw new Error('Panel läuft nicht');
+		}
+		if (what === 'tasmota') {
+			// Tasmota fetches the release itself from its OtaUrl and restarts
+			const command = tasmotaUpgradeCommand(runtime.entry.topic);
+			await runtime.updateStarted(what);
+			this.log.info(`Tasmota update of "${runtime.entry.name}"`);
+			await runtime.sendOnce(command.topic, command.payload);
+			return;
 		}
 		if (!this.updates.fileOf(what === 'tft' ? TFT_FILE : DRIVER_FILE)) {
 			throw new Error('Datei fehlt im Adapter');
@@ -306,6 +341,9 @@ class NspanelUi extends utils.Adapter {
 		try {
 			if (this.heartbeat) {
 				this.clearInterval(this.heartbeat);
+			}
+			if (this.tasmotaCheck) {
+				this.clearInterval(this.tasmotaCheck);
 			}
 			if (this.demoTimer) {
 				this.clearInterval(this.demoTimer);

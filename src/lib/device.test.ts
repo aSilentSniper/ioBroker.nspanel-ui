@@ -1,6 +1,10 @@
 import { expect } from 'chai';
 import {
 	adapterStatus,
+	availableUpdates,
+	latestTasmota,
+	tasmotaUpgradeCommand,
+	tasmotaVersion,
 	isLifeSign,
 	PANEL_ANSWER_MS,
 	PANEL_SETTLE_MS,
@@ -27,8 +31,10 @@ describe('device', () => {
 		expect(deviceTopics('nsp')).to.deep.equal([
 			'stat/nsp/RESULT',
 			'tele/nsp/STATE',
+			'tele/nsp/INFO1',
 			'tele/nsp/INFO2',
 			'tele/nsp/SENSOR',
+			'stat/nsp/STATUS2',
 			'stat/nsp/STATUS5',
 			'stat/nsp/POWER1',
 			'stat/nsp/POWER2',
@@ -37,6 +43,7 @@ describe('device', () => {
 
 	it('asks for address and versions', () => {
 		expect(statusRequests('nsp').map(command => command.topic)).to.deep.equal([
+			'cmnd/nsp/STATUS',
 			'cmnd/nsp/STATUS',
 			'cmnd/nsp/NspInfo',
 		]);
@@ -262,6 +269,66 @@ describe('device', () => {
 			expect(seen.watch.askedAt).to.equal(undefined);
 			expect(watchTick(seen.watch, T0 + PANEL_SETTLE_MS + PANEL_ANSWER_MS + 1000).action).to.equal('none');
 			expect(watchTick(seen.watch, T0 + PANEL_SETTLE_MS + 2000 + PANEL_SILENCE_MS).action).to.equal('ask');
+		});
+	});
+
+	describe('Tasmota version', () => {
+		it('reads the version without the build', () => {
+			expect(tasmotaVersion('16.0.0.1(6b62acc-nspanel)')).to.equal('16.0.0.1');
+			expect(tasmotaVersion('v15.0.1')).to.equal('15.0.1');
+			expect(tasmotaVersion(undefined)).to.equal(undefined);
+			expect(latestTasmota({ tag_name: 'v15.0.1', name: 'Tasmota v15.0.1 Sharon' })).to.equal('15.0.1');
+			expect(latestTasmota({ message: 'API rate limit exceeded' })).to.equal(undefined);
+		});
+		it('reads it from INFO1 and STATUS 2', () => {
+			expect(
+				parseStatusMessage(
+					'tele/nsp/INFO1',
+					'{"Info1":{"Module":"NSPanel","Version":"14.3.0(nspanel)"}}',
+					'nsp',
+				),
+			).to.deep.equal({ tasmota: '14.3.0' });
+			expect(
+				parseStatusMessage('stat/nsp/STATUS2', '{"StatusFWR":{"Version":"15.0.1(release-nspanel)"}}', 'nsp'),
+			).to.deep.equal({ tasmota: '15.0.1' });
+		});
+		it('lets Tasmota fetch the update itself', () => {
+			expect(tasmotaUpgradeCommand('nsp')).to.deep.equal({ topic: 'cmnd/nsp/Upgrade', payload: '1' });
+		});
+	});
+
+	describe('available updates', () => {
+		const shipped = { tft: '0.4.0', driver: '0.1.2', tasmota: '15.0.1' };
+		it('lists what is newer, for online panels only', () => {
+			expect(
+				availableUpdates(
+					[
+						{ id: 'a', name: 'Flur', tft: '0.3.0', driver: '0.1.2', tasmota: '14.3.0', online: true },
+						{ id: 'b', name: 'Bad', tft: '0.3.0', driver: '0.1.2', tasmota: '15.0.1', online: false },
+					],
+					shipped,
+				),
+			).to.deep.equal([
+				{ id: 'a', name: 'Flur', what: 'tft' },
+				{ id: 'a', name: 'Flur', what: 'tasmota' },
+			]);
+		});
+		it('takes a development build newer than the release as current, and skips the simulator', () => {
+			expect(
+				availableUpdates(
+					[
+						{ id: 'a', name: 'Flur', tft: '0.4.0', driver: '0.1.2', tasmota: '16.0.0.1', online: true },
+						{ id: 's', name: 'SIM', tft: '0.3.0', driver: 'bridge-0.1', online: true },
+					],
+					shipped,
+				),
+			).to.deep.equal([]);
+		});
+		it('says nothing while a version is unknown', () => {
+			expect(availableUpdates([{ id: 'a', name: 'Flur', online: true }], shipped)).to.deep.equal([]);
+			expect(availableUpdates([{ id: 'a', name: 'Flur', tasmota: '14.0.0', online: true }], {})).to.deep.equal(
+				[],
+			);
 		});
 	});
 });
