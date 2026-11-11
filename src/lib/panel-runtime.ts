@@ -3,6 +3,11 @@ import {
 	buttonGesture,
 	buttonRelay,
 	immediateButtonsCommand,
+	isLifeSign,
+	startWatch,
+	watchSeen,
+	watchTick,
+	type PanelWatch,
 	buzzerCommand,
 	DEVICE_COUNT,
 	UPDATE_DONE,
@@ -94,6 +99,8 @@ const CONFIRM_MS = 5000;
 const DONE_SHOWN_MS = 30_000;
 /** the broker has forwarded a command by then */
 const ONE_SHOT_CLEAR_MS = 3000;
+/** how often the connection watch looks at the panel */
+const WATCH_TICK_MS = 5000;
 /** a chart asks the history adapter again after this time */
 const CHART_REFRESH_MS = 300_000;
 const CHART_ANSWER_MS = 10_000;
@@ -161,6 +168,9 @@ export class PanelRuntime {
 	private confirmTimer: ioBroker.Timeout | undefined;
 	/** a driver update runs, it ends with the restart of Tasmota */
 	private driverUpdate = false;
+	/** is the panel really there: signs of life, questions after a silence */
+	private watch: PanelWatch = startWatch(Date.now());
+	private watchTimer: ioBroker.Interval | undefined;
 	/** notices that wait to be confirmed, the first one is shown */
 	private notices: Notice[] = [];
 	private noticeTimer: ioBroker.Timeout | undefined;
@@ -239,7 +249,8 @@ export class PanelRuntime {
 				this.restartIdleTimer();
 				this.restartHomeTimer();
 			},
-			onHello: (tft, model) => void this.setStatus({ online: true, tft, model }),
+			// online follows the connection watch: a hello repeated by the broker says nothing
+			onHello: (tft, model) => void this.setStatus({ tft, model }),
 			publish: host.publish,
 			getRooms: () => this.rooms.map(room => this.roomViewOf(room)),
 			getRoomPage: index =>
@@ -311,6 +322,11 @@ export class PanelRuntime {
 
 	/** The MQTT connection came up. */
 	public async connected(): Promise<void> {
+		// after (re)subscribing, the broker repeats old messages; the watch asks as soon as they are through
+		this.watch = startWatch(Date.now());
+		if (!this.watchTimer) {
+			this.watchTimer = this.adapter.setInterval(() => this.checkConnection(), WATCH_TICK_MS) ?? undefined;
+		}
 		// the adapter may have stopped before it could take back the command of the last update
 		const update = await this.adapter.getStateAsync(`${this.path}.info.flash`);
 		if (update?.val) {
@@ -981,16 +997,29 @@ export class PanelRuntime {
 		});
 		void this.handleDevice(topic, payload);
 		const status = parseStatusMessage(topic, payload, this.entry.topic);
-		if (status.online && this.driverUpdate) {
-			// the driver reports no progress: it is through when Tasmota is back
-			this.driverUpdate = false;
-			status.flash = UPDATE_DONE;
+		if (isLifeSign(topic, this.entry.topic)) {
+			const seen = watchSeen(this.watch, Date.now());
+			this.watch = seen.watch;
+			if (seen.alive && this.known.online !== true) {
+				// the panel came back, maybe with new software
+				status.online = true;
+				if (this.driverUpdate) {
+					// the driver reports no progress: it is through when Tasmota is back
+					this.driverUpdate = false;
+					status.flash = UPDATE_DONE;
+				}
+				void this.requestStatus();
+			}
+		} else if (topic === `tele/${this.entry.topic}/LWT` && payload.trim() === 'Online') {
+			// maybe an old message the broker keeps: ask, the answer is the sign of life
+			void this.requestStatus();
+			if (this.driverUpdate) {
+				// during an update it is fresh: Tasmota is back, also when it restarted too fast for "Offline"
+				this.driverUpdate = false;
+				status.flash = UPDATE_DONE;
+			}
 		}
 		void this.setStatus(status);
-		if (status.online) {
-			// the panel came back, maybe with new software
-			void this.requestStatus();
-		}
 		if (status.flash === UPDATE_DONE) {
 			this.adapter.setTimeout(() => void this.setStatus({ flash: '' }), DONE_SHOWN_MS);
 		}
@@ -1576,6 +1605,21 @@ export class PanelRuntime {
 		}
 		if (this.timerTicker) {
 			this.adapter.clearInterval(this.timerTicker);
+		}
+		if (this.watchTimer) {
+			this.adapter.clearInterval(this.watchTimer);
+		}
+	}
+
+	/** Asks a silent panel whether it is still there, and marks it offline when it does not answer. */
+	private checkConnection(): void {
+		const step = watchTick(this.watch, Date.now());
+		this.watch = step.watch;
+		if (step.action === 'ask') {
+			void this.requestStatus();
+		} else if (step.action === 'offline' && this.known.online !== false) {
+			this.adapter.log.info(`${this.entry.name}: no answer, panel is offline`);
+			void this.setStatus({ online: false });
 		}
 	}
 }

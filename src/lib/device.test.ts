@@ -1,6 +1,13 @@
 import { expect } from 'chai';
 import {
 	adapterStatus,
+	isLifeSign,
+	PANEL_ANSWER_MS,
+	PANEL_SETTLE_MS,
+	PANEL_SILENCE_MS,
+	startWatch,
+	watchSeen,
+	watchTick,
 	buttonGesture,
 	immediateButtonsCommand,
 	setupSteps,
@@ -35,8 +42,8 @@ describe('device', () => {
 		]);
 	});
 
-	it('reads the online state from the last will', () => {
-		expect(parseStatusMessage('tele/nsp/LWT', 'Online', 'nsp')).to.deep.equal({ online: true });
+	it('trusts only "Offline" in the last will, an old "Online" of the broker is checked by asking', () => {
+		expect(parseStatusMessage('tele/nsp/LWT', 'Online', 'nsp')).to.deep.equal({});
 		expect(parseStatusMessage('tele/nsp/LWT', 'Offline', 'nsp')).to.deep.equal({ online: false });
 		expect(parseStatusMessage('tele/other/LWT', 'Online', 'nsp')).to.deep.equal({});
 	});
@@ -217,6 +224,44 @@ describe('device', () => {
 				topic: 'cmnd/flur/SetOption13',
 				payload: '0',
 			});
+		});
+	});
+
+	describe('watching the panel', () => {
+		const T0 = 1_000_000;
+		it('ignores the last will as a sign of life', () => {
+			expect(isLifeSign('tele/flur/LWT', 'flur')).to.equal(false);
+			expect(isLifeSign('stat/flur/RESULT', 'flur')).to.equal(true);
+			expect(isLifeSign('tele/flur/STATE', 'flur')).to.equal(true);
+			expect(isLifeSign('stat/bad/RESULT', 'flur')).to.equal(false);
+		});
+		it('ignores what the broker repeats right after subscribing', () => {
+			const watch = startWatch(T0);
+			expect(watchSeen(watch, T0 + 100).alive).to.equal(false);
+			expect(watchSeen(watch, T0 + PANEL_SETTLE_MS).alive).to.equal(true);
+		});
+		it('asks right after the settle time, then marks offline without an answer', () => {
+			let watch = startWatch(T0);
+			expect(watchTick(watch, T0 + 1000).action).to.equal('none');
+			let step = watchTick(watch, T0 + PANEL_SETTLE_MS);
+			expect(step.action).to.equal('ask');
+			watch = step.watch;
+			expect(watchTick(watch, T0 + PANEL_SETTLE_MS + 5000).action).to.equal('none');
+			step = watchTick(watch, T0 + PANEL_SETTLE_MS + PANEL_ANSWER_MS);
+			expect(step.action).to.equal('offline');
+			// asks again only after another silence
+			expect(watchTick(step.watch, T0 + PANEL_SETTLE_MS + PANEL_ANSWER_MS + 1000).action).to.equal('none');
+			expect(watchTick(step.watch, T0 + PANEL_SETTLE_MS + PANEL_ANSWER_MS + PANEL_SILENCE_MS).action).to.equal(
+				'ask',
+			);
+		});
+		it('stays online while the panel talks, an answer ends the question', () => {
+			const asked = watchTick(startWatch(T0), T0 + PANEL_SETTLE_MS).watch;
+			const seen = watchSeen(asked, T0 + PANEL_SETTLE_MS + 2000);
+			expect(seen.alive).to.equal(true);
+			expect(seen.watch.askedAt).to.equal(undefined);
+			expect(watchTick(seen.watch, T0 + PANEL_SETTLE_MS + PANEL_ANSWER_MS + 1000).action).to.equal('none');
+			expect(watchTick(seen.watch, T0 + PANEL_SETTLE_MS + 2000 + PANEL_SILENCE_MS).action).to.equal('ask');
 		});
 	});
 });

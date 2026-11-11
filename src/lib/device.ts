@@ -263,6 +263,81 @@ function flashStatus(data: Record<string, unknown>): string | undefined {
 	return text(data.error) ? `Fehler: ${text(data.error)}` : undefined;
 }
 
+/** silence after which the adapter asks whether the panel is still there */
+export const PANEL_SILENCE_MS = 60_000;
+/** time the panel has to answer that question */
+export const PANEL_ANSWER_MS = 15_000;
+/** right after subscribing the broker repeats stored messages (publishOnSubscribe): they say nothing */
+export const PANEL_SETTLE_MS = 3_000;
+
+/**
+ * Watch over the connection of a panel. The last will (LWT) alone is not enough: the broker keeps an old
+ * "Online", and when the broker itself goes down, the panel's "Offline" is never sent.
+ */
+export interface PanelWatch {
+	/** the adapter subscribed at this time */
+	since: number;
+	/** silence counts from here: the last sign of life or the last check */
+	quietSince: number;
+	/** the adapter asked at this time and waits for an answer */
+	askedAt?: number;
+}
+
+/**
+ * Starts watching after the adapter (re)subscribed: it asks as soon as the repeated messages are through.
+ *
+ * @param now current time in ms
+ */
+export function startWatch(now: number): PanelWatch {
+	return { since: now, quietSince: now - PANEL_SILENCE_MS };
+}
+
+/**
+ * Is the message a sign of life of the panel? The last will is not: it may be an old one of the broker.
+ *
+ * @param topic MQTT topic
+ * @param panelTopic Tasmota topic of the panel
+ */
+export function isLifeSign(topic: string, panelTopic: string): boolean {
+	return (
+		(topic.startsWith(`tele/${panelTopic}/`) || topic.startsWith(`stat/${panelTopic}/`)) &&
+		topic !== `tele/${panelTopic}/LWT`
+	);
+}
+
+/**
+ * The panel sent something. Inside the settle time it counts for nothing, the broker repeats old messages then.
+ *
+ * @param watch current watch
+ * @param now current time in ms
+ */
+export function watchSeen(watch: PanelWatch, now: number): { watch: PanelWatch; alive: boolean } {
+	if (now - watch.since < PANEL_SETTLE_MS) {
+		return { watch, alive: false };
+	}
+	return { watch: { since: watch.since, quietSince: now }, alive: true };
+}
+
+/**
+ * Regular check: ask after a silence, give up when the answer does not come.
+ *
+ * @param watch current watch
+ * @param now current time in ms
+ */
+export function watchTick(watch: PanelWatch, now: number): { watch: PanelWatch; action: 'none' | 'ask' | 'offline' } {
+	if (now - watch.since < PANEL_SETTLE_MS) {
+		return { watch, action: 'none' };
+	}
+	if (watch.askedAt !== undefined) {
+		return now - watch.askedAt >= PANEL_ANSWER_MS
+			? { watch: { since: watch.since, quietSince: now }, action: 'offline' }
+			: { watch, action: 'none' };
+	}
+	return now - watch.quietSince >= PANEL_SILENCE_MS
+		? { watch: { ...watch, askedAt: now }, action: 'ask' }
+		: { watch, action: 'none' };
+}
+
 /**
  * Reads what a message says about the panel itself.
  *
@@ -272,7 +347,8 @@ function flashStatus(data: Record<string, unknown>): string | undefined {
  */
 export function parseStatusMessage(topic: string, payload: string, panelTopic: string): PanelStatus {
 	if (topic === `tele/${panelTopic}/LWT`) {
-		return { online: payload.trim() === 'Online' };
+		// "Online" may be an old message the broker keeps; only "Offline" is sure, "Online" is checked by asking
+		return payload.trim() === 'Online' ? {} : { online: false };
 	}
 	const known = [
 		`tele/${panelTopic}/INFO2`,
