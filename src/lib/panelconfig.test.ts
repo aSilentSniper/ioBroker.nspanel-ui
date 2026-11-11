@@ -7,6 +7,7 @@ import {
 	panelsOf,
 	routeChanges,
 	settingsFor,
+	unsavedSections,
 	withOwnGroup,
 } from './panelconfig';
 
@@ -82,5 +83,36 @@ describe('panelconfig', () => {
 			],
 		});
 		expect(Object.keys(panelProblems(panels))).to.deep.equal(['b', 'c']);
+	});
+
+	describe('unsavedSections', () => {
+		const panel = { id: 'panel1', name: 'Flur', topic: 'flur', own: {} };
+		it('is empty without changes', () => {
+			expect(
+				unsavedSections({ accent: '#f00', panels: [panel] }, { accent: '#f00', panels: [panel] }),
+			).to.deep.equal([]);
+		});
+		it('finds the section of a shared setting', () => {
+			expect(
+				unsavedSections({ accent: '#f00', mqttUrl: 'a', pages: '[]' }, { accent: '#0f0', mqttUrl: 'a' }),
+			).to.have.members(['display', 'pages']);
+			expect(unsavedSections({ mqttPassword: 'x' }, {})).to.deep.equal(['connection']);
+		});
+		it('counts own settings of a panel for their area', () => {
+			const own = { ...panel, own: { pages: { pages: '[1]' } } };
+			const changed = { ...panel, own: { pages: { pages: '[2]' } } };
+			expect(unsavedSections({ panels: [changed] }, { panels: [own] })).to.deep.equal(['pages']);
+		});
+		it('counts name, new panels and switching own settings for "panels"', () => {
+			expect(unsavedSections({ panels: [{ ...panel, name: 'Bad' }] }, { panels: [panel] })).to.deep.equal([
+				'panels',
+			]);
+			expect(unsavedSections({ panels: [panel, { ...panel, id: 'panel2' }] }, { panels: [panel] })).to.deep.equal(
+				['panels'],
+			);
+			expect(
+				unsavedSections({ panels: [{ ...panel, own: { plan: { rooms: '[]' } } }] }, { panels: [panel] }),
+			).to.have.members(['plan', 'panels']);
+		});
 	});
 });

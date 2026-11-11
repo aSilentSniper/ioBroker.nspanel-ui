@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import SelectID from '@iobroker/adapter-react/Dialogs/SelectID';
 import type Connection from '@iobroker/adapter-react/Connection';
 import {
@@ -23,8 +23,9 @@ import {
 	withOwnGroup,
 	type PanelEntry,
 	type PanelGroup,
+	unsavedSections,
 } from '../../../src/lib/panelconfig';
-import { adapterStatus } from '../../../src/lib/device';
+import { adapterStatus, setupSteps } from '../../../src/lib/device';
 import { DEFAULT_THEME, normalizeAccent, onAccentColor } from '../../../src/lib/protocol';
 import { isPin } from '../../../src/lib/pinpage';
 import { mqttUrlProblem } from '../../../src/lib/input';
@@ -38,6 +39,7 @@ import { useConfirm } from './confirm';
 import IdField from './id-field';
 import NumberField from './number-field';
 import Switch from './switch';
+import PasswordField from './password-field';
 
 interface WeatherDay {
 	iconId: string;
@@ -47,6 +49,8 @@ interface WeatherDay {
 
 interface SettingsProps {
 	native: Record<string, any>;
+	/** settings as stored, to mark unsaved changes */
+	saved?: Record<string, any>;
 	onChange: (attr: string, value: any) => void;
 	onChangeMany: (entries: [string, any][]) => void;
 	socket: Connection;
@@ -137,6 +141,7 @@ function FloorNameField(props: {
  */
 export default function Settings(props: SettingsProps): React.JSX.Element {
 	const stored = props.native;
+	const unsaved = props.saved ? unsavedSections(stored, props.saved) : [];
 	const panels = panelsOf(stored);
 	const [panelId, setPanelId] = useState(panels[0].id);
 	const editing: PanelEntry = panels.find(panel => panel.id === panelId) ?? panels[0];
@@ -170,13 +175,32 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 	const [floorIndex, setFloorIndex] = useState(0);
 	// the dev-server creates demo datapoints: then demo pages can be added
 	const [demo, setDemo] = useState(false);
-	const [pageFocus, setPageFocus] = useState<string | undefined>();
+	// a tile opened a page: which one, when (the same page twice still jumps), and the way back
+	const [pageFocus, setPageFocus] = useState<{ id: string; at: number } | undefined>();
+	const [fromTile, setFromTile] = useState(false);
 	const [pick, setPick] = useState<{ current: string; apply: (id: string) => void } | null>(null);
 	const [connected, setConnected] = useState<boolean | null>(null);
 	// undefined until it was read, null when reading failed
 	const [running, setRunning] = useState<boolean | null | undefined>(undefined);
 	const [online, setOnline] = useState<Record<string, boolean>>({});
 	const panelIds = panels.map(panel => panel.id).join();
+	const steps = setupSteps(
+		running,
+		connected,
+		panels.map(panel => ({ name: panel.name || panel.id, online: online[panel.id] })),
+	);
+	const setupMissing = steps.some(step => step.state === 'bad');
+	// first start or something is missing: open on "Verbindung" with the checklist, once
+	const startChosen = useRef(false);
+	useEffect(() => {
+		if (startChosen.current || (!setupMissing && steps.some(step => step.state === 'wait'))) {
+			return;
+		}
+		startChosen.current = true;
+		if (setupMissing) {
+			setSection('connection');
+		}
+	});
 
 	// connection state of the adapter (MQTT broker reachable), refreshed every few seconds
 	useEffect(() => {
@@ -260,6 +284,7 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 			{label}
 			<input
 				type={type}
+				autoComplete="off"
 				value={native[attr] ?? ''}
 				onChange={e => onChange(attr, e.target.value)}
 			/>
@@ -298,7 +323,45 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 		<div className="ns-card">
 			<h2>Verbindung</h2>
 			<p className="ns-hint">Der MQTT-Broker, über den Adapter und Panels (Tasmota) miteinander sprechen.</p>
-			<div className="ns-grid">
+			{setupMissing && (
+				<div className="ns-setup">
+					<h3 className="ns-title">Einrichtung: Das fehlt noch</h3>
+					<ol>
+						{steps.map(step => (
+							<li
+								key={step.text}
+								className={step.state}
+							>
+								<span aria-hidden="true">
+									{step.state === 'ok' ? '✓' : step.state === 'bad' ? '✕' : '…'}
+								</span>
+								<span>
+									{step.text}
+									<span className="ns-sr">
+										{step.state === 'ok'
+											? ': erledigt'
+											: step.state === 'bad'
+												? ': fehlt'
+												: ': offen'}
+									</span>
+									{step.todo && <small>{step.todo}</small>}
+								</span>
+							</li>
+						))}
+					</ol>
+					<p className="ns-hint">
+						Steht das Panel, bietet „Panels“ ein Update der Display-Software an, falls nötig.{' '}
+						<button
+							type="button"
+							className="ns-btn"
+							onClick={() => setSection('panels')}
+						>
+							Zu den Panels →
+						</button>
+					</p>
+				</div>
+			)}
+			<div className="ns-fields">
 				{text(
 					'mqttUrl',
 					'MQTT-Broker (URL)',
@@ -307,11 +370,15 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 					mqttUrlProblem(String(native.mqttUrl ?? '')),
 				)}
 				{text('mqttUser', 'Benutzer')}
-				{text('mqttPassword', 'Passwort', undefined, 'password')}
+				<PasswordField
+					label="Passwort"
+					value={native.mqttPassword ?? ''}
+					onChange={value => onChange('mqttPassword', value)}
+				/>
 			</div>
 			<h3>Updates</h3>
 			<p className="ns-hint">Die Panels holen Updates per HTTP direkt vom Adapter.</p>
-			<div className="ns-grid">
+			<div className="ns-fields">
 				{text('updateHost', 'Adresse dieses Rechners', 'leer = automatisch')}
 				{whole('updatePort', 'Port', 1, 65535, 'Muss in der Firewall offen sein, Standard 8099')}
 			</div>
@@ -405,7 +472,8 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 				pages={pages.pages}
 				hasPin={hasPin}
 				onOpenPage={id => {
-					setPageFocus(id);
+					setPageFocus({ id, at: Date.now() });
+					setFromTile(true);
 					setSection('pages');
 				}}
 				onChange={editFloor}
@@ -420,7 +488,16 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 		<PagesEditor
 			pages={pages.pages}
 			rooms={rooms.rooms}
-			focusId={pageFocus}
+			focusId={pageFocus?.id}
+			focusAt={pageFocus?.at}
+			onBackToTile={
+				fromTile
+					? () => {
+							setFromTile(false);
+							setSection('plan');
+						}
+					: undefined
+			}
 			demo={demo}
 			accent={normalizeAccent(native.accent)}
 			socket={props.socket}
@@ -485,7 +562,7 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 					die Startseite, das Display bleibt an. Der Schoner zeigt Uhr und Wetter, danach geht es zur
 					Startseite.
 				</p>
-				<div className="ns-grid">
+				<div className="ns-fields">
 					{whole('saverTimeout', 'Bildschirmschoner nach (Sekunden)', 0, undefined, '0 = nie')}
 					<label className="ns-field">
 						Zurück zur Startseite nach (Sekunden)
@@ -522,7 +599,7 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 					on={native.nightOff === true}
 					onChange={on => onChange('nightOff', on)}
 				/>
-				<div className="ns-grid">
+				<div className="ns-fields">
 					{text('nightFrom', 'Aus ab (Uhrzeit)', 'z. B. 23:00', 'time')}
 					{text('nightTo', 'An ab (Uhrzeit)', 'z. B. 06:00', 'time')}
 					{whole('nightWake', 'Antippen weckt für (Sekunden)', 0, undefined, '0 = bleibt dunkel')}
@@ -534,7 +611,7 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 					Schützt die Service-Seite, Seiten mit „PIN verlangen“, das Schloss und den Alarm. Sie gilt für alle
 					Panels und wird verschlüsselt gespeichert.
 				</p>
-				<div className="ns-grid">
+				<div className="ns-fields">
 					<label className="ns-field">
 						PIN (4 Ziffern)
 						<input
@@ -562,7 +639,7 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 					? 'Datenpunkte selbst wählen. Das Icon sollte ein Name wie clear-day, rain oder cloudy sein.'
 					: 'Die Datenpunkte ergeben sich aus der Quelle. Für einen anderen Wetter-Adapter „Benutzerdefiniert“ wählen.'}
 			</p>
-			<div className="ns-grid">
+			<div className="ns-fields">
 				<label className="ns-field">
 					Quelle
 					<select
@@ -595,24 +672,29 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 			{custom && (
 				<>
 					<h3>Jetzt</h3>
-					<div className="ns-grid">
+					<div className="ns-fields">
 						{idField('Temperatur', shown.tempId, id => onChange('weatherTempId', id))}
 						{idField('Icon', shown.iconId, id => onChange('weatherIconId', id))}
-						{idField('Text (optional)', shown.textId, id => onChange('weatherTextId', id))}
-						{idField('Gefühlte Temperatur (optional)', shown.feelsId, id => onChange('weatherFeelsId', id))}
-						{idField('Windgeschwindigkeit (optional)', shown.windId, id => onChange('weatherWindId', id))}
-						<label className="ns-field">
-							Einheit des Winddatenpunkts
-							<select
-								value={shown.windUnit}
-								onChange={e => onChange('weatherWindUnit', e.target.value)}
-							>
-								<option value="ms">m/s</option>
-								<option value="kmh">km/h</option>
-								<option value="mph">mph</option>
-							</select>
-						</label>
 					</div>
+					<details className="ns-more">
+						<summary>Optional: Text, gefühlte Temperatur, Wind</summary>
+						<div className="ns-fields">
+							{idField('Text', shown.textId, id => onChange('weatherTextId', id))}
+							{idField('Gefühlte Temperatur', shown.feelsId, id => onChange('weatherFeelsId', id))}
+							{idField('Windgeschwindigkeit', shown.windId, id => onChange('weatherWindId', id))}
+							<label className="ns-field">
+								Einheit des Winddatenpunkts
+								<select
+									value={shown.windUnit}
+									onChange={e => onChange('weatherWindUnit', e.target.value)}
+								>
+									<option value="ms">m/s</option>
+									<option value="kmh">km/h</option>
+									<option value="mph">mph</option>
+								</select>
+							</label>
+						</div>
+					</details>
 					<h3>Vorhersage (Tag 1 = heute)</h3>
 					{(custom ? customDays : shown.days).map((day, i) => (
 						<div
@@ -644,7 +726,6 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 			selected={editing}
 			onSelect={setPanelId}
 			onChange={next => props.onChange('panels', next)}
-			onOwn={setOwn}
 			pages={pages.pages}
 			onPick={(current, apply) => setPick({ current, apply })}
 			socket={props.socket}
@@ -752,6 +833,14 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 						))}
 					</div>
 				)}
+				{unsaved.length > 0 && (
+					<p
+						className="ns-unsaved"
+						role="status"
+					>
+						Nicht gespeichert: Das Panel zeigt Änderungen erst nach „Speichern“.
+					</p>
+				)}
 				<div className="ns-status">
 					<span className={`ns-dot ${status.tone}`} />
 					{status.text}
@@ -768,7 +857,11 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 							type="button"
 							aria-current={section === s.key ? 'page' : undefined}
 							className={`ns-nav-item${section === s.key ? ' active' : ''}`}
-							onClick={() => setSection(s.key)}
+							onClick={() => {
+								setSection(s.key);
+								setFromTile(false);
+								startChosen.current = true;
+							}}
 						>
 							<span
 								className="ns-nav-icon ns-mdi"
@@ -780,17 +873,29 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 								<b>{s.label}</b>
 								<small>{s.sub}</small>
 							</span>
-							{navGroup(s.key) && (
-								<em className={editing.own[navGroup(s.key)!] ? 'own' : ''}>
-									{editing.own[navGroup(s.key)!] ? 'eigen' : 'gemeinsam'}
-								</em>
+							{navGroup(s.key) && editing.own[navGroup(s.key)!] && <em className="own">eigen</em>}
+							{unsaved.includes(s.key) && (
+								<i
+									className="ns-unsaved-mark"
+									title="Nicht gespeicherte Änderungen"
+								>
+									<span className="ns-sr">nicht gespeichert</span>
+								</i>
 							)}
 						</button>
 					))}
 				</nav>
 				<main>
 					{scope}
-					{content[section]}
+					{/* every area stays mounted: its selection and open editor survive a change of area */}
+					{SECTIONS.map(s => (
+						<div
+							key={s.key}
+							hidden={s.key !== section}
+						>
+							{content[s.key]}
+						</div>
+					))}
 				</main>
 			</div>
 			{pick !== null && (

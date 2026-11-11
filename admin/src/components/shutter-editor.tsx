@@ -15,6 +15,7 @@ import IdField from './id-field';
 import PreviewFrame from './preview-frame';
 import Switch from './switch';
 import TextField from './text-field';
+import Empty from './empty';
 
 interface Props {
 	page: PageConfig;
@@ -304,16 +305,27 @@ export default function ShutterEditor(props: Props): React.JSX.Element {
 							</button>
 						))}
 					</div>
-					<button
-						type="button"
-						className="ns-btn"
-						onClick={() => {
-							setItems([...items, { name: `Rollo ${items.length + 1}`, levelId: '' }]);
-							setSelected(items.length);
-						}}
-					>
-						＋ Rollo
-					</button>
+					{items.length === 0 ? (
+						<Empty
+							text="Noch kein Rollo. Jedes Rollo braucht einen Namen und den Datenpunkt der Position."
+							action="＋ Erstes Rollo"
+							onAction={() => {
+								setItems([{ name: 'Rollo 1', levelId: '' }]);
+								setSelected(0);
+							}}
+						/>
+					) : (
+						<button
+							type="button"
+							className="ns-btn"
+							onClick={() => {
+								setItems([...items, { name: `Rollo ${items.length + 1}`, levelId: '' }]);
+								setSelected(items.length);
+							}}
+						>
+							＋ Rollo
+						</button>
+					)}
 					{item && (
 						<>
 							<h3>{item.name || '—'}</h3>

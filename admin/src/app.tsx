@@ -63,6 +63,7 @@ class App extends GenericApp {
 			<div className="App">
 				<Settings
 					native={this.state.native}
+					saved={this.savedNative}
 					onChange={(attr, value) => this.updateNativeValue(attr, value)}
 					onChangeMany={entries => this.updateMany(entries)}
 					socket={this.socket}

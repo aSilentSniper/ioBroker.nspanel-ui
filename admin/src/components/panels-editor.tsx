@@ -1,20 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import type Connection from '@iobroker/adapter-react/Connection';
 import type { PageConfig } from '../../../src/lib/pages';
-import {
-	GROUP_NAMES,
-	newPanel,
-	PANEL_GROUPS,
-	panelPath,
-	panelProblems,
-	type PanelEntry,
-	type PanelGroup,
-} from '../../../src/lib/panelconfig';
+import { newPanel, panelPath, panelProblems, type PanelEntry } from '../../../src/lib/panelconfig';
 import { updateAction, updateProgress } from '../../../src/lib/device';
 import { useConfirm } from './confirm';
 import IdField from './id-field';
 import NumberField from './number-field';
-import Switch from './switch';
 
 interface PanelsEditorProps {
 	panels: PanelEntry[];
@@ -22,8 +13,6 @@ interface PanelsEditorProps {
 	selected: PanelEntry;
 	onSelect: (id: string) => void;
 	onChange: (panels: PanelEntry[]) => void;
-	/** turns own settings of an area on or off */
-	onOwn: (group: PanelGroup, on: boolean) => void;
 	/** pages the selected panel can start on */
 	pages: PageConfig[];
 	onPick: (current: string, apply: (id: string) => void) => void;
@@ -190,16 +179,16 @@ export default function PanelsEditor(props: PanelsEditorProps): React.JSX.Elemen
 			<div className="ns-card">
 				<h2>Panels</h2>
 				<p className="ns-hint">
-					Alle Panels dieser Instanz teilen sich die MQTT-Verbindung. Änderungen hier gelten nach dem
-					Speichern.
+					Alle Panels dieser Instanz teilen sich die MQTT-Verbindung.
+					{panels.length > 1 &&
+						' Welches Panel du bearbeitest, wählst du oben im Kopf. Ob ein Bereich eigene Einstellungen hat, stellst du im Bereich selbst ein.'}
 				</p>
 				<div className="ns-panels">
 					{panels.map(panel => (
-						<button
+						<div
 							key={panel.id}
-							type="button"
 							className={`ns-panel-row${panel.id === selected.id ? ' on' : ''}`}
-							onClick={() => props.onSelect(panel.id)}
+							aria-current={panel.id === selected.id ? 'true' : undefined}
 						>
 							<span className={`ns-dot${status[panel.id]?.online ? ' ok' : ''}`} />
 							<b>{panel.name || panel.id}</b>
@@ -213,7 +202,7 @@ export default function PanelsEditor(props: PanelsEditorProps): React.JSX.Elemen
 										: online(status[panel.id])}
 								</small>
 							)}
-						</button>
+						</div>
 					))}
 				</div>
 				<div className="ns-actions">
@@ -247,7 +236,7 @@ export default function PanelsEditor(props: PanelsEditorProps): React.JSX.Elemen
 
 			<div className="ns-card">
 				<h2>{selected.name || selected.id}</h2>
-				<div className="ns-grid">
+				<div className="ns-fields">
 					<label className="ns-field">
 						Name
 						<input
@@ -294,24 +283,6 @@ export default function PanelsEditor(props: PanelsEditorProps): React.JSX.Elemen
 					</label>
 				</div>
 			</div>
-
-			{panels.length > 1 && (
-				<div className="ns-card">
-					<h2>Eigen oder gemeinsam</h2>
-					<p className="ns-hint">
-						Standard ist „gemeinsam“: Das Panel nutzt die Einstellungen aller Panels. Eingeschaltet bekommt
-						es eine eigene Kopie, die du getrennt ändern kannst. Ausschalten verwirft die Kopie.
-					</p>
-					{GROUP_NAMES.map(group => (
-						<Switch
-							key={group}
-							label={`${PANEL_GROUPS[group].label}: eigene Einstellungen`}
-							on={!!selected.own[group]}
-							onChange={on => props.onOwn(group, on)}
-						/>
-					))}
-				</div>
-			)}
 
 			<div className="ns-card">
 				<h2>Status und Update</h2>
@@ -384,7 +355,7 @@ export default function PanelsEditor(props: PanelsEditorProps): React.JSX.Elemen
 					<code>relay2</code> (schaltbar). Wer will, koppelt hier eine Taste an ein Relais und/oder einen
 					beliebigen Datenpunkt. Die Taste und die Geste (kurz, doppelt, lang) gelten für beides.
 				</p>
-				<div className="ns-grid">
+				<div className="ns-fields">
 					{([1, 2] as const).map(index => {
 						const target = `button${index}Target` as const;
 						const gesture = `button${index}Gesture` as const;

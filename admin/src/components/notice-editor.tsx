@@ -4,6 +4,7 @@ import { useConfirm } from './confirm';
 import IdField from './id-field';
 import NumberField from './number-field';
 import TextField from './text-field';
+import Empty from './empty';
 
 interface Props {
 	rules: NoticeRule[];
@@ -39,10 +40,17 @@ export default function NoticeEditor(props: Props): React.JSX.Element {
 				die Bedingung erreicht. Skripte schreiben Text oder JSON in panels.&lt;id&gt;.notify, der Summer hängt
 				an panels.&lt;id&gt;.buzzer.
 			</p>
+			{rules.length === 0 && (
+				<Empty
+					text="Noch keine Regel. Eine Regel zeigt eine Meldung am Panel, zum Beispiel „Fenster offen“ oder „Waschmaschine fertig“."
+					action="＋ Erste Regel"
+					onAction={() => onChange([{ id: '', when: 'true', title: 'HINWEIS' }])}
+				/>
+			)}
 			{rules.map((rule, i) => (
 				<div
 					key={i}
-					className="ns-grid"
+					className="ns-sub ns-fields"
 				>
 					<IdField
 						label="Datenpunkt"
@@ -133,13 +141,15 @@ export default function NoticeEditor(props: Props): React.JSX.Element {
 					</div>
 				</div>
 			))}
-			<button
-				type="button"
-				className="ns-btn"
-				onClick={() => onChange([...rules, { id: '', when: 'true', title: 'HINWEIS' }])}
-			>
-				＋ Regel
-			</button>
+			{rules.length > 0 && (
+				<button
+					type="button"
+					className="ns-btn"
+					onClick={() => onChange([...rules, { id: '', when: 'true', title: 'HINWEIS' }])}
+				>
+					＋ Regel
+				</button>
+			)}
 			{confirmDialog}
 		</div>
 	);

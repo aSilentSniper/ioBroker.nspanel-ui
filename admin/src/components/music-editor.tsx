@@ -32,19 +32,20 @@ interface Props {
 
 const C = { ...DEFAULT_THEME, accent: 'var(--panel-accent)', onAccent: 'var(--panel-on-accent)' };
 
-const ID_FIELDS: { key: keyof MusicPlayerConfig; label: string }[] = [
-	{ key: 'titleId', label: 'Titel' },
-	{ key: 'artistId', label: 'Interpret' },
-	{ key: 'albumId', label: 'Album' },
-	{ key: 'playingId', label: 'Spielt (true/false)' },
-	{ key: 'positionId', label: 'Position' },
-	{ key: 'durationId', label: 'Länge' },
-	{ key: 'volumeId', label: 'Lautstärke' },
-	{ key: 'volumeSetId', label: 'Lautstärke setzen (falls eigener Datenpunkt)' },
-	{ key: 'playId', label: 'Knopf Play' },
-	{ key: 'pauseId', label: 'Knopf Pause' },
-	{ key: 'nextId', label: 'Knopf Weiter' },
-	{ key: 'prevId', label: 'Knopf Zurück' },
+/** datapoints of a player, grouped: what the page shows, what it controls, rarely needed */
+const ID_FIELDS: { key: keyof MusicPlayerConfig; label: string; group: 'show' | 'control' | 'more' }[] = [
+	{ key: 'titleId', label: 'Titel', group: 'show' },
+	{ key: 'artistId', label: 'Interpret', group: 'show' },
+	{ key: 'albumId', label: 'Album', group: 'show' },
+	{ key: 'playingId', label: 'Spielt (true/false)', group: 'show' },
+	{ key: 'positionId', label: 'Position', group: 'show' },
+	{ key: 'durationId', label: 'Länge', group: 'show' },
+	{ key: 'volumeId', label: 'Lautstärke', group: 'control' },
+	{ key: 'playId', label: 'Knopf Play', group: 'control' },
+	{ key: 'pauseId', label: 'Knopf Pause', group: 'control' },
+	{ key: 'nextId', label: 'Knopf Weiter', group: 'control' },
+	{ key: 'prevId', label: 'Knopf Zurück', group: 'control' },
+	{ key: 'volumeSetId', label: 'Lautstärke setzen (falls eigener Datenpunkt)', group: 'more' },
 ];
 
 /**
@@ -300,6 +301,16 @@ export default function MusicEditor(props: Props): React.JSX.Element {
 	};
 	const shown = buildMusicPage(page.name, page.music, id => samples[id] ?? null);
 
+	const idFields = (group: 'show' | 'control' | 'more'): React.JSX.Element[] =>
+		ID_FIELDS.filter(field => field.group === group).map(({ key, label }) => (
+			<IdField
+				key={key}
+				label={label}
+				value={String(player?.[key] ?? '')}
+				onChange={id => patch({ [key]: id })}
+				onPick={onPick}
+			/>
+		));
 	return (
 		<div>
 			<EditorHeader
@@ -462,30 +473,28 @@ export default function MusicEditor(props: Props): React.JSX.Element {
 									limit={CHIP_LETTERS}
 									onChange={name => patch({ name })}
 								/>
-								<label className="ns-field">
-									Zeit in
-									<select
-										value={player.timeUnit ?? 's'}
-										onChange={e => patch({ timeUnit: e.target.value as 's' | 'ms' })}
-									>
-										<option value="s">Sekunden</option>
-										<option value="ms">Millisekunden</option>
-									</select>
-								</label>
-								{ID_FIELDS.map(({ key, label }) => {
-									const value = String(player[key] ?? '');
-									const set = (id: string): void => patch({ [key]: id });
-									return (
-										<IdField
-											key={key}
-											label={label}
-											value={value}
-											onChange={set}
-											onPick={onPick}
-										/>
-									);
-								})}
 							</div>
+							<h3 className="ns-group">Anzeige</h3>
+							<div className="ns-fields">{idFields('show')}</div>
+							<h3 className="ns-group">Steuerung</h3>
+							<div className="ns-fields">{idFields('control')}</div>
+							<details className="ns-more">
+								<summary>Erweitert</summary>
+								<div className="ns-fields">
+									<label className="ns-field">
+										Zeit in
+										<select
+											value={player.timeUnit ?? 's'}
+											onChange={e => patch({ timeUnit: e.target.value as 's' | 'ms' })}
+										>
+											<option value="s">Sekunden</option>
+											<option value="ms">Millisekunden</option>
+										</select>
+										<small>Einheit von Position und Länge.</small>
+									</label>
+									{idFields('more')}
+								</div>
+							</details>
 						</>
 					)}
 				</div>

@@ -40,6 +40,7 @@ import {
 } from '../../../src/lib/editor-model';
 import IdField from './id-field';
 import NumberField from './number-field';
+import Empty from './empty';
 
 type Drag =
 	| { kind: 'create'; x0: number; y0: number }
@@ -528,25 +529,25 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 										type="button"
 										className="ns-btn"
 										disabled={index === 0}
-										title="In der Reihenfolge nach hinten"
+										title="Liegt unter den anderen Kacheln"
 										onClick={() => {
 											onChange(reorderRoom(rooms, index, -1));
-											setSelected(null);
+											setSelected({ ...selected, room: index - 1 });
 										}}
 									>
-										▼ Hinten
+										In den Hintergrund
 									</button>
 									<button
 										type="button"
 										className="ns-btn"
 										disabled={index === rooms.length - 1}
-										title="In der Reihenfolge nach vorne"
+										title="Liegt über den anderen Kacheln"
 										onClick={() => {
 											onChange(reorderRoom(rooms, index, 1));
-											setSelected(null);
+											setSelected({ ...selected, room: index + 1 });
 										}}
 									>
-										▲ Vorne
+										In den Vordergrund
 									</button>
 									<button
 										type="button"
@@ -721,6 +722,17 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 						<>
 							{props.idlePanel}
 							<h3>Kacheln dieser Etage ({rooms.length})</h3>
+							{rooms.length === 0 && (
+								<Empty
+									text="Noch keine Kachel auf dieser Etage. Eine Kachel steht für einen Raum: Licht, Temperatur, Fenster oder eine Seite."
+									action="＋ Kachel anlegen"
+									onAction={() => {
+										onChange(addRoom(rooms, freeRect(rooms)));
+										setSelected({ room: rooms.length, rect: 0 });
+										setTool('select');
+									}}
+								/>
+							)}
 							<div className="ns-list">
 								{rooms.map((r, i) => (
 									<button

@@ -1,6 +1,7 @@
 import { expect } from 'chai';
 import {
 	adapterStatus,
+	setupSteps,
 	updateAction,
 	buttonRelay,
 	deviceTopics,
@@ -153,5 +154,37 @@ describe('device', () => {
 		expect(adapterStatus(true, false)).to.deep.equal({ text: 'Broker getrennt', tone: 'bad' });
 		expect(adapterStatus(true, true)).to.deep.equal({ text: 'Broker verbunden', tone: 'ok' });
 		expect(adapterStatus(null, null)).to.deep.equal({ text: 'Status unbekannt', tone: '' });
+	});
+
+	describe('setupSteps', () => {
+		const states = (steps: { state: string }[]): string[] => steps.map(step => step.state);
+		it('waits while nothing was read', () => {
+			expect(states(setupSteps(undefined, null, [{ name: 'Flur', online: undefined }]))).to.deep.equal([
+				'wait',
+				'wait',
+				'wait',
+			]);
+		});
+		it('says what to do with a missing step', () => {
+			const steps = setupSteps(true, false, [{ name: 'Flur', online: false }]);
+			expect(states(steps)).to.deep.equal(['ok', 'bad', 'wait']);
+			expect(steps[1].todo).to.include('URL');
+			expect(steps[0].todo).to.equal(undefined);
+		});
+		it('checks every panel once the broker is there', () => {
+			const steps = setupSteps(true, true, [
+				{ name: 'Flur', online: true },
+				{ name: 'Bad', online: false },
+			]);
+			expect(states(steps)).to.deep.equal(['ok', 'ok', 'ok', 'bad']);
+			expect(steps[3].text).to.equal('Panel „Bad“ meldet sich');
+		});
+		it('does not blame the broker when the adapter is stopped', () => {
+			expect(states(setupSteps(false, null, [{ name: 'Flur', online: false }]))).to.deep.equal([
+				'bad',
+				'wait',
+				'wait',
+			]);
+		});
 	});
 });

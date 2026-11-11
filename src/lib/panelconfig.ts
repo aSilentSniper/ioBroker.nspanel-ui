@@ -238,3 +238,58 @@ export function panelProblems(panels: PanelEntry[]): Record<string, string> {
 	});
 	return problems;
 }
+
+/** settings outside the panel areas, by admin section */
+const SECTION_KEYS: Record<string, string[]> = {
+	connection: ['mqttUrl', 'mqttUser', 'mqttPassword', 'updateHost', 'updatePort'],
+	pages: ['wifiPasswords'],
+	display: ['pinCode'],
+};
+
+/**
+ * Admin sections with changes that are not saved yet. A change to what a panel keeps for itself
+ * counts for its area, everything else of a panel for "panels".
+ *
+ * @param native settings as edited
+ * @param saved settings as stored
+ */
+export function unsavedSections(native: Native, saved: Native): string[] {
+	const same = (a: unknown, b: unknown): boolean => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+	const found = new Set<string>();
+	for (const attr of new Set([...Object.keys(native), ...Object.keys(saved)])) {
+		if (attr === 'panels' || same(native[attr], saved[attr])) {
+			continue;
+		}
+		const section = groupOf(attr) ?? Object.keys(SECTION_KEYS).find(key => SECTION_KEYS[key].includes(attr));
+		if (section) {
+			found.add(section);
+		}
+	}
+	if (!same(native.panels, saved.panels)) {
+		const before = new Map(panelsOf(saved).map(panel => [panel.id, panel]));
+		for (const panel of panelsOf(native)) {
+			const old = before.get(panel.id);
+			const { own, ...rest } = panel;
+			if (!old) {
+				found.add('panels');
+				continue;
+			}
+			const { own: oldOwn, ...oldRest } = old;
+			if (!same(rest, oldRest)) {
+				found.add('panels');
+			}
+			for (const group of GROUP_NAMES) {
+				if (!same(own[group], oldOwn[group])) {
+					found.add(group);
+					if (!own[group] !== !oldOwn[group]) {
+						found.add('panels');
+					}
+				}
+			}
+		}
+		if (before.size !== panelsOf(native).length) {
+			found.add('panels');
+		}
+	}
+	return [...found];
+}

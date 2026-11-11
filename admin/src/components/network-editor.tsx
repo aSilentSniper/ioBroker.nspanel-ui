@@ -6,6 +6,7 @@ import EditorHeader from './editor-header';
 import IdField from './id-field';
 import PreviewFrame from './preview-frame';
 import NumberField from './number-field';
+import PasswordField from './password-field';
 
 interface Props {
 	page: PageConfig;
@@ -288,20 +289,18 @@ export default function NetworkEditor(props: Props): React.JSX.Element {
 							/>
 							<small>Leer = kein QR-Code</small>
 						</label>
-						<label className="ns-field">
-							Passwort
-							<input
-								type="password"
-								value={props.password}
-								onChange={e => props.onPassword(e.target.value)}
-							/>
+						<PasswordField
+							label="Passwort"
+							value={props.password}
+							onChange={props.onPassword}
+						>
 							<small>Leer = offenes Netz. Wird verschlüsselt gespeichert.</small>
 							{tooLong && (
 								<small className="ns-warn">
 									⚠ Zu lang für einen sauber lesbaren Code auf dem Panel.
 								</small>
 							)}
-						</label>
+						</PasswordField>
 					</div>
 				</div>
 			</div>

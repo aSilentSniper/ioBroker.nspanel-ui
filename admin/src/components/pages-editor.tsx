@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type Connection from '@iobroker/adapter-react/Connection';
 import type { RoomConfig } from '../../../src/lib/floorplan';
 import {
@@ -63,6 +63,7 @@ import NumberField from './number-field';
 import PreviewFrame from './preview-frame';
 import Switch from './switch';
 import TextField from './text-field';
+import Empty from './empty';
 
 interface Props {
 	pages: PageConfig[];
@@ -72,6 +73,10 @@ interface Props {
 	onPick: (current: string, apply: (id: string) => void) => void;
 	/** page to select when the section opens */
 	focusId?: string;
+	/** time of the jump, so the same page can be opened twice */
+	focusAt?: number;
+	/** set when a tile of the floor plan opened the page: goes back there */
+	onBackToTile?: () => void;
 	/** the demo datapoints exist (dev-server): offer the demo pages */
 	demo?: boolean;
 	socket: Connection;
@@ -580,6 +585,8 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 	const [picking, setPicking] = useState(false);
 	const [tomorrow, setTomorrow] = useState(true);
 	const [confirm, confirmDialog] = useConfirm();
+	const typesRef = useRef<HTMLDivElement>(null);
+	const propsRef = useRef<HTMLDivElement>(null);
 	const index = Math.min(selected, pages.length - 1);
 	const page: PageConfig | undefined = pages[index];
 
@@ -589,7 +596,7 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 			setSelected(at);
 			setDesigning(false);
 		}
-	}, [props.focusId]);
+	}, [props.focusId, props.focusAt]);
 
 	const patch = (changes: Partial<PageConfig>): void =>
 		onChange(pages.map((entry, i) => (i === index ? { ...entry, ...changes } : entry)));
@@ -604,6 +611,16 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 		onChange(next);
 		setSelected(target);
 	};
+	// on narrow screens the settings are below the list: bring them into view
+	const showProps = (): void => {
+		setTimeout(() => propsRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 0);
+	};
+	const togglePicking = (): void => {
+		setPicking(!picking);
+		if (!picking) {
+			setTimeout(() => typesRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 0);
+		}
+	};
 	const add = (type: PageType): void => {
 		const name = TYPE_INFO[type].label.toUpperCase();
 		const entry: PageConfig = { id: newId(name, pages), name, type };
@@ -613,12 +630,14 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 		onChange([...pages, entry]);
 		setSelected(pages.length);
 		setPicking(false);
+		showProps();
 	};
 	const addDemo = (demo: PageConfig): void => {
 		const entry: PageConfig = { ...demo, id: newId(demo.name, pages) };
 		onChange([...pages, entry]);
 		setSelected(pages.length);
 		setPicking(false);
+		showProps();
 	};
 	const remove = (): void =>
 		confirm({
@@ -801,16 +820,12 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 					</div>
 					<div className="ns-props">
 						<h3>Datenquelle</h3>
+						<p className="ns-hint">
+							Die Termine kommen aus dem Adapter trashschedule, der seinen Kalender über den iCal-Adapter
+							bekommt.
+						</p>
 						<label className="ns-field">
-							Adapter
-							<input
-								value="trashschedule"
-								readOnly
-							/>
-							<small>Die Termine kommen aus dem Adapter trashschedule (Kalender per iCal-Adapter).</small>
-						</label>
-						<label className="ns-field">
-							Instanz
+							Instanz von trashschedule
 							<NumberField
 								value={config?.instance ?? 0}
 								min={0}
@@ -972,12 +987,22 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 	return (
 		<div className="ns-card">
 			<div className="ns-toolbar">
+				{props.onBackToTile && (
+					<button
+						type="button"
+						className="ns-btn"
+						onClick={props.onBackToTile}
+					>
+						← Zur Kachel
+					</button>
+				)}
 				<h2 style={{ margin: 0 }}>Seiten</h2>
 				<span style={{ flexGrow: 1 }} />
 				<button
 					type="button"
 					className="ns-btn primary"
-					onClick={() => setPicking(!picking)}
+					aria-expanded={picking}
+					onClick={togglePicking}
 				>
 					＋ Seite hinzufügen
 				</button>
@@ -1084,9 +1109,45 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 				Seiten sind alles außer den Räumen: Müll, Wallbox, Energie und so weiter. Sie erscheinen im Seitenmenü
 				des Panels und lassen sich von jeder Grundriss-Kachel aus öffnen.
 			</p>
-			<div className="ns-editor">
+			{picking && (
+				<div
+					ref={typesRef}
+					className="ns-canvas ns-picker"
+				>
+					<div className="ns-props-head">
+						<h3 className="ns-title">Neue Seite: Art wählen</h3>
+						<button
+							type="button"
+							className="ns-btn"
+							onClick={() => setPicking(false)}
+						>
+							Abbrechen
+						</button>
+					</div>
+					<div className="ns-types">
+						{PAGE_TYPES.map(type => (
+							<button
+								key={type}
+								type="button"
+								className="ns-type"
+								onClick={() => add(type)}
+							>
+								<strong>{TYPE_INFO[type].label}</strong>
+								<small>{TYPE_INFO[type].sub}</small>
+							</button>
+						))}
+					</div>
+				</div>
+			)}
+			<div className={pages.length > 0 ? 'ns-split' : undefined}>
 				<div>
-					{pages.length === 0 && <p className="ns-hint">Noch keine Seite.</p>}
+					{pages.length === 0 && !picking && (
+						<Empty
+							text="Noch keine Seite. Seiten zeigen am Panel zum Beispiel Müll, Energie, Rollos oder Musik und erscheinen im Seitenmenü."
+							action="＋ Erste Seite anlegen"
+							onAction={togglePicking}
+						/>
+					)}
 					{pages.map((entry, i) => (
 						<div
 							key={entry.id}
@@ -1096,7 +1157,10 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 								type="button"
 								className="ns-pagerow-main"
 								aria-current={i === index ? 'true' : undefined}
-								onClick={() => setSelected(i)}
+								onClick={() => {
+									setSelected(i);
+									showProps();
+								}}
 							>
 								<span
 									className="ns-pageicon"
@@ -1127,126 +1191,114 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 							>
 								↑
 							</button>
+							<button
+								type="button"
+								className="ns-btn icon"
+								aria-label={`${entry.name} nach unten`}
+								title="Nach unten"
+								disabled={i === pages.length - 1}
+								onClick={() => move(i, 1)}
+							>
+								↓
+							</button>
 						</div>
 					))}
-					{picking && (
-						<div
-							className="ns-card"
-							style={{ marginTop: 12 }}
-						>
-							<h3>Neue Seite: Art wählen</h3>
-							<div className="ns-types">
-								{PAGE_TYPES.map(type => (
-									<button
-										key={type}
-										type="button"
-										className="ns-type"
-										onClick={() => add(type)}
-									>
-										<strong>{TYPE_INFO[type].label}</strong>
-										<small>{TYPE_INFO[type].sub}</small>
-									</button>
-								))}
-							</div>
-						</div>
-					)}
 				</div>
 
-				<div className="ns-props">
-					{page ? (
-						<>
-							<h3>Seite: {page.name}</h3>
-							<TextField
-								label="Name (Titel auf dem Panel)"
-								value={page.name}
-								limit={12}
-								hard
-								onChange={name => patch({ name })}
-							/>
-							<label className="ns-field">
-								Art
-								<select
-									value={page.type}
-									disabled
-								>
-									<option value={page.type}>{TYPE_INFO[page.type].kind}</option>
-								</select>
-							</label>
-							<SymbolPicker
-								label="Symbol im Menü"
-								value={page.symbol}
-								none="Standard"
-								pictures={PAGE_ICONS.map(icon => ({
-									name: icon,
-									label: `Bild ${ICON_LABELS[icon]}`,
-									node: <Icon icon={icon} />,
-									on: iconOf(page) === icon,
-									choose: () => patch({ icon, symbol: undefined }),
-								}))}
-								onChange={name => patch({ symbol: name })}
-							/>
+				{page && (
+					<div
+						ref={propsRef}
+						className="ns-props"
+					>
+						<h3>Seite: {page.name}</h3>
+						<TextField
+							label="Name (Titel auf dem Panel)"
+							value={page.name}
+							limit={12}
+							hard
+							onChange={name => patch({ name })}
+						/>
+						<label className="ns-field">
+							Art
+							<select
+								value={page.type}
+								disabled
+							>
+								<option value={page.type}>{TYPE_INFO[page.type].kind}</option>
+							</select>
+						</label>
+						<SymbolPicker
+							label="Symbol im Menü"
+							value={page.symbol}
+							none="Standard"
+							pictures={PAGE_ICONS.map(icon => ({
+								name: icon,
+								label: `Bild ${ICON_LABELS[icon]}`,
+								node: <Icon icon={icon} />,
+								on: iconOf(page) === icon,
+								choose: () => patch({ icon, symbol: undefined }),
+							}))}
+							onChange={name => patch({ symbol: name })}
+						/>
+						<Switch
+							label="Im Seitenmenü zeigen"
+							on={page.menu !== false}
+							onChange={on => patch({ menu: on ? undefined : false })}
+						/>
+						{page.type === 'service' ? (
 							<Switch
-								label="Im Seitenmenü zeigen"
-								on={page.menu !== false}
-								onChange={on => patch({ menu: on ? undefined : false })}
+								label="Mit langem Druck öffnen (Titel im Grundriss, 1 Sekunde)"
+								on={page.longPress === true}
+								onChange={on => patch({ longPress: on ? true : undefined })}
 							/>
-							{page.type === 'service' ? (
-								<Switch
-									label="Mit langem Druck öffnen (Titel im Grundriss, 1 Sekunde)"
-									on={page.longPress === true}
-									onChange={on => patch({ longPress: on ? true : undefined })}
-								/>
-							) : (
-								<Switch
-									label="PIN verlangen"
-									on={page.pin === true}
-									onChange={on => patch({ pin: on ? true : undefined })}
-								/>
-							)}
-							{pageNeedsPin(page) && !props.hasPin && (
-								<p className="ns-warn">
-									⚠ Noch keine PIN gesetzt: Die Seite bleibt am Panel gesperrt. Die PIN steht unter
-									Anzeige.
-								</p>
-							)}
-							{page.type === 'trash' && (
-								<Switch
-									label="Bei Ereignis automatisch öffnen (z. B. Müll morgen)"
-									on={page.autoOpen === true}
-									onChange={on => patch({ autoOpen: on ? true : undefined })}
-								/>
-							)}
-							<div className="ns-field">
-								Geöffnet von
-								{page.menu !== false && <span>Seitenmenü</span>}
-								{openedBy.map(text => (
-									<span key={text}>{text}</span>
-								))}
-								<small>Im Grundriss: Kachel wählen, dann „Antippen im Grundriss“ → Seite.</small>
-							</div>
-							{page.type !== 'service' && (
-								<button
-									type="button"
-									className="ns-btn primary"
-									onClick={() => setDesigning(true)}
-								>
-									Seite gestalten →
-								</button>
-							)}
-							<div className="ns-chips">
-								<button
-									type="button"
-									className="ns-btn danger"
-									onClick={remove}
-								>
-									Seite löschen
-								</button>
-							</div>
-						</>
-					) : (
-						<p className="ns-hint">Seite oben wählen oder neu anlegen.</p>
-					)}
-				</div>
+						) : (
+							<Switch
+								label="PIN verlangen"
+								on={page.pin === true}
+								onChange={on => patch({ pin: on ? true : undefined })}
+							/>
+						)}
+						{pageNeedsPin(page) && !props.hasPin && (
+							<p className="ns-warn">
+								⚠ Noch keine PIN gesetzt: Die Seite bleibt am Panel gesperrt. Die PIN steht unter
+								Anzeige.
+							</p>
+						)}
+						{page.type === 'trash' && (
+							<Switch
+								label="Bei Ereignis automatisch öffnen (z. B. Müll morgen)"
+								on={page.autoOpen === true}
+								onChange={on => patch({ autoOpen: on ? true : undefined })}
+							/>
+						)}
+						<div className="ns-field">
+							Geöffnet von
+							{page.menu !== false && <span>Seitenmenü</span>}
+							{openedBy.map(text => (
+								<span key={text}>{text}</span>
+							))}
+							<small>Im Grundriss: Kachel wählen, dann „Antippen im Grundriss“ → Seite.</small>
+						</div>
+						{page.type !== 'service' && (
+							<button
+								type="button"
+								className="ns-btn primary"
+								onClick={() => setDesigning(true)}
+							>
+								Seite gestalten →
+							</button>
+						)}
+						<div className="ns-chips">
+							<button
+								type="button"
+								className="ns-btn danger"
+								onClick={remove}
+							>
+								Seite löschen
+							</button>
+						</div>
+					</div>
+				)}
 			</div>
 			{confirmDialog}
 		</div>

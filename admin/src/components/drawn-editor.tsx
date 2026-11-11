@@ -21,6 +21,7 @@ import NumberField from './number-field';
 import PreviewFrame from './preview-frame';
 import Switch from './switch';
 import TextField from './text-field';
+import Empty from './empty';
 
 interface Props {
 	page: PageConfig;
@@ -76,17 +77,28 @@ function ClimateFields(props: Props): React.JSX.Element {
 					</button>
 				))}
 			</div>
-			<button
-				type="button"
-				className="ns-btn"
-				disabled={zones.length >= MAX_ZONES}
-				onClick={() => {
-					setZones([...zones, { name: `KREIS ${zones.length + 1}` }]);
-					setSelected(zones.length);
-				}}
-			>
-				＋ Heizkreis
-			</button>
+			{zones.length === 0 ? (
+				<Empty
+					text="Noch kein Heizkreis. Ein Heizkreis zeigt Ist- und Solltemperatur und lässt das Soll am Panel ändern."
+					action="＋ Erster Heizkreis"
+					onAction={() => {
+						setZones([{ name: 'KREIS 1' }]);
+						setSelected(0);
+					}}
+				/>
+			) : (
+				<button
+					type="button"
+					className="ns-btn"
+					disabled={zones.length >= MAX_ZONES}
+					onClick={() => {
+						setZones([...zones, { name: `KREIS ${zones.length + 1}` }]);
+						setSelected(zones.length);
+					}}
+				>
+					＋ Heizkreis
+				</button>
+			)}
 			{zone && (
 				<>
 					<div className="ns-props-head">
@@ -376,8 +388,11 @@ function ScheduleFields(props: Props): React.JSX.Element {
 				dann Vorrang vor diesen Werten.
 			</p>
 			{items.map((item, i) => (
-				<React.Fragment key={i}>
-					<div className="ns-fields">
+				<div
+					key={i}
+					className="ns-sub"
+				>
+					<div className="ns-fields four">
 						<TextField
 							label="Name"
 							value={item.name}
@@ -444,17 +459,25 @@ function ScheduleFields(props: Props): React.JSX.Element {
 							Entfernen
 						</button>
 					</div>
-				</React.Fragment>
+				</div>
 			))}
-			<button
-				type="button"
-				className="ns-btn"
-				onClick={() =>
-					setItems([...items, { name: `Zeit ${items.length + 1}`, time: '07:00', id: '', value: 'true' }])
-				}
-			>
-				＋ Schaltzeit
-			</button>
+			{items.length === 0 ? (
+				<Empty
+					text="Noch keine Schaltzeit. Eine Schaltzeit setzt zur Uhrzeit an den gewählten Tagen einen Datenpunkt, etwa die Kaffeemaschine um 6:30."
+					action="＋ Erste Schaltzeit"
+					onAction={() => setItems([{ name: 'Zeit 1', time: '07:00', id: '', value: 'true' }])}
+				/>
+			) : (
+				<button
+					type="button"
+					className="ns-btn"
+					onClick={() =>
+						setItems([...items, { name: `Zeit ${items.length + 1}`, time: '07:00', id: '', value: 'true' }])
+					}
+				>
+					＋ Schaltzeit
+				</button>
+			)}
 			{confirmDialog}
 		</>
 	);

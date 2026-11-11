@@ -119,6 +119,51 @@ export function adapterStatus(
 	return connected ? { text: 'Broker verbunden', tone: 'ok' } : { text: 'Broker getrennt', tone: 'bad' };
 }
 
+/** one step of the first setup */
+export interface SetupStep {
+	/** what is checked */
+	text: string;
+	/** done, missing, or not known yet */
+	state: 'ok' | 'bad' | 'wait';
+	/** what to do while it is missing */
+	todo?: string;
+}
+
+/**
+ * Checklist of the first setup: adapter, broker, panels. Unknown values wait.
+ *
+ * @param alive the adapter runs, undefined until it was read, null when reading failed
+ * @param connected the adapter reaches the broker, null when unknown
+ * @param panels name and online state of each panel, undefined until it was read
+ */
+export function setupSteps(
+	alive: boolean | null | undefined,
+	connected: boolean | null,
+	panels: { name: string; online: boolean | undefined }[],
+): SetupStep[] {
+	const known = (value: boolean | null | undefined): SetupStep['state'] =>
+		value === true ? 'ok' : value === false ? 'bad' : 'wait';
+	const running = alive !== false;
+	const steps: SetupStep[] = [
+		{
+			text: 'Adapter läuft',
+			state: known(alive),
+			todo: 'Die Instanz unter „Instanzen“ starten.',
+		},
+		{
+			text: 'Broker verbunden',
+			state: running ? known(connected) : 'wait',
+			todo: 'URL, Benutzer und Passwort unten prüfen und speichern. Der Adapter verbindet sich dann neu.',
+		},
+		...panels.map(panel => ({
+			text: `Panel „${panel.name}“ meldet sich`,
+			state: running && connected ? known(panel.online) : ('wait' as const),
+			todo: 'Unter Panels das Tasmota-Topic prüfen. Tasmota muss mit demselben Broker verbunden sein.',
+		})),
+	];
+	return steps.map(step => (step.state === 'bad' ? step : { text: step.text, state: step.state }));
+}
+
 const BUTTON_ACTIONS: Record<string, string> = {
 	SINGLE: 'single',
 	DOUBLE: 'double',

@@ -386,11 +386,6 @@ html {
 }
 
 /* ---------- Fields ---------- */
-.ns-grid {
-	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
-	gap: 14px;
-}
 .ns-field {
 	display: flex;
 	flex-direction: column;
@@ -885,7 +880,7 @@ html {
 	color: var(--text);
 	font: inherit;
 	text-align: left;
-	cursor: pointer;
+	cursor: default;
 }
 .ns .ns-panel-row.on {
 	border-color: var(--accent);
@@ -947,14 +942,9 @@ html {
 }
 .ns .ns-tab.on {
 	border-color: var(--accent);
-	background: var(--accent);
-	color: var(--on-accent);
-}
-.ns .ns-tab.on .ns-dot {
-	border-color: var(--on-accent);
-}
-.ns .ns-tab.on .ns-dot.ok {
-	background: var(--on-accent);
+	background: var(--accent-soft);
+	color: var(--accent);
+	box-shadow: inset 0 0 0 1px var(--accent);
 }
 .ns .ns-tab small {
 	padding: 1px 6px;
@@ -964,7 +954,7 @@ html {
 	font-size: var(--text-xs);
 }
 .ns .ns-tab.on small {
-	background: var(--on-accent);
+	background: var(--card);
 	color: var(--accent);
 }
 .ns .ns-scope {
@@ -1179,4 +1169,211 @@ html {
 .ns .ns-nav-item:focus-visible,
 .ns .ns-pagerow-main:focus-visible {
 	outline-offset: -2px;
+}
+
+/* list and its settings: side by side from 1000 px, the settings stay in view */
+.ns .ns-split {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--space-4);
+	align-items: start;
+}
+@media (min-width: 1000px) {
+	.ns .ns-split {
+		grid-template-columns: minmax(0, 1fr) minmax(320px, 400px);
+	}
+	.ns .ns-split > .ns-props {
+		position: sticky;
+		top: 72px;
+		grid-template-columns: minmax(0, 1fr);
+		max-height: calc(100vh - 88px);
+		overflow-y: auto;
+	}
+}
+.ns .ns-picker {
+	display: grid;
+	gap: var(--space-3);
+	margin-bottom: var(--space-4);
+}
+
+/* empty state: one sentence of use and one button */
+.ns .ns-empty {
+	display: grid;
+	justify-items: start;
+	gap: var(--space-3);
+	padding: var(--space-5);
+	border: 1px dashed var(--fieldline);
+	border-radius: var(--radius-m);
+	color: var(--muted);
+	font-size: var(--text-s);
+	line-height: 1.45;
+}
+.ns .ns-empty p {
+	margin: 0;
+}
+.ns .ns-props > .ns-empty {
+	grid-column: 1 / -1;
+}
+
+/* a repeated entry (rule, item) as its own sub card */
+.ns .ns-sub {
+	margin-bottom: var(--space-3);
+	padding: 14px;
+	border: 1px solid var(--line);
+	border-radius: var(--radius-m);
+	background: var(--panel);
+}
+.ns .ns-sub + .ns-btn {
+	margin-top: var(--space-1);
+}
+.ns .ns-props > .ns-sub {
+	grid-column: 1 / -1;
+	margin-bottom: 0;
+}
+.ns .ns-sub > .ns-fields + * {
+	margin-top: var(--space-3);
+}
+.ns .ns-fields.four {
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+@media (max-width: 1000px) {
+	.ns .ns-fields.four {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+@media (max-width: 800px) {
+	.ns .ns-fields.four {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+/* groups inside long forms; rarely needed fields fold away */
+.ns .ns-props > .ns-group,
+.ns .ns-props > .ns-more {
+	grid-column: 1 / -1;
+}
+.ns .ns-props h3.ns-group {
+	margin-top: var(--space-2);
+	color: var(--muted);
+	font-size: var(--text-xs);
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+}
+.ns .ns-more {
+	margin: var(--space-3) 0 0;
+	border-top: 1px solid var(--line);
+	padding-top: var(--space-3);
+}
+.ns .ns-more > summary {
+	cursor: pointer;
+	color: var(--muted);
+	font-size: var(--text-s);
+	font-weight: 700;
+	margin-bottom: var(--space-3);
+}
+.ns .ns-more:not([open]) > summary {
+	margin-bottom: 0;
+}
+
+/* unsaved changes: a note in the head, a mark in the navigation */
+.ns .ns-unsaved {
+	margin: 0;
+	padding: var(--space-1) var(--space-3);
+	border: 1px solid var(--warn);
+	border-radius: var(--radius-pill);
+	color: var(--warn);
+	font-size: var(--text-xs);
+	font-weight: 700;
+}
+.ns .ns-nav .ns-nav-item {
+	position: relative;
+}
+.ns .ns-unsaved-mark {
+	position: absolute;
+	top: 50%;
+	right: 6px;
+	width: 8px;
+	height: 8px;
+	margin-top: -4px;
+	border-radius: 50%;
+	background: var(--warn);
+}
+.ns .ns-nav-item em {
+	margin-right: var(--space-2);
+}
+.ns .ns-sr {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	white-space: nowrap;
+}
+.ns [hidden] {
+	display: none !important;
+}
+@media (max-width: 1000px) {
+	.ns .ns-unsaved {
+		order: 10;
+		flex-basis: 100%;
+		border-radius: var(--radius-m);
+	}
+	.ns-head {
+		flex-wrap: wrap;
+	}
+}
+
+/* checklist of the first setup */
+.ns .ns-setup {
+	margin-bottom: var(--space-4);
+	padding: 14px;
+	border: 1px solid var(--warn);
+	border-radius: var(--radius-m);
+	background: var(--panel);
+}
+.ns .ns-setup ol {
+	display: grid;
+	gap: var(--space-2);
+	margin: var(--space-3) 0;
+	padding: 0;
+	list-style: none;
+}
+.ns .ns-setup li {
+	display: flex;
+	gap: var(--space-2);
+	font-size: var(--text-m);
+	font-weight: 600;
+}
+.ns .ns-setup li > span:first-child {
+	flex-shrink: 0;
+	width: 18px;
+	font-weight: 800;
+	text-align: center;
+}
+.ns .ns-setup li.ok > span:first-child {
+	color: var(--ok);
+}
+.ns .ns-setup li.bad > span:first-child {
+	color: var(--bad);
+}
+.ns .ns-setup li.wait {
+	color: var(--muted);
+}
+.ns .ns-setup small {
+	display: block;
+	color: var(--muted);
+	font-size: var(--text-xs);
+	font-weight: 500;
+}
+.ns .ns-setup .ns-hint {
+	margin: 0;
+}
+/* editor titles inside cards keep their own look, not the one of the card sub heads */
+.ns .ns-card h3.ns-title {
+	margin: 0;
+	color: var(--text);
+	font-size: var(--text-m);
+	font-weight: 700;
+	text-transform: none;
+	letter-spacing: 0;
 }
