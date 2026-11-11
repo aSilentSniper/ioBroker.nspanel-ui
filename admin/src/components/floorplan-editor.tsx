@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { DEFAULT_THEME } from '../../../src/lib/protocol';
+import { DEFAULT_THEME, INK_ON_COLOR } from '../../../src/lib/protocol';
 import {
 	BORDER,
 	fitRect,
@@ -65,6 +65,7 @@ interface Props {
 	idlePanel?: React.ReactNode;
 }
 
+/** colors of the floor plan as the display draws it (off and border are fixed in the HMI) */
 const COLORS = {
 	bg: DEFAULT_THEME.bg,
 	on: 'var(--panel-accent)',
@@ -72,7 +73,7 @@ const COLORS = {
 	border: '#5B6577',
 	text: DEFAULT_THEME.text,
 	muted: DEFAULT_THEME.muted,
-	select: '#3b82f6',
+	select: 'var(--select)',
 	attention: 'var(--panel-accent)',
 };
 
@@ -360,8 +361,8 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 										? 'morgen: Gelber Sack'
 										: `${(target.tiles ?? []).length} Kacheln`
 									: '';
-								const ink = attention ? '#111111' : COLORS.text;
-								const inkMuted = attention ? '#111111' : COLORS.muted;
+								const ink = attention ? INK_ON_COLOR : COLORS.text;
+								const inkMuted = attention ? INK_ON_COLOR : COLORS.muted;
 								return (
 									<g key={r.id + i}>
 										{shown.map(([x, y, w, h], j) => (
@@ -491,7 +492,7 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 										y={h.y - 4}
 										width={8}
 										height={8}
-										fill="#fff"
+										fill="var(--knob)"
 										stroke={COLORS.select}
 										strokeWidth={2}
 										style={{ cursor: `${h.handle}-resize` }}

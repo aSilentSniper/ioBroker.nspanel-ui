@@ -38,7 +38,7 @@ import NetworkEditor from './network-editor';
 import PowerEditor from './power-editor';
 import ScreenEditor from './screen-editor';
 import ShutterEditor from './shutter-editor';
-import { DEFAULT_THEME } from '../../../src/lib/protocol';
+import { DEFAULT_THEME, INK_ON_COLOR } from '../../../src/lib/protocol';
 import { normalizeTiles, opensOf } from '../../../src/lib/roompage';
 import {
 	buildTrashPage,
@@ -107,9 +107,6 @@ const TYPE_INFO: Record<PageType, { label: string; sub: string; kind: string }> 
 	chart: { label: 'Diagramm', sub: 'Säulen oder Linie aus dem Verlauf', kind: 'Diagrammseite' },
 	schedule: { label: 'Zeitplan', sub: 'Schaltzeiten, am Panel änderbar', kind: 'Zeitplanseite' },
 };
-
-/** page types of the design that do not exist yet */
-const SOON: { label: string; sub: string }[] = [];
 
 const ICON_LABELS: Record<PageIcon, string> = {
 	bin: 'Tonne',
@@ -441,7 +438,7 @@ function TrashPreview(props: { page: TrashPage }): React.JSX.Element {
 						y={94}
 						fontSize={17}
 						fontWeight={800}
-						fill="#111111"
+						fill={INK_ON_COLOR}
 						letterSpacing={1.5}
 					>
 						{card.top}
@@ -453,7 +450,7 @@ function TrashPreview(props: { page: TrashPage }): React.JSX.Element {
 							y={134 + i * 34}
 							fontSize={32}
 							fontWeight={800}
-							fill="#111111"
+							fill={INK_ON_COLOR}
 						>
 							{line}
 						</text>
@@ -463,7 +460,7 @@ function TrashPreview(props: { page: TrashPage }): React.JSX.Element {
 						y={204}
 						fontSize={13}
 						fontWeight={700}
-						fill="#111111"
+						fill={INK_ON_COLOR}
 					>
 						{card.sub.split(' · ')[0]}
 					</text>
@@ -472,7 +469,7 @@ function TrashPreview(props: { page: TrashPage }): React.JSX.Element {
 						y={222}
 						fontSize={13}
 						fontWeight={700}
-						fill="#111111"
+						fill={INK_ON_COLOR}
 					>
 						{card.sub.split(' · ')[1] ?? ''}
 					</text>
@@ -484,7 +481,7 @@ function TrashPreview(props: { page: TrashPage }): React.JSX.Element {
 								width={172}
 								height={44}
 								rx={12}
-								fill="#111111"
+								fill={INK_ON_COLOR}
 							/>
 							<text
 								x={114}
@@ -1150,17 +1147,6 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 										<small>{TYPE_INFO[type].sub}</small>
 									</button>
 								))}
-								{SOON.map(entry => (
-									<button
-										key={entry.label}
-										type="button"
-										className="ns-type"
-										disabled
-									>
-										<strong>{entry.label}</strong>
-										<small>{entry.sub} · kommt noch</small>
-									</button>
-								))}
 							</div>
 						</div>
 					)}
@@ -1186,26 +1172,17 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 									<option value={page.type}>{TYPE_INFO[page.type].kind}</option>
 								</select>
 							</label>
-							<label className="ns-field">
-								Symbol im Menü
-								<select
-									value={iconOf(page)}
-									onChange={e => patch({ icon: e.target.value as PageIcon })}
-								>
-									{PAGE_ICONS.map(icon => (
-										<option
-											key={icon}
-											value={icon}
-										>
-											{ICON_LABELS[icon]}
-										</option>
-									))}
-								</select>
-							</label>
 							<SymbolPicker
-								label="Eigenes Symbol (optional)"
+								label="Symbol im Menü"
 								value={page.symbol}
-								none="wie oben"
+								none="Standard"
+								pictures={PAGE_ICONS.map(icon => ({
+									name: icon,
+									label: `Bild ${ICON_LABELS[icon]}`,
+									node: <Icon icon={icon} />,
+									on: iconOf(page) === icon,
+									choose: () => patch({ icon, symbol: undefined }),
+								}))}
 								onChange={name => patch({ symbol: name })}
 							/>
 							<Switch

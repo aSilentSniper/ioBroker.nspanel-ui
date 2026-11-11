@@ -35,8 +35,8 @@ export const DEFAULT_THEME: Record<ThemeRole, string> = {
 	info: '#5AC8FA',
 };
 
-/** dark text and symbols on a bright accent color */
-const ON_ACCENT_DARK = '#111111';
+/** dark text and symbols on a bright color (accent, ok, warn, info) */
+export const INK_ON_COLOR = '#111111';
 
 /** HMI version this adapter expects and ships; older ones get an update offer */
 export const HMI_VERSION = '0.3.0';
@@ -90,7 +90,7 @@ export function onAccentColor(accent: string): string {
 	const [r, g, b] = [1, 3, 5]
 		.map(start => parseInt(accent.slice(start, start + 2), 16) / 255)
 		.map(c => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
-	return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.18 ? ON_ACCENT_DARK : DEFAULT_THEME.text;
+	return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.18 ? INK_ON_COLOR : DEFAULT_THEME.text;
 }
 
 /**

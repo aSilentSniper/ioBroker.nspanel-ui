@@ -28,6 +28,7 @@ import { adapterStatus } from '../../../src/lib/device';
 import { DEFAULT_THEME, normalizeAccent, onAccentColor } from '../../../src/lib/protocol';
 import { isPin } from '../../../src/lib/pinpage';
 import { mqttUrlProblem } from '../../../src/lib/input';
+import { symbolGlyph } from '../../../src/lib/symbols';
 import FloorplanEditor from './floorplan-editor';
 import PagesEditor from './pages-editor';
 import NoticeEditor from './notice-editor';
@@ -58,13 +59,13 @@ interface SettingsProps {
 const CUSTOM = 'custom';
 
 const SECTIONS = [
-	{ key: 'connection', label: 'Verbindung', icon: '🔌', sub: 'MQTT & Updates' },
-	{ key: 'panels', label: 'Panels', icon: '📟', sub: 'Status, Tasten, Startseite' },
-	{ key: 'plan', label: 'Grundriss', icon: '🏠', sub: 'Etagen & Kacheln' },
-	{ key: 'pages', label: 'Seiten', icon: '📄', sub: 'Menü, Müll, eigene Seiten' },
-	{ key: 'display', label: 'Anzeige', icon: '🎨', sub: 'Farbe, Schoner, Nacht' },
-	{ key: 'weather', label: 'Wetter', icon: '🌤', sub: 'Quelle & Datenpunkte' },
-	{ key: 'backup', label: 'Import / Export', icon: '💾', sub: 'Sichern & Teilen' },
+	{ key: 'connection', label: 'Verbindung', icon: 'lan', sub: 'MQTT & Updates' },
+	{ key: 'panels', label: 'Panels', icon: 'tablet', sub: 'Status, Tasten, Startseite' },
+	{ key: 'plan', label: 'Grundriss', icon: 'home-outline', sub: 'Etagen & Kacheln' },
+	{ key: 'pages', label: 'Seiten', icon: 'bookshelf', sub: 'Menü, Müll, eigene Seiten' },
+	{ key: 'display', label: 'Anzeige', icon: 'palette', sub: 'Farbe, Schoner, Nacht' },
+	{ key: 'weather', label: 'Wetter', icon: 'weather-partly-cloudy', sub: 'Quelle & Datenpunkte' },
+	{ key: 'backup', label: 'Import / Export', icon: 'package-variant', sub: 'Sichern & Teilen' },
 ] as const;
 
 type Section = (typeof SECTIONS)[number]['key'];
@@ -770,10 +771,10 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 							onClick={() => setSection(s.key)}
 						>
 							<span
-								className="ns-nav-icon"
+								className="ns-nav-icon ns-mdi"
 								aria-hidden="true"
 							>
-								{s.icon}
+								{symbolGlyph(s.icon)}
 							</span>
 							<span>
 								<b>{s.label}</b>

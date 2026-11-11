@@ -7,6 +7,17 @@ interface Props {
 	/** text of the choice for no symbol */
 	none: string;
 	onChange: (name: string | undefined) => void;
+	/** fixed pictures offered before the symbols; with them there is no choice for no symbol */
+	pictures?: Picture[];
+}
+
+interface Picture {
+	name: string;
+	label: string;
+	node: React.ReactNode;
+	/** this picture is the current choice */
+	on: boolean;
+	choose: () => void;
 }
 
 /**
@@ -15,7 +26,8 @@ interface Props {
  * @param props current symbol and change handler
  */
 export default function SymbolPicker(props: Props): React.JSX.Element {
-	const { label, value, none, onChange } = props;
+	const { label, value, none, onChange, pictures } = props;
+	const picture = value ? undefined : pictures?.find(entry => entry.on);
 	const [open, setOpen] = useState(false);
 	const [search, setSearch] = useState('');
 	const shown = SYMBOLS.filter(name => name.includes(search.trim().toLowerCase()));
@@ -33,7 +45,8 @@ export default function SymbolPicker(props: Props): React.JSX.Element {
 				onClick={() => setOpen(!open)}
 			>
 				{value && <span className="ns-mdi">{symbolGlyph(value)}</span>}
-				{value ?? none}
+				{picture?.node}
+				{value ?? picture?.label ?? none}
 			</button>
 			{open && (
 				<div className="ns-symbols">
@@ -43,16 +56,41 @@ export default function SymbolPicker(props: Props): React.JSX.Element {
 						aria-label="Symbol suchen"
 						onChange={e => setSearch(e.target.value)}
 					/>
+					{pictures && (
+						<>
+							<small>Bilder des Panel-Menüs</small>
+							<div className="ns-symbol-grid">
+								{pictures.map(entry => (
+									<button
+										key={entry.name}
+										type="button"
+										title={entry.label}
+										aria-label={entry.label}
+										className={entry.on && !value ? 'on' : ''}
+										onClick={() => {
+											entry.choose();
+											setOpen(false);
+										}}
+									>
+										{entry.node}
+									</button>
+								))}
+							</div>
+							<small>Symbole</small>
+						</>
+					)}
 					<div className="ns-symbol-grid">
-						<button
-							type="button"
-							title={none}
-							aria-label={none}
-							className={value ? '' : 'on'}
-							onClick={() => choose(undefined)}
-						>
-							✕
-						</button>
+						{!pictures && (
+							<button
+								type="button"
+								title={none}
+								aria-label={none}
+								className={value ? '' : 'on'}
+								onClick={() => choose(undefined)}
+							>
+								✕
+							</button>
+						)}
 						{shown.map(name => (
 							<button
 								key={name}

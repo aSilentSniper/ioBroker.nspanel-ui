@@ -395,7 +395,7 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 												height={h + 4}
 												rx={18}
 												fill="none"
-												stroke="#3b82f6"
+												stroke="var(--select)"
 												strokeWidth={3}
 												style={{ pointerEvents: 'none' }}
 											/>

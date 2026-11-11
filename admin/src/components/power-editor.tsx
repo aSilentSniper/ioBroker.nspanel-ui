@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import type { EnergyConfig, HeroColor, PageConfig, WallboxConfig } from '../../../src/lib/pages';
 import { HERO_COLORS } from '../../../src/lib/pages';
-import { DEFAULT_THEME } from '../../../src/lib/protocol';
+import { DEFAULT_THEME, INK_ON_COLOR } from '../../../src/lib/protocol';
 import type { StateValue } from '../../../src/lib/roompage';
 import { type Box, type BoxesPage, buildEnergyPage, buildWallboxPage } from '../../../src/lib/powerpage';
 import EditorHeader from './editor-header';
@@ -58,7 +58,7 @@ function roleColor(role: number): { fill: string; ink: string } {
 	const fills = [C.accent, C.ok, C.warn, C.info, C.tile];
 	return {
 		fill: fills[role] ?? C.accent,
-		ink: role === 4 ? C.text : role === 0 ? 'var(--panel-on-accent)' : '#111111',
+		ink: role === 4 ? C.text : role === 0 ? 'var(--panel-on-accent)' : INK_ON_COLOR,
 	};
 }
 
@@ -363,7 +363,7 @@ function BoxesPreview(props: {
 					height={frame.h + 4}
 					rx={18}
 					fill="none"
-					stroke="#3b82f6"
+					stroke="var(--select)"
 					strokeWidth={3}
 					style={{ pointerEvents: 'none' }}
 				/>

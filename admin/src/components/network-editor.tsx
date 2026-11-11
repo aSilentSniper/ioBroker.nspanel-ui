@@ -1,7 +1,7 @@
 import React from 'react';
 import { buildNetworkPage, MAX_QR_MODULES, type NetworkPage } from '../../../src/lib/networkpage';
 import type { NetworkConfig, PageConfig } from '../../../src/lib/pages';
-import { DEFAULT_THEME } from '../../../src/lib/protocol';
+import { DEFAULT_THEME, INK_ON_COLOR } from '../../../src/lib/protocol';
 import EditorHeader from './editor-header';
 import IdField from './id-field';
 import PreviewFrame from './preview-frame';
@@ -61,7 +61,7 @@ export function NetworkPreview(props: { page: NetworkPage }): React.JSX.Element 
 				y={92}
 				fontSize={17}
 				fontWeight={800}
-				fill="#111111"
+				fill={INK_ON_COLOR}
 			>
 				{page.online === undefined ? '' : page.online ? 'ONLINE' : 'OFFLINE'}
 			</text>
@@ -70,7 +70,7 @@ export function NetworkPreview(props: { page: NetworkPage }): React.JSX.Element 
 				y={91}
 				fontSize={13}
 				fontWeight={700}
-				fill="#111111"
+				fill={INK_ON_COLOR}
 				textAnchor="end"
 			>
 				{page.since}
