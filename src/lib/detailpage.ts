@@ -17,6 +17,7 @@ import {
 } from './draw';
 import { hexToRgb565 } from './protocol';
 import { DEFAULT_FAN_STEPS, fanStep } from './roompage';
+import { t } from './i18n';
 
 /** dark text on the green and yellow status */
 const INK_ON_STATUS = 4226;
@@ -41,12 +42,24 @@ const SNAP = 5;
 export type DetailKind = 'light' | 'shutter' | 'fan' | 'select' | 'timer' | 'lock';
 
 const DETAIL_TITLES: Record<DetailKind, string> = {
-	light: 'LICHT',
-	shutter: 'ROLLO',
-	fan: 'VENTILATOR',
-	select: 'AUSWAHL',
-	timer: 'TIMER',
-	lock: 'SCHLOSS',
+	get light(): string {
+		return t('LICHT');
+	},
+	get shutter(): string {
+		return t('ROLLO');
+	},
+	get fan(): string {
+		return t('VENTILATOR');
+	},
+	get select(): string {
+		return t('AUSWAHL');
+	},
+	get timer(): string {
+		return t('TIMER');
+	},
+	get lock(): string {
+		return t('SCHLOSS');
+	},
 };
 
 export interface TimerView {
@@ -143,24 +156,32 @@ function lightDetail(canvas: Canvas, tile: RoomTileConfig, get: Getter): void {
 		const max = tile.dimMax ?? 100;
 		const level = numberOf(get(tile.dimId)) ?? 0;
 		const percent = Math.round((level / max) * 100);
-		sliders.value('HELLIGKEIT', `${percent} %`, percent / 100, 'dim');
+		sliders.value(t('HELLIGKEIT'), `${percent} %`, percent / 100, 'dim');
 	}
 	if (tile.ctId) {
 		const [low, high] = [tile.ctMin ?? 0, tile.ctMax ?? 100];
 		const value = numberOf(get(tile.ctId)) ?? low;
 		const label = high > 1000 ? `${Math.round(value)} K` : `${Math.round(value)}`;
 		const steps = Array.from({ length: CT_STEPS }, (_, i) => mix(i / (CT_STEPS - 1)));
-		sliders.colors('FARBTEMPERATUR', label, (value - low) / Math.max(1, high - low), 'ct', steps);
+		sliders.colors(t('FARBTEMPERATUR'), label, (value - low) / Math.max(1, high - low), 'ct', steps);
 	}
 	if (tile.colorId) {
 		const raw = get(tile.colorId);
 		const hue = tile.colorMode === 'rgb' ? (hexToHue(String(raw ?? '')) ?? 0) : (numberOf(raw) ?? 0);
 		const steps = Array.from({ length: COLOR_STEPS }, (_, i) => hexToRgb565(hueToHex((i * 360) / COLOR_STEPS)));
-		sliders.colors('FARBE', '', hue / 360, 'color', steps);
+		sliders.colors(t('FARBE'), '', hue / 360, 'color', steps);
 	}
 	if (ids.length > 0) {
 		canvas.part();
-		canvas.button(HEAD_BUTTON.x, HEAD_BUTTON.y, HEAD_BUTTON.w, HEAD_BUTTON.h, on ? 'AN' : 'AUS', 'toggle', on);
+		canvas.button(
+			HEAD_BUTTON.x,
+			HEAD_BUTTON.y,
+			HEAD_BUTTON.w,
+			HEAD_BUTTON.h,
+			on ? t('AN') : t('AUS'),
+			'toggle',
+			on,
+		);
 	}
 }
 
@@ -168,17 +189,25 @@ function shutterDetail(canvas: Canvas, tile: RoomTileConfig, get: Getter): void 
 	const sliders = new Sliders(canvas);
 	const raw = tile.id ? numberOf(get(tile.id)) : undefined;
 	const open = raw === undefined ? 0 : tile.invert ? 100 - raw : raw;
-	sliders.value('POSITION', raw === undefined ? '--' : `${Math.round(open)} %`, open / 100, 'position');
+	sliders.value(t('POSITION'), raw === undefined ? '--' : `${Math.round(open)} %`, open / 100, 'position');
 	if (tile.tiltId) {
 		const tilt = numberOf(get(tile.tiltId)) ?? 0;
-		sliders.value('LAMELLEN', `${Math.round(tilt)} %`, tilt / 100, 'tilt');
+		sliders.value(t('LAMELLEN'), `${Math.round(tilt)} %`, tilt / 100, 'tilt');
 	}
+	// the German word is also the action: only what the panel shows is translated
 	const labels = tile.stopId ? ['HOCH', 'STOPP', 'RUNTER'] : ['HOCH', 'RUNTER'];
 	const width = (AREA.width - (labels.length - 1) * BUTTON_ROW.gap) / labels.length;
 	canvas.part();
 	labels.forEach((label, i) => {
 		const x = AREA.left + i * (width + BUTTON_ROW.gap);
-		canvas.button(Math.round(x), BUTTON_ROW.top, Math.round(width), BUTTON_ROW.height, label, label.toLowerCase());
+		canvas.button(
+			Math.round(x),
+			BUTTON_ROW.top,
+			Math.round(width),
+			BUTTON_ROW.height,
+			t(label),
+			label.toLowerCase(),
+		);
 	});
 }
 
@@ -198,7 +227,7 @@ function fanDetail(canvas: Canvas, tile: RoomTileConfig, get: Getter): void {
 			FAN_TOP,
 			width,
 			height,
-			step === 0 ? 'AUS' : String(step),
+			step === 0 ? t('AUS') : String(step),
 			`speed:${step}`,
 			step === current,
 			step === 0 ? FONT.num24 : FONT.num48,
@@ -237,8 +266,8 @@ function timerDetail(canvas: Canvas, timer: TimerView): void {
 		canvas.button(AREA.left + i * 112, 196, 104, 52, label, `add:${label}`, false, FONT.num32);
 	});
 	canvas.part();
-	canvas.button(AREA.left, 256, 216, 48, timer.running ? 'PAUSE' : 'START', 'start', !timer.running);
-	canvas.button(244, 256, 216, 48, 'ZURÜCKSETZEN', 'reset');
+	canvas.button(AREA.left, 256, 216, 48, timer.running ? t('PAUSE') : t('START'), 'start', !timer.running);
+	canvas.button(244, 256, 216, 48, t('ZURÜCKSETZEN'), 'reset');
 }
 
 function lockDetail(canvas: Canvas, tile: RoomTileConfig, get: Getter): void {
@@ -246,17 +275,17 @@ function lockDetail(canvas: Canvas, tile: RoomTileConfig, get: Getter): void {
 	const locked = tile.id ? get(tile.id) === true : false;
 	const color = locked ? theme.ok : theme.warn;
 	canvas.box(AREA.left, 64, AREA.width, 124, color);
-	canvas.text(40, 92, 400, 68, locked ? 'ABGESCHLOSSEN' : 'OFFEN', {
+	canvas.text(40, 92, 400, 68, locked ? t('ABGESCHLOSSEN') : t('OFFEN'), {
 		font: FONT.num48,
 		color: INK_ON_STATUS,
 		bg: color,
 		align: ALIGN.center,
 	});
 	canvas.part();
-	canvas.button(AREA.left, 196, 216, 108, 'ABSCHLIESSEN', 'lock', locked);
-	canvas.button(244, 196, 216, tile.openId ? 50 : 108, 'AUFSCHLIESSEN', 'unlock', !locked);
+	canvas.button(AREA.left, 196, 216, 108, t('ABSCHLIESSEN'), 'lock', locked);
+	canvas.button(244, 196, 216, tile.openId ? 50 : 108, t('AUFSCHLIESSEN'), 'unlock', !locked);
 	if (tile.openId) {
-		canvas.button(244, 254, 216, 50, 'TÜR ÖFFNEN', 'open');
+		canvas.button(244, 254, 216, 50, t('TÜR ÖFFNEN'), 'open');
 	}
 }
 

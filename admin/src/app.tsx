@@ -3,7 +3,11 @@ import React from 'react';
 import { type Theme, type StyleRules, withStyles } from '@material-ui/core/styles';
 
 import GenericApp from '@iobroker/adapter-react/GenericApp';
+import { setLanguage } from '../../src/lib/i18n';
 import Settings from './components/settings';
+
+// the language GenericApp read from the system settings (the import resolves to the i18n folder next to it)
+const I18n: { getLanguage: () => string } = require('@iobroker/adapter-react/i18n').default;
 import type { GenericAppProps, GenericAppSettings } from '@iobroker/adapter-react/types';
 
 const styles = (_theme: Theme): StyleRules => ({
@@ -58,6 +62,8 @@ class App extends GenericApp {
 		if (!this.state.loaded) {
 			return super.render();
 		}
+		// texts of the admin and its previews follow the language of ioBroker
+		setLanguage(I18n.getLanguage());
 
 		return (
 			<div className="App">

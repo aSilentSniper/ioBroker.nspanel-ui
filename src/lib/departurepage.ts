@@ -3,6 +3,7 @@
 import type { DeparturesConfig } from './pages';
 import { clean, DEFAULT_THEME, hexToRgb565 } from './protocol';
 import type { StateValue } from './roompage';
+import { t } from './i18n';
 
 export interface DepartureRow {
 	/** line as shown in the badge, e.g. "RE 5" */
@@ -190,7 +191,7 @@ export function parseDepartures(value: StateValue | undefined, now: Date): Depar
 		if (actual < now.getTime() - 60_000) {
 			continue;
 		}
-		const platform = reading.platform === '' ? '' : `Gleis ${reading.platform} · `;
+		const platform = reading.platform === '' ? '' : t('Gleis %s · ', reading.platform);
 		rows.push({
 			at: actual,
 			row: {
@@ -200,7 +201,7 @@ export function parseDepartures(value: StateValue | undefined, now: Date): Depar
 				minutes,
 				delay,
 				cancelled: reading.cancelled,
-				sub: reading.cancelled ? 'Fällt aus' : `${platform}${clock(actual)}`,
+				sub: reading.cancelled ? t('Fällt aus') : `${platform}${clock(actual)}`,
 				when: minutes === 0 ? 'jetzt' : minutes >= FAR_MINUTES ? clock(actual) : `${minutes} min`,
 			},
 		});
@@ -223,7 +224,7 @@ export function buildDeparturesPage(
 	const limit = Math.min(MAX_ROWS, Math.max(MIN_ROWS, config?.rows ?? DEFAULT_ROWS));
 	const label = (config?.label ?? '').trim();
 	return {
-		title: 'ABFAHRTEN',
+		title: t('ABFAHRTEN'),
 		chip: label === '' ? '' : `ab ${label}`.slice(0, 13),
 		rows: parseDepartures(value, now).slice(0, limit),
 	};
@@ -243,7 +244,7 @@ export function departuresStatus(
 ): { status: string; attention: boolean } {
 	const next = parseDepartures(value, now).find(row => !row.cancelled);
 	if (!next) {
-		return { status: 'keine Abfahrt', attention: false };
+		return { status: t('keine Abfahrt'), attention: false };
 	}
 	return {
 		status: `${next.line} ${next.minutes === 0 ? 'jetzt' : next.when.includes(':') ? `um ${next.when}` : `in ${next.when}`}`,
@@ -309,7 +310,7 @@ function strikeMessage(direction: string, y: number): string {
  */
 export function departuresMessages(page: DeparturesPage): string[] {
 	if (page.rows.length === 0) {
-		return ['fp~clr', 'ab~e~Keine Abfahrten'];
+		return ['fp~clr', `ab~e~${t('Keine Abfahrten')}`];
 	}
 	const rows = page.rows.flatMap((row, i) => {
 		const y = ROW_TOP + i * ROW_STEP;

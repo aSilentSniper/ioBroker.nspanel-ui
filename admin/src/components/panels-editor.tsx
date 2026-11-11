@@ -7,6 +7,7 @@ import { useConfirm } from './confirm';
 import IdField from './id-field';
 import NumberField from './number-field';
 import Switch from './switch';
+import { t } from '../../../src/lib/i18n';
 
 interface PanelsEditorProps {
 	panels: PanelEntry[];
@@ -102,9 +103,9 @@ export default function PanelsEditor(props: PanelsEditorProps): React.JSX.Elemen
 
 	const remove = (): void =>
 		confirm({
-			title: `Panel „${selected.name}“ entfernen?`,
-			text: 'Seine Datenpunkte werden gelöscht.',
-			ok: 'Entfernen',
+			title: t('Panel „%s“ löschen?', selected.name),
+			text: t('Seine Datenpunkte werden gelöscht.'),
+			ok: t('Löschen'),
 			run: () => {
 				const rest = panels.filter(panel => panel.id !== selected.id);
 				props.onChange(rest);
@@ -114,18 +115,18 @@ export default function PanelsEditor(props: PanelsEditorProps): React.JSX.Elemen
 
 	const update = (what: 'tft' | 'driver'): void =>
 		confirm({
-			title: `${what === 'tft' ? 'Display-Software' : 'Treiber'} von „${selected.name}“ aktualisieren?`,
+			title: t('%s von „%s“ aktualisieren?', what === 'tft' ? 'Display-Software' : t('Treiber'), selected.name),
 			text:
 				what === 'tft'
-					? 'Das Panel zeigt dabei nichts an und darf nicht vom Strom getrennt werden (ca. 5 Minuten).'
-					: 'Tasmota startet dabei neu.',
-			ok: 'Aktualisieren',
+					? t('Das Panel zeigt dabei nichts an und darf nicht vom Strom getrennt werden (ca. 5 Minuten).')
+					: t('Tasmota startet dabei neu.'),
+			ok: t('Aktualisieren'),
 			run: () => {
 				setMessage('');
 				void ask('update', { panel: selected.id, what }).then(answer =>
 					setMessage(
 						!answer
-							? 'Keine Antwort: Läuft der Adapter? Neue Panels vorher speichern.'
+							? t('Keine Antwort: Läuft der Adapter? Neue Panels vorher speichern.')
 							: answer.error
 								? `Fehler: ${answer.error}`
 								: '',
@@ -144,7 +145,7 @@ export default function PanelsEditor(props: PanelsEditorProps): React.JSX.Elemen
 		props.stopped
 			? 'unbekannt'
 			: !panel || !('online' in panel)
-				? 'wird gelesen …'
+				? t('wird gelesen …')
 				: panel.online
 					? 'online'
 					: 'offline';
@@ -158,8 +159,13 @@ export default function PanelsEditor(props: PanelsEditorProps): React.JSX.Elemen
 		return [
 			<td key="version">
 				{version(shown[what])}
-				{action.shipped && <em> → {action.shipped} verfügbar</em>}
-				{action.current && ' (aktuell)'}
+				{action.shipped && (
+					<em>
+						{' '}
+						→ {action.shipped} {t('verfügbar')}
+					</em>
+				)}
+				{action.current && t(' (aktuell)')}
 			</td>,
 			<td key="action">
 				<button
@@ -178,11 +184,13 @@ export default function PanelsEditor(props: PanelsEditorProps): React.JSX.Elemen
 	return (
 		<>
 			<div className="ns-card">
-				<h2>Panels</h2>
+				<h2>{t('Panels')}</h2>
 				<p className="ns-hint">
-					Alle Panels dieser Instanz teilen sich die MQTT-Verbindung.
+					{t('Alle Panels dieser Instanz teilen sich die MQTT-Verbindung.')}
 					{panels.length > 1 &&
-						' Welches Panel du bearbeitest, wählst du oben im Kopf. Ob ein Bereich eigene Einstellungen hat, stellst du im Bereich selbst ein.'}
+						t(
+							' Welches Panel du bearbeitest, wählst du oben im Kopf. Ob ein Bereich eigene Einstellungen hat, stellst du im Bereich selbst ein.',
+						)}
 				</p>
 				<div className="ns-panels">
 					{panels.map(panel => (
@@ -193,7 +201,7 @@ export default function PanelsEditor(props: PanelsEditorProps): React.JSX.Elemen
 						>
 							<span className={`ns-dot${status[panel.id]?.online ? ' ok' : ''}`} />
 							<b>{panel.name || panel.id}</b>
-							<small>{panel.topic || 'kein Topic'}</small>
+							<small>{panel.topic || t('kein Topic')}</small>
 							{problems[panel.id] ? (
 								<em>{problems[panel.id]}</em>
 							) : (
@@ -212,14 +220,15 @@ export default function PanelsEditor(props: PanelsEditorProps): React.JSX.Elemen
 						className="ns-btn"
 						onClick={() => add()}
 					>
-						＋ Panel
+						{t('＋ Panel')}
 					</button>
 					<button
 						type="button"
 						className="ns-btn"
+						title={t('Kopie von „%s“ anlegen', selected.name)}
 						onClick={() => add(selected)}
 					>
-						Kopie von „{selected.name}“
+						{t('＋ Kopie')}
 					</button>
 					<button
 						type="button"
@@ -227,11 +236,11 @@ export default function PanelsEditor(props: PanelsEditorProps): React.JSX.Elemen
 						disabled={panels.length <= 1}
 						onClick={remove}
 					>
-						Entfernen
+						{t('Panel löschen')}
 					</button>
 				</div>
 				{panels.length <= 1 && (
-					<small className="ns-reason">Das letzte Panel lässt sich nicht entfernen.</small>
+					<small className="ns-reason">{t('Das letzte Panel lässt sich nicht löschen.')}</small>
 				)}
 			</div>
 
@@ -239,28 +248,28 @@ export default function PanelsEditor(props: PanelsEditorProps): React.JSX.Elemen
 				<h2>{selected.name || selected.id}</h2>
 				<div className="ns-fields">
 					<label className="ns-field">
-						Name
+						{t('Name')}
 						<input
 							value={selected.name}
 							onChange={e => edit({ name: e.target.value })}
 						/>
 					</label>
 					<label className="ns-field">
-						Panel-Topic
+						{t('Panel-Topic')}
 						<input
 							value={selected.topic}
 							onChange={e => edit({ topic: e.target.value.trim() })}
 						/>
-						<small>Tasmota-Topic des Panels</small>
+						<small>{t('Tasmota-Topic des Panels')}</small>
 					</label>
 					<label className="ns-field">
-						Startseite
+						{t('Startseite')}
 						<select
 							value={selected.startPage}
 							onChange={e => edit({ startPage: e.target.value })}
 						>
-							<option value="plan">Grundriss</option>
-							<option value="menu">Menü</option>
+							<option value="plan">{t('Grundriss')}</option>
+							<option value="menu">{t('Menü')}</option>
 							{props.pages.map(page => (
 								<option
 									key={page.id}
@@ -270,46 +279,46 @@ export default function PanelsEditor(props: PanelsEditorProps): React.JSX.Elemen
 								</option>
 							))}
 						</select>
-						<small>Hier startet das Panel. Die Zeiten dazu stehen unter Anzeige.</small>
+						<small>{t('Hier startet das Panel. Die Zeiten dazu stehen unter Anzeige.')}</small>
 					</label>
 					<label className="ns-field">
-						Temperatur-Korrektur (°C)
+						{t('Temperatur-Korrektur (°C)')}
 						<NumberField
 							value={selected.tempOffset ?? 0}
 							min={-10}
 							max={10}
 							onCommit={value => edit({ tempOffset: value ?? 0 })}
 						/>
-						<small>Der Fühler sitzt hinter dem Display und misst zu viel, z. B. -2.</small>
+						<small>{t('Der Fühler sitzt hinter dem Display und misst zu viel, z. B. -2.')}</small>
 					</label>
 				</div>
 			</div>
 
 			<div className="ns-card">
-				<h2>Status und Update</h2>
+				<h2>{t('Status und Update')}</h2>
 				<table className="ns-status-table">
 					<tbody>
 						<tr>
-							<th>Verbindung</th>
-							<td>{props.stopped ? 'unbekannt, der Adapter läuft nicht' : online(shown)}</td>
+							<th>{t('Verbindung')}</th>
+							<td>{props.stopped ? t('unbekannt, der Adapter läuft nicht') : online(shown)}</td>
 							<td />
 						</tr>
 						<tr>
-							<th>IP-Adresse</th>
+							<th>{t('IP-Adresse')}</th>
 							<td>{version(shown.ip)}</td>
 							<td />
 						</tr>
 						<tr>
-							<th>Display-Modell</th>
+							<th>{t('Display-Modell')}</th>
 							<td>{version(shown.model)}</td>
 							<td />
 						</tr>
 						<tr>
-							<th>Display</th>
+							<th>{t('Display-Software')}</th>
 							{updateRow('tft')}
 						</tr>
 						<tr>
-							<th>Treiber</th>
+							<th>{t('Treiber')}</th>
 							{updateRow('driver')}
 						</tr>
 					</tbody>
@@ -348,17 +357,21 @@ export default function PanelsEditor(props: PanelsEditorProps): React.JSX.Elemen
 			</div>
 
 			<div className="ns-card">
-				<h2>Tasten und Relais</h2>
+				<h2>{t('Tasten und Relais')}</h2>
 				<p className="ns-hint">
-					Tasten und Relais laufen getrennt: Eine Taste schaltet kein Relais von allein. Unter{' '}
-					<code>{panelPath(selected.id)}</code> liegen die Datenpunkte <code>button1</code>,{' '}
-					<code>button2</code> (Wert single, double, triple oder long) und <code>relay1</code>,{' '}
-					<code>relay2</code> (schaltbar). Wer will, koppelt hier eine Taste an ein Relais und/oder einen
-					beliebigen Datenpunkt. Die Taste und die Geste (kurz, doppelt, lang) gelten für beides.
+					{t('Tasten und Relais laufen getrennt: Eine Taste schaltet kein Relais von allein. Unter')}{' '}
+					<code>{panelPath(selected.id)}</code> {t('liegen die Datenpunkte')} <code>button1</code>,{' '}
+					<code>button2</code> {t('(Wert single, double, triple oder long) und')} <code>relay1</code>,{' '}
+					<code>relay2</code>{' '}
+					{t(
+						'(schaltbar). Wer will, koppelt hier eine Taste an ein Relais und/oder einen beliebigen Datenpunkt. Die Taste und die Geste (kurz, doppelt, lang) gelten für beides.',
+					)}
 				</p>
 				<Switch
-					label="Tasten sofort auslösen"
-					help="Ohne die Wartezeit von etwa einer halben Sekunde. Dafür gibt es nur noch „kurz drücken“, auch in den Datenpunkten button1 und button2 für Skripte."
+					label={t('Tasten sofort auslösen')}
+					help={t(
+						'Ohne die Wartezeit von etwa einer halben Sekunde. Dafür gibt es nur noch „kurz drücken“, auch in den Datenpunkten button1 und button2 für Skripte.',
+					)}
 					on={selected.buttonsImmediate === true}
 					onChange={on => edit({ buttonsImmediate: on ? true : undefined })}
 				/>
@@ -370,30 +383,30 @@ export default function PanelsEditor(props: PanelsEditorProps): React.JSX.Elemen
 						return (
 							<React.Fragment key={index}>
 								<label className="ns-field">
-									{`Taste ${index} schaltet`}
+									{t('Taste %s schaltet', index)}
 									<select
 										value={selected[target]}
 										onChange={e => edit({ [target]: e.target.value })}
 									>
-										<option value="none">nichts (nur Datenpunkt)</option>
-										<option value="1">Relais 1</option>
-										<option value="2">Relais 2</option>
+										<option value="none">{t('nichts (nur Datenpunkt)')}</option>
+										<option value="1">{t('Relais 1')}</option>
+										<option value="2">{t('Relais 2')}</option>
 									</select>
 								</label>
 								<label className="ns-field">
-									{`bei Taste ${index}`}
+									{t('bei Taste %s', index)}
 									<select
 										value={selected.buttonsImmediate ? 'single' : selected[gesture]}
 										disabled={selected.buttonsImmediate}
 										onChange={e => edit({ [gesture]: e.target.value })}
 									>
-										<option value="single">kurz drücken</option>
-										<option value="double">zweimal drücken</option>
-										<option value="long">lang drücken</option>
+										<option value="single">{t('kurz drücken')}</option>
+										<option value="double">{t('zweimal drücken')}</option>
+										<option value="long">{t('lang drücken')}</option>
 									</select>
 								</label>
 								<IdField
-									label={`Taste ${index} schaltet zusätzlich Datenpunkt (umschalten)`}
+									label={t('Taste %s schaltet zusätzlich Datenpunkt (umschalten)', index)}
 									value={selected[state]}
 									onChange={id => edit({ [state]: id })}
 									onPick={props.onPick}

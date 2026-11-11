@@ -1,13 +1,26 @@
+import { t } from './i18n';
 /* eslint-disable jsdoc/require-jsdoc -- self-explanatory types */
 // Several panels in one instance: every panel has its own entry and chooses per area
 // whether it uses the shared settings or keeps own ones.
 
 /** areas a panel can share or keep for itself */
 export const PANEL_GROUPS = {
-	plan: { label: 'Grundriss', keys: ['rooms', 'floors', 'planTitle'] },
-	pages: { label: 'Seiten', keys: ['pages'] },
+	plan: {
+		get label(): string {
+			return t('Grundriss');
+		},
+		keys: ['rooms', 'floors', 'planTitle'],
+	},
+	pages: {
+		get label(): string {
+			return t('Seiten');
+		},
+		keys: ['pages'],
+	},
 	display: {
-		label: 'Anzeige',
+		get label(): string {
+			return t('Anzeige');
+		},
 		keys: [
 			'accent',
 			'saverTimeout',
@@ -22,7 +35,9 @@ export const PANEL_GROUPS = {
 		],
 	},
 	weather: {
-		label: 'Wetter',
+		get label(): string {
+			return t('Wetter');
+		},
 		keys: [
 			'weatherSource',
 			'weatherInstance',
@@ -110,7 +125,7 @@ export function panelsOf(native: Native): PanelEntry[] {
 	return [
 		entryOf({
 			id: 'panel1',
-			name: 'Panel 1',
+			name: t('Panel 1'),
 			topic: native.panelTopic || DEFAULT_TOPIC,
 			button1Target: native.button1Target ?? 'none',
 			button2Target: native.button2Target ?? 'none',
@@ -218,8 +233,8 @@ export function nextPanelId(panels: PanelEntry[]): string {
 export function newPanel(panels: PanelEntry[], from?: PanelEntry): PanelEntry {
 	const id = nextPanelId(panels);
 	return from
-		? { ...entryOf(JSON.parse(JSON.stringify(from))), id, name: `${from.name} Kopie`, topic: '' }
-		: entryOf({ id, name: `Panel ${panels.length + 1}` });
+		? { ...entryOf(JSON.parse(JSON.stringify(from))), id, name: t('%s Kopie', from.name), topic: '' }
+		: entryOf({ id, name: t('Panel %s', panels.length + 1) });
 }
 
 /**
@@ -232,10 +247,10 @@ export function panelProblems(panels: PanelEntry[]): Record<string, string> {
 	const problems: Record<string, string> = {};
 	panels.forEach((panel, index) => {
 		if (!panel.topic.trim()) {
-			problems[panel.id] = 'Topic fehlt';
+			problems[panel.id] = t('Topic fehlt');
 		} else if (panels.slice(0, index).some(other => other.topic === panel.topic)) {
 			// the first one with this topic keeps running
-			problems[panel.id] = 'Topic wird schon benutzt';
+			problems[panel.id] = t('Topic wird schon benutzt');
 		}
 	});
 	return problems;
@@ -245,7 +260,7 @@ export function panelProblems(panels: PanelEntry[]): Record<string, string> {
 const SECTION_KEYS: Record<string, string[]> = {
 	connection: ['mqttUrl', 'mqttUser', 'mqttPassword', 'updateHost', 'updatePort'],
 	pages: ['wifiPasswords'],
-	display: ['pinCode'],
+	display: ['pinCode', 'panelLanguage'],
 };
 
 /**

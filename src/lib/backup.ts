@@ -4,12 +4,27 @@
 import { parseRooms } from './floorplan';
 import { parsePages } from './pages';
 import { GROUP_NAMES, PANEL_GROUPS, panelsOf, type Native } from './panelconfig';
+import { t } from './i18n';
 
 const FORMAT = 'nspanel-ui-backup';
 const VERSION = 1;
-const BACKUP_KEYS: string[] = ['panels', ...GROUP_NAMES.flatMap(group => [...PANEL_GROUPS[group].keys])];
+const BACKUP_KEYS: string[] = [
+	'panels',
+	'panelLanguage',
+	...GROUP_NAMES.flatMap(group => [...PANEL_GROUPS[group].keys]),
+];
 const NUMBER_KEYS = ['saverTimeout', 'homeAfter', 'dimActive', 'dimSaver', 'nightWake', 'weatherInstance'];
-const LIST_KEYS = { floors: 'Etagen', noticeRules: 'Meldungen', weatherDays: 'Wetter' };
+const LIST_KEYS = {
+	get floors(): string {
+		return t('Etagen');
+	},
+	get noticeRules(): string {
+		return t('Meldungen');
+	},
+	get weatherDays(): string {
+		return t('Wetter');
+	},
+};
 
 export interface ParsedBackup {
 	/** settings to take over, only when everything is fine */
@@ -90,23 +105,23 @@ function contentProblem(settings: Native, prefix: string): string | undefined {
 function settingsProblem(settings: Native): string | undefined {
 	for (const [key, label] of Object.entries(LIST_KEYS)) {
 		if (settings[key] !== undefined && !Array.isArray(settings[key])) {
-			return `${label}: Liste erwartet.`;
+			return t('%s: Liste erwartet.', label);
 		}
 	}
 	const number = NUMBER_KEYS.find(key => settings[key] !== undefined && !Number.isFinite(settings[key]));
 	if (number) {
-		return `${number}: Zahl erwartet.`;
+		return t('%s: Zahl erwartet.', number);
 	}
 	const panels: unknown = settings.panels;
 	if (panels === undefined) {
 		return contentProblem(settings, '');
 	}
 	if (!Array.isArray(panels)) {
-		return 'Panels: Liste erwartet.';
+		return t('Panels: Liste erwartet.');
 	}
 	for (const panel of panels as Native[]) {
 		if (typeof panel?.id !== 'string' || panel.id === '') {
-			return 'Panels: Jedes Panel braucht eine ID.';
+			return t('Panels: Jedes Panel braucht eine ID.');
 		}
 		for (const own of Object.values((panel.own ?? {}) as Record<string, Native>)) {
 			const problem = contentProblem(own, `${String(panel.name ?? panel.id)}, `);
@@ -121,13 +136,13 @@ function settingsProblem(settings: Native): string | undefined {
 function summaryOf(settings: Native): string {
 	const parts: string[] = [];
 	if (typeof settings.rooms === 'string' && settings.rooms.trim() !== '') {
-		parts.push(plural(parseRooms(settings.rooms).rooms.length, 'Kachel', 'Kacheln'));
+		parts.push(plural(parseRooms(settings.rooms).rooms.length, t('Kachel'), t('Kacheln')));
 	}
 	if (typeof settings.pages === 'string' && settings.pages.trim() !== '') {
-		parts.push(plural(parsePages(settings.pages).pages.length, 'Seite', 'Seiten'));
+		parts.push(plural(parsePages(settings.pages).pages.length, t('Seite'), t('Seiten')));
 	}
 	if (Array.isArray(settings.panels)) {
-		parts.push(plural(settings.panels.length, 'Panel', 'Panels'));
+		parts.push(plural(settings.panels.length, t('Panel'), t('Panels')));
 	}
 	return parts.join(', ');
 }
@@ -139,13 +154,13 @@ function summaryOf(settings: Native): string {
  */
 export function parseBackup(text: string): ParsedBackup {
 	if (text.trim() === '') {
-		return { error: 'Noch nichts zum Prüfen.' };
+		return { error: t('Noch nichts zum Prüfen.') };
 	}
 	let data: unknown;
 	try {
 		data = JSON.parse(text);
 	} catch (error) {
-		return { error: `Kein gültiges JSON: ${(error as Error).message}` };
+		return { error: t('Kein gültiges JSON: %s', (error as Error).message) };
 	}
 	let settings: Native = {};
 	if (Array.isArray(data)) {
@@ -153,10 +168,10 @@ export function parseBackup(text: string): ParsedBackup {
 	} else {
 		const backup = data as { format?: unknown; version?: unknown; settings?: Native } | null;
 		if (backup?.format !== FORMAT || typeof backup.settings !== 'object' || backup.settings === null) {
-			return { error: 'Das ist keine Sicherung von NSPanel UI.' };
+			return { error: t('Das ist keine Sicherung von NSPanel UI.') };
 		}
 		if (Number(backup.version) > VERSION) {
-			return { error: 'Die Sicherung stammt aus einer neueren Version.' };
+			return { error: t('Die Sicherung stammt aus einer neueren Version.') };
 		}
 		for (const key of BACKUP_KEYS) {
 			if (backup.settings[key] !== undefined) {

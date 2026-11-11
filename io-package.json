@@ -32,7 +32,7 @@
 		},
 		"desc": {
 			"en": "Freely configurable user interface for the Sonoff NSPanel with floor plan, room pages and custom themes",
-			"de": "Freely configurable user interface for the Sonoff NSPanel with floor plan, room pages and custom themes",
+			"de": "Frei konfigurierbare Oberfläche für das Sonoff NSPanel mit Grundriss, Raumseiten und eigenen Farben",
 			"ru": "Freely configurable user interface for the Sonoff NSPanel with floor plan, room pages and custom themes",
 			"pt": "Freely configurable user interface for the Sonoff NSPanel with floor plan, room pages and custom themes",
 			"nl": "Freely configurable user interface for the Sonoff NSPanel with floor plan, room pages and custom themes",
@@ -105,6 +105,7 @@
 		"wifiPasswords": "",
 		"pinCode": "",
 		"accent": "#FF6B2C",
+		"panelLanguage": "",
 		"noticeRules": [],
 		"rooms": "",
 		"pages": "",

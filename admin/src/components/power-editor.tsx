@@ -1,3 +1,4 @@
+import { t } from '../../../src/lib/i18n';
 import React, { useState } from 'react';
 import type { EnergyConfig, HeroColor, PageConfig, WallboxConfig } from '../../../src/lib/pages';
 import { HERO_COLORS } from '../../../src/lib/pages';
@@ -21,10 +22,18 @@ interface Props {
 const C = { ...DEFAULT_THEME, accent: 'var(--panel-accent)' };
 
 const HERO_LABELS: Record<HeroColor, string> = {
-	accent: 'Akzentfarbe',
-	ok: 'Grün',
-	warn: 'Gelb',
-	info: 'Blau',
+	get accent(): string {
+		return t('Akzentfarbe');
+	},
+	get ok(): string {
+		return t('Grün');
+	},
+	get warn(): string {
+		return t('Gelb');
+	},
+	get info(): string {
+		return t('Blau');
+	},
 };
 
 /**
@@ -230,27 +239,63 @@ const WALLBOX_ELEMENTS: Element[] = ['power', 'energy', 'duration', 'button'];
 
 /** short names for the element list next to the preview (keyboard and screen readers) */
 const ELEMENT_NAMES: Record<Element, string> = {
-	grid: 'Netzleistung',
-	phases: 'Phasen',
-	today: 'Heute',
-	cost: 'Kosten',
-	power: 'Ladeleistung',
-	state: 'Verbunden',
-	energy: 'Geladen',
-	duration: 'Dauer',
-	button: 'Laden erlauben',
+	get grid(): string {
+		return t('Netzleistung');
+	},
+	get phases(): string {
+		return t('Phasen');
+	},
+	get today(): string {
+		return t('Heute');
+	},
+	get cost(): string {
+		return t('Kosten');
+	},
+	get power(): string {
+		return t('Ladeleistung');
+	},
+	get state(): string {
+		return t('Verbunden');
+	},
+	get energy(): string {
+		return t('Geladen');
+	},
+	get duration(): string {
+		return t('Dauer');
+	},
+	get button(): string {
+		return t('Laden erlauben');
+	},
 };
 
 const ELEMENT_TITLES: Record<Element, string> = {
-	grid: 'Große Kachel: Netzleistung',
-	phases: 'Phasen (Balken)',
-	today: 'Karte: Verbrauch heute',
-	cost: 'Karte: Kosten heute',
-	power: 'Große Kachel: Ladeleistung',
-	state: 'Anzeige oben rechts: Verbunden oder Kein Auto',
-	energy: 'Karte: Geladen',
-	duration: 'Karte: Dauer',
-	button: 'Knopf: Laden erlauben',
+	get grid(): string {
+		return t('Große Kachel: Netzleistung');
+	},
+	get phases(): string {
+		return t('Phasen (Balken)');
+	},
+	get today(): string {
+		return t('Karte: Verbrauch heute');
+	},
+	get cost(): string {
+		return t('Karte: Kosten heute');
+	},
+	get power(): string {
+		return t('Große Kachel: Ladeleistung');
+	},
+	get state(): string {
+		return t('Anzeige oben rechts: Verbunden oder Kein Auto');
+	},
+	get energy(): string {
+		return t('Karte: Geladen');
+	},
+	get duration(): string {
+		return t('Karte: Dauer');
+	},
+	get button(): string {
+		return t('Knopf: Laden erlauben');
+	},
 };
 
 /** area of the chip in the header */
@@ -289,7 +334,7 @@ function BoxesPreview(props: {
 			width={480}
 			height={320}
 			role="img"
-			aria-label={`Vorschau ${page.title}`}
+			aria-label={t('Vorschau %s', page.title)}
 			style={{ background: C.bg, display: 'block', fontFamily: 'Manrope, sans-serif', userSelect: 'none' }}
 		>
 			<PanelHeader title={page.title} />
@@ -435,11 +480,11 @@ export default function PowerEditor(props: Props): React.JSX.Element {
 		case 'grid':
 			form = (
 				<>
-					{idField('Netzleistung in Watt (negativ = Einspeisung)', energy.gridId, id =>
+					{idField(t('Netzleistung in Watt (negativ = Einspeisung)'), energy.gridId, id =>
 						patchEnergy({ gridId: id }),
 					)}
 					<label className="ns-field">
-						Farbe der Kachel
+						{t('Farbe der Kachel')}
 						<select
 							value={energy.color ?? 'warn'}
 							onChange={e => patchEnergy({ color: e.target.value as HeroColor })}
@@ -462,11 +507,11 @@ export default function PowerEditor(props: Props): React.JSX.Element {
 				<>
 					{[0, 1, 2].map(i => (
 						<React.Fragment key={i}>
-							{idField(`Phase ${i + 1}: Leistung in Watt`, phases[i]?.id, id =>
+							{idField(t('Phase %s: Leistung in Watt', i + 1), phases[i]?.id, id =>
 								setPhase(i, { id: id ?? '' }),
 							)}
 							<TextField
-								label={`Phase ${i + 1}: Name`}
+								label={t('Phase %s: Name', i + 1)}
 								value={phases[i]?.name}
 								limit={6}
 								hard
@@ -476,7 +521,7 @@ export default function PowerEditor(props: Props): React.JSX.Element {
 						</React.Fragment>
 					))}
 					<label className="ns-field">
-						Watt für einen vollen Balken
+						{t('Watt für einen vollen Balken')}
 						<NumberField
 							value={energy.phaseMax ?? 3700}
 							min={100}
@@ -487,28 +532,28 @@ export default function PowerEditor(props: Props): React.JSX.Element {
 			);
 			break;
 		case 'today':
-			form = idField('Verbrauch heute in kWh', energy.todayId, id => patchEnergy({ todayId: id }));
+			form = idField(t('Verbrauch heute in kWh'), energy.todayId, id => patchEnergy({ todayId: id }));
 			break;
 		case 'cost':
 			form = (
 				<>
-					{idField('Kosten heute (Zahl, optional)', energy.costId, id => patchEnergy({ costId: id }))}
+					{idField(t('Kosten heute (Zahl, optional)'), energy.costId, id => patchEnergy({ costId: id }))}
 					<label className="ns-field">
-						Preis je kWh (rechnet die Kosten, wenn kein Datenpunkt)
+						{t('Preis je kWh (rechnet die Kosten, wenn kein Datenpunkt)')}
 						<NumberField
 							value={energy.price}
 							min={0}
 							optional
-							placeholder="z. B. 0,32"
+							placeholder={t('z. B. 0,32')}
 							onCommit={value => patchEnergy({ price: value })}
 						/>
 					</label>
 					<TextField
-						label="Währung nach den Kosten"
+						label={t('Währung nach den Kosten')}
 						value={energy.currency ?? 'EUR'}
 						limit={4}
 						hard
-						help="Die Panel-Schriften haben kein Euro-Zeichen, darum „EUR“."
+						help={t('Die Panel-Schriften haben kein Euro-Zeichen, darum „EUR“.')}
 						onChange={currency => patchEnergy({ currency })}
 					/>
 				</>
@@ -517,15 +562,15 @@ export default function PowerEditor(props: Props): React.JSX.Element {
 		case 'power':
 			form = (
 				<>
-					{idField('Ladeleistung', wallbox.powerId, id => patchWallbox({ powerId: id }))}
+					{idField(t('Ladeleistung'), wallbox.powerId, id => patchWallbox({ powerId: id }))}
 					<label className="ns-field">
-						Einheit der Ladeleistung
+						{t('Einheit der Ladeleistung')}
 						<select
 							value={wallbox.powerUnit ?? 'W'}
 							onChange={e => patchWallbox({ powerUnit: e.target.value as 'W' | 'kW' })}
 						>
-							<option value="W">Watt</option>
-							<option value="kW">Kilowatt</option>
+							<option value="W">{t('Watt')}</option>
+							<option value="kW">{t('Kilowatt')}</option>
 						</select>
 					</label>
 				</>
@@ -534,35 +579,37 @@ export default function PowerEditor(props: Props): React.JSX.Element {
 		case 'state':
 			form = (
 				<>
-					{idField('Lädt (boolean, sonst gilt über 100 W)', wallbox.chargingId, id =>
+					{idField(t('Lädt (boolean, sonst gilt über 100 W)'), wallbox.chargingId, id =>
 						patchWallbox({ chargingId: id }),
 					)}
-					{idField('Auto verbunden (boolean)', wallbox.connectedId, id => patchWallbox({ connectedId: id }))}
+					{idField(t('Auto verbunden (boolean)'), wallbox.connectedId, id =>
+						patchWallbox({ connectedId: id }),
+					)}
 				</>
 			);
 			break;
 		case 'energy':
-			form = idField('Geladen in kWh', wallbox.energyId, id => patchWallbox({ energyId: id }));
+			form = idField(t('Geladen in kWh'), wallbox.energyId, id => patchWallbox({ energyId: id }));
 			break;
 		case 'duration':
 			form = (
 				<>
-					{idField('Dauer des Ladevorgangs', wallbox.durationId, id => patchWallbox({ durationId: id }))}
+					{idField(t('Dauer des Ladevorgangs'), wallbox.durationId, id => patchWallbox({ durationId: id }))}
 					<label className="ns-field">
-						Einheit der Dauer
+						{t('Einheit der Dauer')}
 						<select
 							value={wallbox.durationUnit ?? 'min'}
 							onChange={e => patchWallbox({ durationUnit: e.target.value as 'min' | 's' })}
 						>
-							<option value="min">Minuten</option>
-							<option value="s">Sekunden</option>
+							<option value="min">{t('Minuten')}</option>
+							<option value="s">{t('Sekunden')}</option>
 						</select>
 					</label>
 				</>
 			);
 			break;
 		default:
-			form = idField('Laden erlaubt (boolean, der Knopf schaltet um)', wallbox.enableId, id =>
+			form = idField(t('Laden erlaubt (boolean, der Knopf schaltet um)'), wallbox.enableId, id =>
 				patchWallbox({ enableId: id }),
 			);
 	}
@@ -570,7 +617,7 @@ export default function PowerEditor(props: Props): React.JSX.Element {
 	return (
 		<div>
 			<EditorHeader
-				title={`Seite: ${page.name}`}
+				title={t('Seite: %s', page.name)}
 				onBack={props.onBack}
 			/>
 			<div className="ns-editor">
@@ -585,15 +632,16 @@ export default function PowerEditor(props: Props): React.JSX.Element {
 						/>
 					</PreviewFrame>
 					<p className="ns-help">
-						Element anklicken oder in der Liste wählen = Datenpunkt einstellen · blasse Elemente haben noch
-						keinen Datenpunkt und fehlen auf dem Panel · Werte in der Vorschau sind Beispiele
+						{t(
+							'Element anklicken oder in der Liste wählen = Datenpunkt einstellen · blasse Elemente haben noch keinen Datenpunkt und fehlen auf dem Panel · Werte in der Vorschau sind Beispiele',
+						)}
 					</p>
 				</div>
 				<div className="ns-props">
 					<div
 						className="ns-list"
 						role="group"
-						aria-label="Element wählen"
+						aria-label={t('Element wählen')}
 					>
 						{choices.map(element => (
 							<button
@@ -604,14 +652,14 @@ export default function PowerEditor(props: Props): React.JSX.Element {
 								onClick={() => setSelected(element)}
 							>
 								{ELEMENT_NAMES[element]}
-								{!configured(element) && <small>fehlt</small>}
+								{!configured(element) && <small>{t('fehlt')}</small>}
 							</button>
 						))}
 					</div>
 					<h3>{ELEMENT_TITLES[selected]}</h3>
 					{form}
 					{!configured(selected) && (
-						<p className="ns-hint">Noch nicht eingestellt: auf dem Panel fehlt dieses Element.</p>
+						<p className="ns-hint">{t('Noch nicht eingestellt: auf dem Panel fehlt dieses Element.')}</p>
 					)}
 				</div>
 			</div>

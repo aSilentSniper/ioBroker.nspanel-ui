@@ -91,6 +91,7 @@ import {
 } from './shutterpage';
 import { buildTrashPage, trashDoneWrites, trashIds, trashJsonId, trashStatus } from './trashpage';
 import { buildWeatherView, resolveWeather, weatherStateIds, type WeatherConfig } from './weather';
+import { t } from './i18n';
 
 const WEATHER_DEBOUNCE_MS = 2000;
 /** a second tap confirms for this long */
@@ -116,14 +117,70 @@ const STATUS_STATES: {
 	type: 'boolean' | 'string' | 'number';
 	role: string;
 }[] = [
-	{ key: 'online', name: 'Panel online', type: 'boolean', role: 'indicator.reachable' },
-	{ key: 'ip', name: 'IP-Adresse', type: 'string', role: 'info.ip' },
-	{ key: 'driver', name: 'Treiber-Version', type: 'string', role: 'text' },
-	{ key: 'tft', name: 'Display-Version', type: 'string', role: 'text' },
-	{ key: 'model', name: 'Display-Modell', type: 'string', role: 'text' },
-	{ key: 'rssi', name: 'WLAN-Signal', type: 'number', role: 'value.rssi' },
-	{ key: 'flash', name: 'Update-Fortschritt', type: 'string', role: 'text' },
-	{ key: 'temperature', name: 'Temperatur am Panel', type: 'number', role: 'value.temperature' },
+	{
+		key: 'online',
+		get name(): string {
+			return t('Panel online');
+		},
+		type: 'boolean',
+		role: 'indicator.reachable',
+	},
+	{
+		key: 'ip',
+		get name(): string {
+			return t('IP-Adresse');
+		},
+		type: 'string',
+		role: 'info.ip',
+	},
+	{
+		key: 'driver',
+		get name(): string {
+			return t('Treiber-Version');
+		},
+		type: 'string',
+		role: 'text',
+	},
+	{
+		key: 'tft',
+		get name(): string {
+			return t('Display-Version');
+		},
+		type: 'string',
+		role: 'text',
+	},
+	{
+		key: 'model',
+		get name(): string {
+			return t('Display-Modell');
+		},
+		type: 'string',
+		role: 'text',
+	},
+	{
+		key: 'rssi',
+		get name(): string {
+			return t('WLAN-Signal');
+		},
+		type: 'number',
+		role: 'value.rssi',
+	},
+	{
+		key: 'flash',
+		get name(): string {
+			return t('Update-Fortschritt');
+		},
+		type: 'string',
+		role: 'text',
+	},
+	{
+		key: 'temperature',
+		get name(): string {
+			return t('Temperatur am Panel');
+		},
+		type: 'number',
+		role: 'value.temperature',
+	},
 ];
 
 /** what a panel needs from the adapter */
@@ -456,7 +513,7 @@ export class PanelRuntime {
 		});
 		await adapter.setObjectNotExistsAsync(`${this.path}.info`, {
 			type: 'channel',
-			common: { name: 'Status' },
+			common: { name: t('Status') },
 			native: {},
 		});
 		for (const state of STATUS_STATES) {
@@ -477,7 +534,7 @@ export class PanelRuntime {
 			await adapter.setObjectNotExistsAsync(`${this.path}.relay${index}`, {
 				type: 'state',
 				common: {
-					name: `Relais ${index}`,
+					name: t('Relais %s', index),
 					type: 'boolean',
 					role: 'switch',
 					read: true,
@@ -489,7 +546,7 @@ export class PanelRuntime {
 			await adapter.setObjectNotExistsAsync(`${this.path}.button${index}`, {
 				type: 'state',
 				common: {
-					name: `Taste ${index}`,
+					name: t('Taste %s', index),
 					type: 'string',
 					role: 'text',
 					read: true,
@@ -511,7 +568,7 @@ export class PanelRuntime {
 		await adapter.setObjectNotExistsAsync(`${this.path}.notify`, {
 			type: 'state',
 			common: {
-				name: 'Meldung auf das Panel (Text oder JSON: title, text, level, beep, timeout)',
+				name: t('Meldung auf das Panel (Text oder JSON: title, text, level, beep, timeout)'),
 				type: 'string',
 				role: 'text',
 				read: true,
@@ -522,13 +579,20 @@ export class PanelRuntime {
 		});
 		await adapter.setObjectNotExistsAsync(`${this.path}.buzzer`, {
 			type: 'state',
-			common: { name: 'Summer: Anzahl Pieptöne', type: 'number', role: 'level', read: true, write: true, def: 0 },
+			common: {
+				name: t('Summer: Anzahl Pieptöne'),
+				type: 'number',
+				role: 'level',
+				read: true,
+				write: true,
+				def: 0,
+			},
 			native: {},
 		});
 		await adapter.setObjectNotExistsAsync(`${this.path}.schedules`, {
 			type: 'state',
 			common: {
-				name: 'Auf dem Panel geänderte Schaltzeiten',
+				name: t('Auf dem Panel geänderte Schaltzeiten'),
 				type: 'string',
 				role: 'json',
 				read: true,
@@ -722,7 +786,7 @@ export class PanelRuntime {
 				const tile = this.tileOf(key);
 				this.notify({
 					title: tile?.name ?? 'TIMER',
-					text: 'Timer abgelaufen',
+					text: t('Timer abgelaufen'),
 					level: 'warn',
 					beep: TIMER_BEEPS,
 					timeout: 0,
@@ -1423,7 +1487,7 @@ export class PanelRuntime {
 			};
 		}
 		const count = (page.tiles ?? []).length;
-		return { icon, status: count === 1 ? '1 Kachel' : `${count} Kacheln`, attention: false };
+		return { icon, status: count === 1 ? t('1 Kachel') : t('%s Kacheln', count), attention: false };
 	}
 
 	private roomViewOf(room: RoomConfig): RoomView {

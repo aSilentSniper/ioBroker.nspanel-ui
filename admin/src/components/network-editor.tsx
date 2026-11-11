@@ -1,3 +1,4 @@
+import { t } from '../../../src/lib/i18n';
 import React from 'react';
 import { buildNetworkPage, MAX_QR_MODULES, type NetworkPage } from '../../../src/lib/networkpage';
 import type { NetworkConfig, PageConfig } from '../../../src/lib/pages';
@@ -70,8 +71,8 @@ export function NetworkPreview(props: { page: NetworkPage }): React.JSX.Element 
 				{page.since}
 			</text>
 			{[
-				{ label: '↓ Download', value: page.down, color: C.info },
-				{ label: '↑ Upload', value: page.up, color: C.ok },
+				{ label: t('↓ Download'), value: page.down, color: C.info },
+				{ label: t('↑ Upload'), value: page.up, color: C.ok },
 			].map((card, i) => {
 				const x = LEFT + i * (cardWidth + 8);
 				return (
@@ -129,7 +130,7 @@ export function NetworkPreview(props: { page: NetworkPage }): React.JSX.Element 
 				fontWeight={700}
 				fill={C.muted}
 			>
-				Geräte online
+				{t('Geräte online')}
 			</text>
 			<text
 				x={LEFT + width - 14}
@@ -167,7 +168,7 @@ export function NetworkPreview(props: { page: NetworkPage }): React.JSX.Element 
 						fill={C.text}
 						textAnchor="middle"
 					>
-						GAST-WLAN
+						{t('GAST-WLAN')}
 					</text>
 					<text
 						x={376}
@@ -187,7 +188,7 @@ export function NetworkPreview(props: { page: NetworkPage }): React.JSX.Element 
 						fill={C.accent}
 						textAnchor="middle"
 					>
-						Tippen für QR-Code
+						{t('Tippen für QR-Code')}
 					</text>
 				</g>
 			)}
@@ -231,7 +232,7 @@ export default function NetworkEditor(props: Props): React.JSX.Element {
 	return (
 		<div>
 			<EditorHeader
-				title={`Seite: ${page.name}`}
+				title={t('Seite: %s', page.name)}
 				onBack={onBack}
 			/>
 			<div className="ns-editor">
@@ -240,20 +241,25 @@ export default function NetworkEditor(props: Props): React.JSX.Element {
 						<NetworkPreview page={shown} />
 					</PreviewFrame>
 					<p className="ns-hint">
-						Vorschau des Panels, vergrößert, mit Beispielwerten. Ohne Datenpunkt bleibt der Platz leer, ohne
-						Netzwerkname entfällt der QR-Code und die Werte nutzen die volle Breite.
+						{t(
+							'Vorschau des Panels, vergrößert, mit Beispielwerten. Ohne Datenpunkt bleibt der Platz leer, ohne Netzwerkname entfällt der QR-Code und die Werte nutzen die volle Breite.',
+						)}
 					</p>
 				</div>
 				<div className="ns-props">
-					<h3>Internet</h3>
+					<h3>{t('Internet')}</h3>
 					<div className="ns-fields">
-						{idField('Online', 'onlineId', 'true = verbunden. Offline hebt das Panel die Seite hervor.')}
-						{idField('Online seit', 'sinceId', 'Sekunden oder fertiger Text')}
-						{idField('Geräte online', 'devicesId')}
-						{idField('Download', 'downId')}
-						{idField('Upload', 'upId')}
+						{idField(
+							t('Online'),
+							'onlineId',
+							t('true = verbunden. Offline hebt das Panel die Seite hervor.'),
+						)}
+						{idField(t('Online seit'), 'sinceId', t('Sekunden oder fertiger Text'))}
+						{idField(t('Geräte online'), 'devicesId')}
+						{idField(t('Download'), 'downId')}
+						{idField(t('Upload'), 'upId')}
 						<label className="ns-field">
-							Einheit der Anzeige
+							{t('Einheit der Anzeige')}
 							<input
 								value={config.speedUnit ?? ''}
 								placeholder="Mbit/s"
@@ -261,7 +267,7 @@ export default function NetworkEditor(props: Props): React.JSX.Element {
 							/>
 						</label>
 						<label className="ns-field">
-							Teilen durch
+							{t('Teilen durch')}
 							<NumberField
 								value={config.speedDivide}
 								min={1}
@@ -269,28 +275,28 @@ export default function NetworkEditor(props: Props): React.JSX.Element {
 								placeholder="1"
 								onCommit={value => patch({ speedDivide: value })}
 							/>
-							<small>Liefert der Datenpunkt Bit/s, hier 1000000 für Mbit/s eintragen.</small>
+							<small>{t('Liefert der Datenpunkt Bit/s, hier 1000000 für Mbit/s eintragen.')}</small>
 						</label>
 					</div>
-					<h3>Gast-WLAN (QR-Code)</h3>
+					<h3>{t('Gast-WLAN (QR-Code)')}</h3>
 					<div className="ns-fields">
 						<label className="ns-field">
-							Netzwerkname (SSID)
+							{t('Netzwerkname (SSID)')}
 							<input
 								value={config.ssid ?? ''}
 								onChange={e => patch({ ssid: e.target.value })}
 							/>
-							<small>Leer = kein QR-Code</small>
+							<small>{t('Leer = kein QR-Code')}</small>
 						</label>
 						<PasswordField
-							label="Passwort"
+							label={t('Passwort')}
 							value={props.password}
 							onChange={props.onPassword}
 						>
-							<small>Leer = offenes Netz. Wird verschlüsselt gespeichert.</small>
+							<small>{t('Leer = offenes Netz. Wird verschlüsselt gespeichert.')}</small>
 							{tooLong && (
 								<small className="ns-warn">
-									⚠ Zu lang für einen sauber lesbaren Code auf dem Panel.
+									{t('⚠ Zu lang für einen sauber lesbaren Code auf dem Panel.')}
 								</small>
 							)}
 						</PasswordField>

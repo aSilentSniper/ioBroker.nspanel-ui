@@ -1,6 +1,7 @@
 /* eslint-disable jsdoc/require-jsdoc -- self-explanatory types */
 // Weather for the screensaver. The values come from datapoints of any weather adapter.
 import { clean, WEEKDAYS } from './protocol';
+import { t } from './i18n';
 
 /** number of forecast days on the screensaver */
 export const WEATHER_DAYS = 5;
@@ -143,12 +144,12 @@ export function formatWind(value: unknown, unit: WindUnit): string {
 		return '';
 	}
 	const factor = unit === 'ms' ? 3.6 : unit === 'mph' ? 1.609344 : 1;
-	return `Wind ${Math.round(n * factor)} km/h`;
+	return t('Wind %s km/h', Math.round(n * factor));
 }
 
 function feelsText(value: unknown): string {
 	const temp = formatTemp(value);
-	return temp === '-' ? '' : `Gefühlt ${temp}`;
+	return temp === '-' ? '' : t('Gefühlt %s', temp);
 }
 
 function degrees(value: unknown): string {
@@ -184,7 +185,7 @@ export function buildWeatherView(config: WeatherConfig, get: (id: string) => unk
 		const min = degrees(value(day.minId));
 		const max = degrees(value(day.maxId));
 		return {
-			label: index === 0 ? 'HEUTE' : WEEKDAYS[date.getDay()].toUpperCase(),
+			label: index === 0 ? t('HEUTE') : t(WEEKDAYS[date.getDay()]).toUpperCase(),
 			symbol: symbolFromIcon(value(day.iconId)),
 			range: `${max}° / ${min}°`,
 		};

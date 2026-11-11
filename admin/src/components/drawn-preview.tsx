@@ -1,3 +1,4 @@
+import { t } from '../../../src/lib/i18n';
 import React from 'react';
 import { DEFAULT_THEME } from '../../../src/lib/protocol';
 import { FONT, rgb565ToHex, type DrawnPage } from '../../../src/lib/draw';
@@ -84,7 +85,7 @@ export default function DrawnPreview(props: { page: DrawnPage }): React.JSX.Elem
 			height={320}
 			viewBox="0 0 480 320"
 			role="img"
-			aria-label={`Vorschau ${page.title}`}
+			aria-label={t('Vorschau %s', page.title)}
 			style={{ background: DEFAULT_THEME.bg, display: 'block', userSelect: 'none' }}
 		>
 			<PanelHeader

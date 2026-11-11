@@ -9,6 +9,7 @@ import { demoDepartures, DEMO_SHUTTERS, demoShutterStep, DEMO_STATES, demoValues
 import { DEVICE_COUNT } from './lib/device';
 import { PanelRuntime } from './lib/panel-runtime';
 import { panelPath, panelProblems, panelsOf, settingsFor } from './lib/panelconfig';
+import { setLanguage } from './lib/i18n';
 import { HMI_VERSION } from './lib/protocol';
 import { addressFor, DRIVER_FILE, driverCommand, TFT_FILE, tftCommand, UpdateServer } from './lib/updates';
 
@@ -47,6 +48,9 @@ class NspanelUi extends utils.Adapter {
 			await this.createDemoStates();
 		}
 		this.log.info(`${this.dev ? 'Dev-Server: demo data and demo page on' : 'Real installation: no demo data'}`);
+		// texts on the panel: the chosen language, else the one of ioBroker
+		const system = await this.getForeignObjectAsync('system.config');
+		setLanguage(this.config.panelLanguage || (system?.common as { language?: string } | undefined)?.language);
 
 		const root = join(__dirname, '..');
 		this.updates = new UpdateServer(

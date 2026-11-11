@@ -22,6 +22,7 @@ import PreviewFrame from './preview-frame';
 import Switch from './switch';
 import TextField from './text-field';
 import Empty from './empty';
+import { t } from '../../../src/lib/i18n';
 
 interface Props {
 	page: PageConfig;
@@ -64,7 +65,10 @@ function ClimateFields(props: Props): React.JSX.Element {
 	);
 	return (
 		<>
-			<h3>Heizkreise ({zones.length})</h3>
+			<h3>
+				{t('Heizkreise (')}
+				{zones.length})
+			</h3>
 			<div className="ns-list">
 				{zones.map((entry, i) => (
 					<button
@@ -79,10 +83,12 @@ function ClimateFields(props: Props): React.JSX.Element {
 			</div>
 			{zones.length === 0 ? (
 				<Empty
-					text="Noch kein Heizkreis. Ein Heizkreis zeigt Ist- und Solltemperatur und lässt das Soll am Panel ändern."
-					action="＋ Erster Heizkreis"
+					text={t(
+						'Noch kein Heizkreis. Ein Heizkreis zeigt Ist- und Solltemperatur und lässt das Soll am Panel ändern.',
+					)}
+					action={t('＋ Erster Heizkreis')}
 					onAction={() => {
-						setZones([{ name: 'KREIS 1' }]);
+						setZones([{ name: t('KREIS 1') }]);
 						setSelected(0);
 					}}
 				/>
@@ -96,7 +102,7 @@ function ClimateFields(props: Props): React.JSX.Element {
 						setSelected(zones.length);
 					}}
 				>
-					＋ Heizkreis
+					{t('＋ Heizkreis')}
 				</button>
 			)}
 			{zone && (
@@ -109,9 +115,9 @@ function ClimateFields(props: Props): React.JSX.Element {
 								className="ns-btn danger"
 								onClick={() =>
 									confirm({
-										title: `Heizkreis „${zone.name || 'ohne Name'}“ entfernen?`,
-										text: 'Seine Datenpunkte gehen verloren.',
-										ok: 'Entfernen',
+										title: t('Heizkreis „%s“ löschen?', zone.name || t('ohne Name')),
+										text: t('Seine Datenpunkte gehen verloren.'),
+										ok: t('Löschen'),
 										run: () => {
 											setZones(zones.filter((_, i) => i !== selected));
 											setSelected(Math.max(0, selected - 1));
@@ -119,63 +125,65 @@ function ClimateFields(props: Props): React.JSX.Element {
 									})
 								}
 							>
-								Entfernen
+								{t('Heizkreis löschen')}
 							</button>
 						</div>
 					</div>
 					<div className="ns-fields">
 						<TextField
-							label="Name"
+							label={t('Name')}
 							value={zone.name}
 							limit={14}
 							hard
 							onChange={name => patch({ name })}
 						/>
 						<IdField
-							label="Isttemperatur"
+							label={t('Isttemperatur')}
 							value={zone.tempId}
 							onChange={id => patch({ tempId: id })}
 							onPick={onPick}
 						/>
 						<IdField
-							label="Solltemperatur"
+							label={t('Solltemperatur')}
 							value={zone.setId}
 							onChange={id => patch({ setId: id })}
 							onPick={onPick}
 						/>
 						<IdField
-							label="Luftfeuchte (optional)"
+							label={t('Luftfeuchte (optional)')}
 							value={zone.humId}
 							onChange={id => patch({ humId: id })}
 							onPick={onPick}
 						/>
 						<IdField
-							label="Heizt gerade (optional)"
+							label={t('Heizt gerade (optional)')}
 							value={zone.heatingId}
 							onChange={id => patch({ heatingId: id })}
 							onPick={onPick}
-							help="true oder Ventil über 0"
+							help={t('true oder Ventil über 0')}
 						/>
 						<IdField
-							label="Betriebsart (optional)"
+							label={t('Betriebsart (optional)')}
 							value={zone.modeId}
 							onChange={id => patch({ modeId: id })}
 							onPick={onPick}
 						/>
-						{number('min', 'Soll von', '5')}
-						{number('max', 'Soll bis', '30')}
-						{number('step', 'Schrittweite', '0,5')}
+						{number('min', t('Soll von'), '5')}
+						{number('max', t('Soll bis'), '30')}
+						{number('step', t('Schrittweite'), '0,5')}
 					</div>
 					{zone.modeId && (
 						<>
-							<h3>Betriebsarten (bis {MAX_CLIMATE_MODES})</h3>
+							<h3>
+								{t('Betriebsarten (bis')} {MAX_CLIMATE_MODES})
+							</h3>
 							{(zone.modes ?? []).map((mode, i) => (
 								<div
 									key={i}
 									className="ns-fields"
 								>
 									<TextField
-										label="Text"
+										label={t('Text')}
 										value={mode.label}
 										limit={10}
 										hard
@@ -186,10 +194,10 @@ function ClimateFields(props: Props): React.JSX.Element {
 										}
 									/>
 									<div className="ns-field">
-										Wert im Datenpunkt
+										{t('Wert im Datenpunkt')}
 										<div className="ns-pick">
 											<input
-												aria-label={`Wert im Datenpunkt: ${mode.label || i + 1}`}
+												aria-label={t('Wert im Datenpunkt: %s', mode.label || i + 1)}
 												value={mode.value}
 												onChange={e =>
 													setModes(
@@ -202,16 +210,22 @@ function ClimateFields(props: Props): React.JSX.Element {
 											<button
 												type="button"
 												className="ns-btn"
-												title="Entfernen"
-												aria-label={`Betriebsart ${mode.label || mode.value || i + 1} entfernen`}
+												title={t('Löschen')}
+												aria-label={t(
+													'Betriebsart %s löschen',
+													mode.label || mode.value || i + 1,
+												)}
 												onClick={() => {
 													const remove = (): void =>
 														setModes((zone.modes ?? []).filter((_, j) => j !== i));
 													if (mode.label || mode.value) {
 														confirm({
-															title: 'Betriebsart entfernen?',
-															text: `„${mode.label || mode.value}“ steht auf dem Panel dann nicht mehr zur Wahl.`,
-															ok: 'Entfernen',
+															title: t('Betriebsart löschen?'),
+															text: t(
+																'„%s“ steht auf dem Panel dann nicht mehr zur Wahl.',
+																mode.label || mode.value,
+															),
+															ok: t('Löschen'),
 															run: remove,
 														});
 													} else {
@@ -231,7 +245,7 @@ function ClimateFields(props: Props): React.JSX.Element {
 								disabled={(zone.modes ?? []).length >= MAX_CLIMATE_MODES}
 								onClick={() => setModes([...(zone.modes ?? []), { label: '', value: '' }])}
 							>
-								＋ Betriebsart
+								{t('＋ Betriebsart')}
 							</button>
 						</>
 					)}
@@ -250,24 +264,24 @@ function AlarmFields(props: Props): React.JSX.Element {
 		patch({ values: { ...config.values, [mode]: value || undefined } });
 	return (
 		<>
-			<h3>Alarmanlage</h3>
+			<h3>{t('Alarmanlage')}</h3>
 			<div className="ns-fields">
 				<IdField
-					label="Betriebsart"
+					label={t('Betriebsart')}
 					value={config.modeId}
 					onChange={id => patch({ modeId: id })}
 					onPick={onPick}
-					help="Wird gelesen und geschrieben"
+					help={t('Wird gelesen und geschrieben')}
 				/>
 				<IdField
-					label="Alarm ausgelöst (optional)"
+					label={t('Alarm ausgelöst (optional)')}
 					value={config.triggeredId}
 					onChange={id => patch({ triggeredId: id })}
 					onPick={onPick}
-					help="true öffnet die Seite und piept, auch nachts"
+					help={t('true öffnet die Seite und piept, auch nachts')}
 				/>
 			</div>
-			<h3>Werte im Datenpunkt</h3>
+			<h3>{t('Werte im Datenpunkt')}</h3>
 			<div className="ns-fields">
 				{ALARM_MODES.map(({ mode, label }) => (
 					<label
@@ -284,15 +298,16 @@ function AlarmFields(props: Props): React.JSX.Element {
 				))}
 			</div>
 			<Switch
-				label="Scharfschalten nur mit PIN"
-				help="Unscharf schalten verlangt immer die PIN. Sie steht unter Anzeige."
+				label={t('Scharfschalten nur mit PIN')}
+				help={t('Unscharf schalten verlangt immer die PIN. Sie steht unter Anzeige.')}
 				on={!!config.pinToArm}
 				onChange={on => patch({ pinToArm: on })}
 			/>
 			{!hasPin && (
 				<p className="ns-warn">
-					⚠ Noch keine PIN gesetzt: Am Panel lässt sich die Anlage nicht unscharf schalten. Die PIN steht
-					unter Anzeige.
+					{t(
+						'⚠ Noch keine PIN gesetzt: Am Panel lässt sich die Anlage nicht unscharf schalten. Die PIN steht unter Anzeige.',
+					)}
 				</p>
 			)}
 		</>
@@ -305,46 +320,46 @@ function ChartFields(props: Props): React.JSX.Element {
 	const patch = (changes: Partial<ChartConfig>): void => onPatch({ chart: { ...config, ...changes } });
 	return (
 		<>
-			<h3>Daten</h3>
+			<h3>{t('Daten')}</h3>
 			<div className="ns-fields">
 				<IdField
-					label="Datenpunkt mit Verlauf"
+					label={t('Datenpunkt mit Verlauf')}
 					value={config.id}
 					onChange={id => patch({ id })}
 					onPick={onPick}
-					help="Muss im History-Adapter aufgezeichnet werden"
+					help={t('Muss im History-Adapter aufgezeichnet werden')}
 				/>
 				<label className="ns-field">
-					History-Instanz
+					{t('History-Instanz')}
 					<input
 						value={config.history ?? ''}
 						placeholder="history.0"
 						onChange={e => patch({ history: e.target.value || undefined })}
 					/>
-					<small>Auch influxdb.0 oder sql.0</small>
+					<small>{t('Auch influxdb.0 oder sql.0')}</small>
 				</label>
 				<IdField
-					label="Oder JSON-Datenpunkt"
+					label={t('Oder JSON-Datenpunkt')}
 					value={config.jsonId}
 					onChange={id => patch({ jsonId: id || undefined })}
 					onPick={onPick}
-					help='Zahlen oder [["08h", 1.2], ...]; hat Vorrang vor dem Verlauf'
+					help={t('Zahlen oder [["08h", 1.2], ...]; hat Vorrang vor dem Verlauf')}
 				/>
 			</div>
-			<h3>Anzeige</h3>
+			<h3>{t('Anzeige')}</h3>
 			<div className="ns-fields">
 				<label className="ns-field">
-					Art
+					{t('Art')}
 					<select
 						value={config.kind ?? 'bars'}
 						onChange={e => patch({ kind: e.target.value as ChartConfig['kind'] })}
 					>
-						<option value="bars">Säulen</option>
-						<option value="line">Linie</option>
+						<option value="bars">{t('Säulen')}</option>
+						<option value="line">{t('Linie')}</option>
 					</select>
 				</label>
 				<TextField
-					label="Einheit"
+					label={t('Einheit')}
 					value={config.unit}
 					limit={6}
 					hard
@@ -352,12 +367,12 @@ function ChartFields(props: Props): React.JSX.Element {
 					onChange={unit => patch({ unit: unit || undefined })}
 				/>
 				<label className="ns-field">
-					Nachkommastellen
+					{t('Nachkommastellen')}
 					<select
 						value={config.decimals ?? ''}
 						onChange={e => patch({ decimals: e.target.value === '' ? undefined : Number(e.target.value) })}
 					>
-						<option value="">automatisch</option>
+						<option value="">{t('automatisch')}</option>
 						{[0, 1, 2].map(n => (
 							<option
 								key={n}
@@ -382,10 +397,14 @@ function ScheduleFields(props: Props): React.JSX.Element {
 	const [confirm, confirmDialog] = useConfirm();
 	return (
 		<>
-			<h3>Schaltzeiten ({items.length})</h3>
+			<h3>
+				{t('Schaltzeiten (')}
+				{items.length})
+			</h3>
 			<p className="ns-hint">
-				Der Adapter führt sie selbst aus. Zeit, Tage und An/Aus lassen sich auch auf dem Panel ändern, das hat
-				dann Vorrang vor diesen Werten.
+				{t(
+					'Der Adapter führt sie selbst aus. Zeit, Tage und An/Aus lassen sich auch auf dem Panel ändern, das hat dann Vorrang vor diesen Werten.',
+				)}
 			</p>
 			{items.map((item, i) => (
 				<div
@@ -394,14 +413,14 @@ function ScheduleFields(props: Props): React.JSX.Element {
 				>
 					<div className="ns-fields four">
 						<TextField
-							label="Name"
+							label={t('Name')}
 							value={item.name}
 							limit={20}
 							hard
 							onChange={name => patch(i, { name })}
 						/>
 						<label className="ns-field">
-							Uhrzeit
+							{t('Uhrzeit')}
 							<input
 								type="time"
 								value={item.time}
@@ -409,13 +428,13 @@ function ScheduleFields(props: Props): React.JSX.Element {
 							/>
 						</label>
 						<IdField
-							label="Datenpunkt"
+							label={t('Datenpunkt')}
 							value={item.id}
 							onChange={id => patch(i, { id })}
 							onPick={onPick}
 						/>
 						<label className="ns-field">
-							Wert
+							{t('Wert')}
 							<input
 								value={item.value ?? ''}
 								placeholder="true"
@@ -440,7 +459,7 @@ function ScheduleFields(props: Props): React.JSX.Element {
 										}
 									}}
 								>
-									{name}
+									{t(name)}
 								</button>
 							);
 						})}
@@ -449,33 +468,38 @@ function ScheduleFields(props: Props): React.JSX.Element {
 							className="ns-btn danger"
 							onClick={() =>
 								confirm({
-									title: `Schaltzeit „${item.name || 'ohne Name'}“ entfernen?`,
-									text: 'Sie läuft dann nicht mehr.',
-									ok: 'Entfernen',
+									title: t('Schaltzeit „%s“ löschen?', item.name || t('ohne Name')),
+									text: t('Sie läuft dann nicht mehr.'),
+									ok: t('Löschen'),
 									run: () => setItems(items.filter((_, j) => j !== i)),
 								})
 							}
 						>
-							Entfernen
+							{t('Schaltzeit löschen')}
 						</button>
 					</div>
 				</div>
 			))}
 			{items.length === 0 ? (
 				<Empty
-					text="Noch keine Schaltzeit. Eine Schaltzeit setzt zur Uhrzeit an den gewählten Tagen einen Datenpunkt, etwa die Kaffeemaschine um 6:30."
-					action="＋ Erste Schaltzeit"
-					onAction={() => setItems([{ name: 'Zeit 1', time: '07:00', id: '', value: 'true' }])}
+					text={t(
+						'Noch keine Schaltzeit. Eine Schaltzeit setzt zur Uhrzeit an den gewählten Tagen einen Datenpunkt, etwa die Kaffeemaschine um 6:30.',
+					)}
+					action={t('＋ Erste Schaltzeit')}
+					onAction={() => setItems([{ name: t('Zeit 1'), time: '07:00', id: '', value: 'true' }])}
 				/>
 			) : (
 				<button
 					type="button"
 					className="ns-btn"
 					onClick={() =>
-						setItems([...items, { name: `Zeit ${items.length + 1}`, time: '07:00', id: '', value: 'true' }])
+						setItems([
+							...items,
+							{ name: t('Zeit %s', items.length + 1), time: '07:00', id: '', value: 'true' },
+						])
 					}
 				>
-					＋ Schaltzeit
+					{t('＋ Schaltzeit')}
 				</button>
 			)}
 			{confirmDialog}
@@ -521,7 +545,7 @@ export default function DrawnEditor(props: Props): React.JSX.Element {
 	return (
 		<div>
 			<EditorHeader
-				title={`Seite: ${page.name}`}
+				title={t('Seite: %s', page.name)}
 				onBack={onBack}
 			/>
 			<div className="ns-editor">
@@ -529,7 +553,7 @@ export default function DrawnEditor(props: Props): React.JSX.Element {
 					<PreviewFrame>
 						<DrawnPreview page={shownPage(page, accent)} />
 					</PreviewFrame>
-					<p className="ns-hint">Vorschau des Panels, vergrößert, mit Beispielwerten.</p>
+					<p className="ns-hint">{t('Vorschau des Panels, vergrößert, mit Beispielwerten.')}</p>
 				</div>
 				<div className="ns-props">
 					{page.type === 'climate' && <ClimateFields {...props} />}

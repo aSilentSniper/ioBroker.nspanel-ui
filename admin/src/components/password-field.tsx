@@ -1,3 +1,4 @@
+import { t } from '../../../src/lib/i18n';
 import React, { useState } from 'react';
 
 /**
@@ -33,7 +34,7 @@ export default function PasswordField(props: {
 					aria-pressed={shown}
 					onClick={() => setShown(!shown)}
 				>
-					{shown ? 'Verbergen' : 'Anzeigen'}
+					{shown ? t('Verbergen') : t('Anzeigen')}
 				</button>
 			</span>
 			{props.children}

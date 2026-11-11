@@ -57,6 +57,7 @@ import {
 } from './shutterpage';
 import { trashHeaderMessage, trashMessages, trashTapAt, type TrashPage } from './trashpage';
 import { weatherMessages, type WeatherView } from './weather';
+import { t } from './i18n';
 
 export const PLAN_PAGE_ID = 'p2';
 export const SAVER_PAGE_ID = 'p3';
@@ -568,7 +569,7 @@ export class Panel {
 
 	private pinView(triesLeft?: number): PinView {
 		if (this.options.pinSet?.() === false) {
-			return { digits: 0, hint: PIN_MISSING };
+			return { digits: 0, hint: t(PIN_MISSING) };
 		}
 		const lockedFor = Math.max(0, this.pinLockedUntil - Date.now());
 		return { digits: this.pin?.entry.length ?? 0, hint: pinHint(lockedFor, triesLeft) };

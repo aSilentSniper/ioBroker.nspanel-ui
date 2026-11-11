@@ -6,6 +6,7 @@ import type { Rect } from './floorplan';
 import type { TrashConfig } from './pages';
 import { clean, hexToRgb565 } from './protocol';
 import type { StateValue, Write } from './roompage';
+import { t } from './i18n';
 
 /** one bin as the trashschedule adapter lists it (type.json) */
 interface RawEntry {
@@ -98,7 +99,7 @@ export function whenText(days: number): string {
 	if (days <= 0) {
 		return 'heute';
 	}
-	return days === 1 ? 'morgen' : `in ${days} T`;
+	return days === 1 ? 'morgen' : t('in %s T', days);
 }
 
 const pad = (n: number): string => String(n).padStart(2, '0');
@@ -109,7 +110,7 @@ const pad = (n: number): string => String(n).padStart(2, '0');
  * @param date day
  */
 export function dateText(date: Date): string {
-	return `${WEEKDAYS[date.getDay()]} ${pad(date.getDate())}.${pad(date.getMonth() + 1)}.`;
+	return `${t(WEEKDAYS[date.getDay()])} ${pad(date.getDate())}.${pad(date.getMonth() + 1)}.`;
 }
 
 /**
@@ -193,21 +194,21 @@ export function buildTrashPage(config: TrashConfig | undefined, value: StateValu
 	if (due.length > 0) {
 		const today = due[0].daysLeft <= 0;
 		card = {
-			top: today ? 'HEUTE' : 'MORGEN',
+			top: today ? t('HEUTE') : t('MORGEN'),
 			title: due
 				.map(entry => entry.name)
 				.join(' + ')
 				.toUpperCase(),
-			sub: `${due[0].date} · ${today ? 'heute raus' : `bis ${config?.outBy ?? DEFAULT_OUT_BY} raus`}`,
+			sub: `${due[0].date} · ${today ? t('heute raus') : t('bis %s raus', config?.outBy ?? DEFAULT_OUT_BY)}`,
 			color: due[0].color,
 			big: due.every(entry => entry.name.split(/[\s+]+/).every(word => word.length <= 7)),
-			button: config?.button === false ? '' : 'Rausgestellt',
+			button: config?.button === false ? '' : t('Rausgestellt'),
 			action: today ? 'completedToday' : 'completedTomorrow',
 		};
 	}
 	const limit = Math.min(MAX_ROWS, Math.max(MIN_ROWS, config?.rows ?? MAX_ROWS));
 	const rows = entries.filter(entry => !due.includes(entry)).slice(0, limit);
-	return { title: 'MÜLLABFUHR', date: dateText(now), card, rows };
+	return { title: t('MÜLLABFUHR'), date: dateText(now), card, rows };
 }
 
 /**
@@ -230,7 +231,7 @@ export function trashStatus(
 	const next = entries.find(entry => !entry.completed);
 	return next
 		? { status: `${next.when}: ${next.name}`, attention: false }
-		: { status: 'keine Daten', attention: false };
+		: { status: t('keine Daten'), attention: false };
 }
 
 /**
@@ -291,7 +292,7 @@ export function trashMessages(page: TrashPage): string[] {
 		messages.push(`ls~c~${color}~${clean(top)}~${clean(title)}~${clean(sub)}~${clean(button)}~${big ? 1 : 0}`);
 	}
 	if (page.rows.length === 0 && !page.card) {
-		messages.push('ls~e~Keine Termine gefunden');
+		messages.push(`ls~e~${t('Keine Termine gefunden')}`);
 	}
 	const [x, w] = page.card ? LIST_WITH_CARD : LIST_FULL;
 	const big = page.card ? 0 : 1;

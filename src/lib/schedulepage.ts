@@ -2,12 +2,23 @@
 import { ALIGN, AREA, Canvas, clamp, FONT, type DrawnPage, type StateValue, type Theme, type Write } from './draw';
 import type { ScheduleConfig, ScheduleItem } from './pages';
 import { sceneValue } from './screenpage';
+import { t } from './i18n';
 
 const ROWS = 4;
 const ROW = { step: 60, height: 54 };
 const SWITCH = { x: 384, width: 68 };
 const DAY_NAMES = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
-const DAY_LABELS = { all: 'Täglich', work: 'Mo bis Fr', weekend: 'Sa und So' };
+const DAY_LABELS = {
+	get all(): string {
+		return t('Täglich');
+	},
+	get work(): string {
+		return t('Mo bis Fr');
+	},
+	get weekend(): string {
+		return t('Sa und So');
+	},
+};
 const WORK_DAYS = [0, 1, 2, 3, 4];
 const STEP_MINUTES = 15;
 const MINUTES_OF_DAY = 1440;
@@ -52,7 +63,7 @@ function daysText(days: number[] | undefined): string {
 	if (list.join() === WORK_DAYS.join()) {
 		return DAY_LABELS.work;
 	}
-	return list.join() === '5,6' ? DAY_LABELS.weekend : list.map(day => DAY_NAMES[day]).join(' ');
+	return list.join() === '5,6' ? DAY_LABELS.weekend : list.map(day => t(DAY_NAMES[day])).join(' ');
 }
 
 /**
@@ -70,7 +81,7 @@ export function scheduleStatus(items: ScheduleItem[], now: Date): { status: stri
 			return { time: item.time, at: (hours * 60 + mins - minutes + MINUTES_OF_DAY) % MINUTES_OF_DAY };
 		})
 		.sort((a, b) => a.at - b.at)[0];
-	return { status: next ? `nächste ${next.time}` : 'keine aktiv', attention: false };
+	return { status: next ? t('nächste %s', next.time) : t('keine aktiv'), attention: false };
 }
 
 /**
@@ -87,7 +98,7 @@ export function buildSchedulePage(theme: Theme, title: string, items: ScheduleIt
 	const at = Math.min(page, pages - 1);
 	const shown = items.slice(at * ROWS, (at + 1) * ROWS);
 	if (shown.length === 0) {
-		canvas.text(40, 160, 400, 40, 'Keine Schaltzeiten eingerichtet', {
+		canvas.text(40, 160, 400, 40, t('Keine Schaltzeiten eingerichtet'), {
 			color: theme.muted,
 			bg: theme.bg,
 			align: ALIGN.center,
@@ -102,7 +113,7 @@ export function buildSchedulePage(theme: Theme, title: string, items: ScheduleIt
 		canvas.text(130, y + 4, 244, 26, item.name, { color: on ? theme.text : theme.muted });
 		canvas.text(130, y + 30, 244, 20, daysText(item.days), { font: FONT.small, color: theme.muted });
 		canvas.hit(AREA.left, y, SWITCH.x - AREA.left, ROW.height, `row:${index}`);
-		canvas.button(SWITCH.x, y + 8, SWITCH.width, ROW.height - 16, on ? 'AN' : 'AUS', `switch:${index}`, on);
+		canvas.button(SWITCH.x, y + 8, SWITCH.width, ROW.height - 16, on ? t('AN') : t('AUS'), `switch:${index}`, on);
 	});
 	if (pages > 1) {
 		canvas.hit(330, 0, 150, 60, 'next');
@@ -121,7 +132,7 @@ export function buildScheduleDetail(theme: Theme, item: ScheduleItem): DrawnPage
 	canvas.box(AREA.left, 64, AREA.width, 120);
 	canvas.text(160, 92, 160, 64, item.time, { font: FONT.num48, align: ALIGN.center });
 	canvas.part();
-	['-1 H', '-15', '+15', '+1 H'].forEach((label, i) => {
+	[t('-1 H'), '-15', '+15', t('+1 H')].forEach((label, i) => {
 		const x = i < 2 ? AREA.left + i * 72 : 316 + (i - 2) * 72;
 		canvas.button(x, 94, 64, 60, label, `time:${i}`, false, FONT.small);
 	});
@@ -129,7 +140,7 @@ export function buildScheduleDetail(theme: Theme, item: ScheduleItem): DrawnPage
 	const all = days.length === 0;
 	DAY_NAMES.forEach((name, day) => {
 		canvas.part();
-		canvas.button(AREA.left + day * 63, 192, 62, 52, name, `day:${day}`, all || days.includes(day));
+		canvas.button(AREA.left + day * 63, 192, 62, 52, t(name), `day:${day}`, all || days.includes(day));
 	});
 	canvas.part();
 	canvas.button(
@@ -137,7 +148,7 @@ export function buildScheduleDetail(theme: Theme, item: ScheduleItem): DrawnPage
 		252,
 		AREA.width,
 		52,
-		item.active === false ? 'AUS' : 'AN',
+		item.active === false ? t('AUS') : t('AN'),
 		'toggle',
 		item.active !== false,
 	);

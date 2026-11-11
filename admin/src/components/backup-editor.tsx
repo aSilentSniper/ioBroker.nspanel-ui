@@ -1,3 +1,4 @@
+import { t } from '../../../src/lib/i18n';
 import React, { useState } from 'react';
 import { buildBackup, parseBackup } from '../../../src/lib/backup';
 import { useConfirm } from './confirm';
@@ -38,13 +39,16 @@ export default function BackupEditor(props: Props): React.JSX.Element {
 		const { settings, summary } = parsed;
 		if (settings) {
 			confirm({
-				title: 'Sicherung importieren?',
-				text: `${summary}. Das ersetzt die Bereiche, die in der Sicherung stehen. Verbindung, Passwörter und PIN bleiben.`,
-				ok: 'Importieren',
+				title: t('Sicherung importieren?'),
+				text: t(
+					'%s. Das ersetzt die Bereiche, die in der Sicherung stehen. Verbindung, Passwörter und PIN bleiben.',
+					summary,
+				),
+				ok: t('Importieren'),
 				run: () => {
 					props.onImport(Object.entries(settings));
 					setText('');
-					setDone(`Importiert: ${summary}. Wirksam wird es erst mit Speichern.`);
+					setDone(t('Importiert: %s. Wirksam wird es erst mit Speichern.', summary));
 				},
 			});
 		}
@@ -53,18 +57,20 @@ export default function BackupEditor(props: Props): React.JSX.Element {
 	return (
 		<>
 			<div className="ns-card">
-				<h2>Sichern</h2>
+				<h2>{t('Sichern')}</h2>
 				<p className="ns-hint">
-					Speichert Panels, Grundriss, Seiten, Anzeige, Meldungen und Wetter als Datei. Verbindung, Passwörter
-					und PIN sind nicht enthalten.
+					{t(
+						'Speichert Panels, Grundriss, Seiten, Anzeige, Meldungen und Wetter als Datei. Verbindung, Passwörter und PIN sind nicht enthalten.',
+					)}
 				</p>
 				{props.roomsError && (
 					<div
 						className="ns-error"
 						role="alert"
 					>
-						Der gespeicherte Grundriss ist ungültig ({props.roomsError}). Er landet unverändert in der
-						Sicherung und lässt sich so nicht wieder importieren.
+						{t('Der gespeicherte Grundriss ist ungültig (')}
+						{props.roomsError}
+						{t('). Er landet unverändert in der Sicherung und lässt sich so nicht wieder importieren.')}
 					</div>
 				)}
 				<button
@@ -72,18 +78,19 @@ export default function BackupEditor(props: Props): React.JSX.Element {
 					className="ns-btn primary"
 					onClick={save}
 				>
-					Sicherung herunterladen
+					{t('Sicherung herunterladen')}
 				</button>
 			</div>
 			<div className="ns-card">
-				<h2>Importieren</h2>
+				<h2>{t('Importieren')}</h2>
 				<p className="ns-hint">
-					Datei wählen oder Inhalt einfügen. Geändert wird erst nach der Prüfung und deiner Bestätigung. Auch
-					die Grundriss-Liste älterer Versionen wird gelesen.
+					{t(
+						'Datei wählen oder Inhalt einfügen. Geändert wird erst nach der Prüfung und deiner Bestätigung. Auch die Grundriss-Liste älterer Versionen wird gelesen.',
+					)}
 				</p>
 				<div className="ns-stack">
 					<label className="ns-field">
-						Sicherungsdatei
+						{t('Sicherungsdatei')}
 						<input
 							type="file"
 							accept=".json,application/json"
@@ -91,7 +98,7 @@ export default function BackupEditor(props: Props): React.JSX.Element {
 						/>
 					</label>
 					<label className="ns-field">
-						Oder Inhalt einfügen
+						{t('Oder Inhalt einfügen')}
 						<textarea
 							rows={10}
 							value={text}
@@ -106,10 +113,14 @@ export default function BackupEditor(props: Props): React.JSX.Element {
 							className="ns-error"
 							role="alert"
 						>
-							{parsed.error} Es wurde nichts geändert.
+							{parsed.error} {t('Es wurde nichts geändert.')}
 						</div>
 					)}
-					{parsed.settings && <p className="ns-hint">Geprüft: {parsed.summary}.</p>}
+					{parsed.settings && (
+						<p className="ns-hint">
+							{t('Geprüft:')} {parsed.summary}.
+						</p>
+					)}
 					{done && (
 						<p
 							className="ns-hint"
@@ -124,7 +135,7 @@ export default function BackupEditor(props: Props): React.JSX.Element {
 						disabled={!parsed.settings}
 						onClick={restore}
 					>
-						Importieren
+						{t('Importieren')}
 					</button>
 				</div>
 			</div>

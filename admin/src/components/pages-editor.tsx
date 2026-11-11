@@ -65,6 +65,7 @@ import Switch from './switch';
 import TextField from './text-field';
 import Empty from './empty';
 import PanelHeader from './panel-header';
+import { t } from '../../../src/lib/i18n';
 
 interface Props {
 	pages: PageConfig[];
@@ -94,34 +95,182 @@ interface Props {
 const C = { ...DEFAULT_THEME, accent: 'var(--panel-accent)' };
 
 const TYPE_INFO: Record<PageType, { label: string; sub: string; kind: string }> = {
-	tiles: { label: 'Kachelseite', sub: '3 × 2 freie Plätze', kind: 'Kachelseite' },
-	trash: { label: 'Müllabfuhr', sub: 'Kalender, nächste Termine', kind: 'Listenseite · Müll' },
-	departures: {
-		label: 'Abfahrten',
-		sub: 'Haltestelle, nächste Verbindungen',
-		kind: 'Listenseite · Abfahrten',
+	tiles: {
+		get label(): string {
+			return t('Kachelseite');
+		},
+		get sub(): string {
+			return t('3 × 2 freie Plätze');
+		},
+		get kind(): string {
+			return t('Kachelseite');
+		},
 	},
-	energy: { label: 'Energie', sub: 'Netzbezug, Phasen, Heute', kind: 'Energieseite' },
-	wallbox: { label: 'Wallbox', sub: 'Laden, Leistung, Start/Stopp', kind: 'Wallboxseite' },
-	shutters: { label: 'Rollos', sub: 'alle Rollos, Filter, ▲ ▼', kind: 'Rolloseite' },
-	screen: { label: 'Leinwand', sub: 'Hoch, Runter, Kino-Szene', kind: 'Leinwandseite' },
-	network: { label: 'Netzwerk', sub: 'Speed, Geräte, Gast-WLAN-QR', kind: 'Netzwerkseite' },
-	music: { label: 'Musik', sub: 'Alexa, Spotify oder frei', kind: 'Musikseite' },
-	service: { label: 'Service', sub: 'Update, Info, Relais, Neustart, mit PIN', kind: 'Serviceseite' },
-	climate: { label: 'Thermostat', sub: 'Heizkreise, Soll, Betriebsart', kind: 'Thermostatseite' },
-	alarm: { label: 'Alarm', sub: 'Scharf, unscharf, mit PIN', kind: 'Alarmseite' },
-	chart: { label: 'Diagramm', sub: 'Säulen oder Linie aus dem Verlauf', kind: 'Diagrammseite' },
-	schedule: { label: 'Zeitplan', sub: 'Schaltzeiten, am Panel änderbar', kind: 'Zeitplanseite' },
+	trash: {
+		get label(): string {
+			return t('Müll');
+		},
+		get sub(): string {
+			return t('Kalender, nächste Termine');
+		},
+		get kind(): string {
+			return t('Listenseite · Müll');
+		},
+	},
+	departures: {
+		get label(): string {
+			return t('Abfahrten');
+		},
+		get sub(): string {
+			return t('Haltestelle, nächste Verbindungen');
+		},
+		get kind(): string {
+			return t('Listenseite · Abfahrten');
+		},
+	},
+	energy: {
+		get label(): string {
+			return t('Energie');
+		},
+		get sub(): string {
+			return t('Netzbezug, Phasen, Heute');
+		},
+		get kind(): string {
+			return t('Energieseite');
+		},
+	},
+	wallbox: {
+		get label(): string {
+			return t('Wallbox');
+		},
+		get sub(): string {
+			return t('Laden, Leistung, Start/Stopp');
+		},
+		get kind(): string {
+			return t('Wallboxseite');
+		},
+	},
+	shutters: {
+		get label(): string {
+			return t('Rollos');
+		},
+		get sub(): string {
+			return t('alle Rollos, Filter, ▲ ▼');
+		},
+		get kind(): string {
+			return t('Rolloseite');
+		},
+	},
+	screen: {
+		get label(): string {
+			return t('Leinwand');
+		},
+		get sub(): string {
+			return t('Hoch, Runter, Kino-Szene');
+		},
+		get kind(): string {
+			return t('Leinwandseite');
+		},
+	},
+	network: {
+		get label(): string {
+			return t('Netzwerk');
+		},
+		get sub(): string {
+			return t('Speed, Geräte, Gast-WLAN-QR');
+		},
+		get kind(): string {
+			return t('Netzwerkseite');
+		},
+	},
+	music: {
+		get label(): string {
+			return t('Musik');
+		},
+		get sub(): string {
+			return t('Alexa, Spotify oder frei');
+		},
+		get kind(): string {
+			return t('Musikseite');
+		},
+	},
+	service: {
+		get label(): string {
+			return t('Service');
+		},
+		get sub(): string {
+			return t('Update, Info, Relais, Neustart, mit PIN');
+		},
+		get kind(): string {
+			return t('Serviceseite');
+		},
+	},
+	climate: {
+		get label(): string {
+			return t('Thermostat');
+		},
+		get sub(): string {
+			return t('Heizkreise, Soll, Betriebsart');
+		},
+		get kind(): string {
+			return t('Thermostatseite');
+		},
+	},
+	alarm: {
+		get label(): string {
+			return t('Alarm');
+		},
+		get sub(): string {
+			return t('Scharf, unscharf, mit PIN');
+		},
+		get kind(): string {
+			return t('Alarmseite');
+		},
+	},
+	chart: {
+		get label(): string {
+			return t('Diagramm');
+		},
+		get sub(): string {
+			return t('Säulen oder Linie aus dem Verlauf');
+		},
+		get kind(): string {
+			return t('Diagrammseite');
+		},
+	},
+	schedule: {
+		get label(): string {
+			return t('Zeitplan');
+		},
+		get sub(): string {
+			return t('Schaltzeiten, am Panel änderbar');
+		},
+		get kind(): string {
+			return t('Zeitplanseite');
+		},
+	},
 };
 
 const ICON_LABELS: Record<PageIcon, string> = {
-	bin: 'Tonne',
-	car: 'Auto',
-	bolt: 'Blitz',
+	get bin(): string {
+		return t('Tonne');
+	},
+	get car(): string {
+		return t('Auto');
+	},
+	get bolt(): string {
+		return t('Blitz');
+	},
 	wifi: 'WLAN',
-	train: 'Zug',
-	note: 'Note',
-	grid: 'Raster',
+	get train(): string {
+		return t('Zug');
+	},
+	get note(): string {
+		return t('Note');
+	},
+	get grid(): string {
+		return t('Raster');
+	},
 };
 
 /**
@@ -175,10 +324,10 @@ function newId(name: string, pages: PageConfig[]): string {
 const SAMPLE = (days: number[]): string =>
 	JSON.stringify(
 		[
-			['Gelber Sack', '#ffd60a'],
-			['Biotonne', '#8b5e3c'],
-			['Papiertonne', '#2f6feb'],
-			['Restmüll', '#9aa0aa'],
+			[t('Gelber Sack'), '#ffd60a'],
+			[t('Biotonne'), '#8b5e3c'],
+			[t('Papiertonne'), '#2f6feb'],
+			[t('Restmüll'), '#9aa0aa'],
 		].map(([name, color], i) => ({
 			name,
 			_color: color,
@@ -197,17 +346,39 @@ const DEPARTURE_SAMPLE = JSON.stringify([
 	{
 		category: 'RE',
 		line: 'RE 5',
-		destination: 'Hauptbahnhof',
+		get destination(): string {
+			return t('Hauptbahnhof');
+		},
 		plannedTime: dep(3),
 		actualTime: dep(6),
 		platform: '2',
 	},
-	{ category: 'S', line: 'S 1', destination: 'Flughafen', plannedTime: dep(11), actualTime: dep(11), platform: '4' },
-	{ category: 'S', line: 'S 3', destination: 'Nordstadt', plannedTime: dep(18), actualTime: dep(18), platform: '3' },
+	{
+		category: 'S',
+		line: 'S 1',
+		get destination(): string {
+			return t('Flughafen');
+		},
+		plannedTime: dep(11),
+		actualTime: dep(11),
+		platform: '4',
+	},
+	{
+		category: 'S',
+		line: 'S 3',
+		get destination(): string {
+			return t('Nordstadt');
+		},
+		plannedTime: dep(18),
+		actualTime: dep(18),
+		platform: '3',
+	},
 	{
 		category: 'RB',
 		line: 'RB 12',
-		destination: 'Südring',
+		get destination(): string {
+			return t('Südring');
+		},
 		plannedTime: dep(24),
 		actualTime: dep(24),
 		cancelled: true,
@@ -228,7 +399,7 @@ function DeparturesPreview(props: { page: DeparturesPage }): React.JSX.Element {
 			width={480}
 			height={320}
 			role="img"
-			aria-label="Vorschau der Abfahrten"
+			aria-label={t('Vorschau der Abfahrten')}
 			style={{ background: C.bg, display: 'block', fontFamily: 'Manrope, sans-serif', userSelect: 'none' }}
 		>
 			<PanelHeader
@@ -340,7 +511,7 @@ function TrashPreview(props: { page: TrashPage }): React.JSX.Element {
 			width={480}
 			height={320}
 			role="img"
-			aria-label="Vorschau der Müllseite"
+			aria-label={t('Vorschau der Müllseite')}
 			style={{ background: C.bg, display: 'block', fontFamily: 'Manrope, sans-serif', userSelect: 'none' }}
 		>
 			<PanelHeader
@@ -480,11 +651,35 @@ function TrashPreview(props: { page: TrashPage }): React.JSX.Element {
 					fill={C.muted}
 					textAnchor="middle"
 				>
-					Keine Termine gefunden
+					{t('Keine Termine gefunden')}
 				</text>
 			)}
 		</svg>
 	);
+}
+
+/** smooth scrolling, unless the system asks for reduced motion */
+function scrollBehavior(): ScrollBehavior {
+	return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+}
+
+/** pages with demo datapoints the dev-server offers (only there) */
+function demoPages(): { key: string; label: string; page: PageConfig }[] {
+	return [
+		{ key: 'departures', label: t('Abfahrten'), page: DEMO_DEPARTURES_PAGE },
+		{ key: 'energy', label: t('Energie'), page: DEMO_ENERGY_PAGE },
+		{ key: 'wallbox', label: t('Wallbox'), page: DEMO_WALLBOX_PAGE },
+		{ key: 'shutters', label: t('Rollos'), page: DEMO_SHUTTERS_PAGE },
+		{ key: 'screen', label: t('Leinwand'), page: DEMO_SCREEN_PAGE },
+		{ key: 'network', label: t('Netzwerk'), page: DEMO_NETWORK_PAGE },
+		{ key: 'music', label: t('Musik'), page: DEMO_MUSIC_PAGE },
+		{ key: 'climate', label: t('Thermostat'), page: DEMO_CLIMATE_PAGE },
+		{ key: 'alarm', label: t('Alarm'), page: DEMO_ALARM_PAGE },
+		{ key: 'chart', label: t('Diagramm'), page: DEMO_CHART_PAGE },
+		{ key: 'schedule', label: t('Zeitplan'), page: DEMO_SCHEDULE_PAGE },
+		{ key: 'details', label: t('Details'), page: DEMO_DETAILS_PAGE },
+		{ key: 'service', label: t('Service'), page: DEMO_SERVICE_PAGE },
+	];
 }
 
 /**
@@ -532,12 +727,12 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 	};
 	// on narrow screens the settings are below the list: bring them into view
 	const showProps = (): void => {
-		setTimeout(() => propsRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 0);
+		setTimeout(() => propsRef.current?.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() }), 0);
 	};
 	const togglePicking = (): void => {
 		setPicking(!picking);
 		if (!picking) {
-			setTimeout(() => typesRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 0);
+			setTimeout(() => typesRef.current?.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() }), 0);
 		}
 	};
 	const add = (type: PageType): void => {
@@ -560,12 +755,12 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 	};
 	const remove = (): void =>
 		confirm({
-			title: `Seite „${page?.name}“ löschen?`,
+			title: t('Seite „%s“ löschen?', page?.name),
 			text:
 				page?.type === 'network'
-					? 'Alle Einstellungen der Seite und das WLAN-Passwort gehen verloren.'
-					: 'Alle Einstellungen der Seite gehen verloren.',
-			ok: 'Löschen',
+					? t('Alle Einstellungen der Seite und das WLAN-Passwort gehen verloren.')
+					: t('Alle Einstellungen der Seite gehen verloren.'),
+			ok: t('Löschen'),
 			run: () => {
 				const rest = pages.filter((_, i) => i !== index);
 				if (page?.type === 'network' && props.onSecrets) {
@@ -585,22 +780,22 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 				: entry.type === 'energy' || entry.type === 'wallbox'
 					? TYPE_INFO[entry.type].label
 					: entry.type === 'service'
-						? 'mit PIN'
+						? t('mit PIN')
 						: entry.type === 'music'
-							? `${(entry.music?.players ?? []).length} Player`
+							? t('%s Player', (entry.music?.players ?? []).length)
 							: entry.type === 'network'
-								? entry.network?.ssid || 'Netzwerk'
+								? entry.network?.ssid || t('Netzwerk')
 								: entry.type === 'screen'
-									? entry.screen?.room || 'Leinwand'
+									? entry.screen?.room || t('Leinwand')
 									: entry.type === 'shutters'
-										? `${(entry.shutters?.items ?? []).length} Rollos`
+										? t('%s Rollos', (entry.shutters?.items ?? []).length)
 										: entry.type === 'climate'
-											? `${(entry.climate?.zones ?? []).length} Heizkreise`
+											? t('%s Heizkreise', (entry.climate?.zones ?? []).length)
 											: entry.type === 'schedule'
-												? `${(entry.schedule?.items ?? []).length} Zeiten`
+												? t('%s Zeiten', (entry.schedule?.items ?? []).length)
 												: entry.type === 'alarm' || entry.type === 'chart'
 													? TYPE_INFO[entry.type].label
-													: `${(entry.tiles ?? []).length} von 6 Kacheln`;
+													: t('%s von 6 Kacheln', (entry.tiles ?? []).length);
 
 	if (
 		designing &&
@@ -687,7 +882,7 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 	if (designing && page?.type === 'tiles') {
 		return (
 			<RoomPageEditor
-				heading={`Seite: ${page.name}`}
+				heading={t('Seite: %s', page.name)}
 				title={page.name}
 				chipText=""
 				tiles={normalizeTiles(page.tiles ?? [])}
@@ -695,7 +890,7 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 				hasPin={props.hasPin}
 				onTiles={next => patch({ tiles: next })}
 				onPick={onPick}
-				backLabel="← Seiten"
+				backLabel={t('← Seiten')}
 				onBack={() => setDesigning(false)}
 			/>
 		);
@@ -708,7 +903,7 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 		return (
 			<div>
 				<EditorHeader
-					title={`Seite: ${page.name}`}
+					title={t('Seite: %s', page.name)}
 					onBack={() => setDesigning(false)}
 				>
 					<span style={{ flexGrow: 1 }} />
@@ -717,14 +912,14 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 						className={`ns-btn${tomorrow ? ' on' : ''}`}
 						onClick={() => setTomorrow(true)}
 					>
-						Vorschau: morgen Abholung
+						{t('Vorschau: morgen Abholung')}
 					</button>
 					<button
 						type="button"
 						className={`ns-btn${tomorrow ? '' : ' on'}`}
 						onClick={() => setTomorrow(false)}
 					>
-						Vorschau: nichts morgen
+						{t('Vorschau: nichts morgen')}
 					</button>
 				</EditorHeader>
 				<div className="ns-editor">
@@ -733,18 +928,20 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 							<TrashPreview page={shown} />
 						</PreviewFrame>
 						<p className="ns-hint">
-							Vorschau des Panels, vergrößert, mit Beispieldaten. Die große Karte erscheint, sobald eine
-							Abholung ansteht; sonst zeigt die Seite nur die Liste.
+							{t(
+								'Vorschau des Panels, vergrößert, mit Beispieldaten. Die große Karte erscheint, sobald eine Abholung ansteht; sonst zeigt die Seite nur die Liste.',
+							)}
 						</p>
 					</div>
 					<div className="ns-props">
-						<h3>Datenquelle</h3>
+						<h3>{t('Datenquelle')}</h3>
 						<p className="ns-hint">
-							Die Termine kommen aus dem Adapter trashschedule, der seinen Kalender über den iCal-Adapter
-							bekommt.
+							{t(
+								'Die Termine kommen aus dem Adapter trashschedule, der seinen Kalender über den iCal-Adapter bekommt.',
+							)}
 						</p>
 						<label className="ns-field">
-							Instanz von trashschedule
+							{t('Instanz von trashschedule')}
 							<NumberField
 								value={config?.instance ?? 0}
 								min={0}
@@ -753,10 +950,10 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 							/>
 						</label>
 						<label className="ns-field">
-							Tonnen (leer = alle)
+							{t('Tonnen (leer = alle)')}
 							<input
 								value={(config?.types ?? []).join(', ')}
-								placeholder="Biotonne, Papiertonne"
+								placeholder={t('Biotonne, Papiertonne')}
 								onChange={e =>
 									patchTrash({
 										types: e.target.value
@@ -766,11 +963,11 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 									})
 								}
 							/>
-							<small>Namen so, wie sie in trashschedule heißen. Die Farben kommen von dort.</small>
+							<small>{t('Namen so, wie sie in trashschedule heißen. Die Farben kommen von dort.')}</small>
 						</label>
-						<h3>Anzeige</h3>
+						<h3>{t('Anzeige')}</h3>
 						<label className="ns-field">
-							Zeilen in der Liste
+							{t('Zeilen in der Liste')}
 							<select
 								value={Math.min(4, Math.max(3, config?.rows ?? 4))}
 								onChange={e => patchTrash({ rows: Number(e.target.value) })}
@@ -780,18 +977,18 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 							</select>
 						</label>
 						<Switch
-							label="Große Karte bei Abholung heute oder morgen"
+							label={t('Große Karte bei Abholung heute oder morgen')}
 							on={config?.banner !== false}
 							onChange={on => patchTrash({ banner: on })}
 						/>
 						<Switch
-							label="Knopf „Rausgestellt“"
-							help="Merkt sich, bis die Tonne geleert ist."
+							label={t('Knopf „Rausgestellt“')}
+							help={t('Merkt sich, bis die Tonne geleert ist.')}
 							on={config?.button !== false}
 							onChange={on => patchTrash({ button: on })}
 						/>
 						<label className="ns-field">
-							Erinnerung ab (Uhr am Vortag)
+							{t('Erinnerung ab (Uhr am Vortag)')}
 							<input
 								type="time"
 								value={config?.remindFrom ?? '18:00'}
@@ -799,7 +996,7 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 							/>
 						</label>
 						<label className="ns-field">
-							„bis … raus“ in der Karte
+							{t('„bis … raus“ in der Karte')}
 							<input
 								type="time"
 								value={config?.outBy ?? '06:00'}
@@ -820,7 +1017,7 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 		return (
 			<div>
 				<EditorHeader
-					title={`Seite: ${page.name}`}
+					title={t('Seite: %s', page.name)}
 					onBack={() => setDesigning(false)}
 				/>
 				<div className="ns-editor">
@@ -829,24 +1026,25 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 							<DeparturesPreview page={shown} />
 						</PreviewFrame>
 						<p className="ns-hint">
-							Vorschau des Panels, vergrößert, mit Beispieldaten. Das „+3“ ist die Verspätung in Minuten,
-							eine ausfallende Fahrt ist durchgestrichen und mit „Fällt aus“ markiert.
+							{t(
+								'Vorschau des Panels, vergrößert, mit Beispieldaten. Das „+3“ ist die Verspätung in Minuten, eine ausfallende Fahrt ist durchgestrichen und mit „Fällt aus“ markiert.',
+							)}
 						</p>
 					</div>
 					<div className="ns-props">
-						<h3>Datenquelle</h3>
+						<h3>{t('Datenquelle')}</h3>
 						<label className="ns-field">
-							Adapter
+							{t('Adapter')}
 							<select
 								value={source}
 								onChange={e => patchDep({ source: e.target.value as DeparturesConfig['source'] })}
 							>
-								<option value="dbtimetables">dbtimetables (Deutsche Bahn)</option>
-								<option value="public-transport">public-transport (HAFAS, EFA, MOTIS …)</option>
+								<option value="dbtimetables">{t('dbtimetables (Deutsche Bahn)')}</option>
+								<option value="public-transport">{t('public-transport (HAFAS, EFA, MOTIS …)')}</option>
 							</select>
 						</label>
 						<label className="ns-field">
-							Instanz
+							{t('Instanz')}
 							<NumberField
 								value={config?.instance ?? 0}
 								min={0}
@@ -855,7 +1053,7 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 							/>
 						</label>
 						<label className="ns-field">
-							{source === 'dbtimetables' ? 'Nummer der Abfahrtstafel' : 'ID der Haltestelle'}
+							{source === 'dbtimetables' ? t('Nummer der Abfahrtstafel') : t('ID der Haltestelle')}
 							<input
 								value={config?.station ?? ''}
 								placeholder={source === 'dbtimetables' ? '0' : '900350163'}
@@ -863,22 +1061,22 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 							/>
 							<small>
 								{source === 'dbtimetables'
-									? 'Aus dem Objektbaum: dbtimetables.0.DepartureTimetable0 → die Zahl am Ende.'
-									: 'Aus dem Objektbaum: public-transport.0.Stations.<ID>.json.'}
+									? t('Aus dem Objektbaum: dbtimetables.0.DepartureTimetable0 → die Zahl am Ende.')
+									: t('Aus dem Objektbaum: public-transport.0.Stations.<ID>.json.')}
 							</small>
 						</label>
-						<h3>Anzeige</h3>
+						<h3>{t('Anzeige')}</h3>
 						<TextField
-							label="Name der Haltestelle (Kopfzeile)"
+							label={t('Name der Haltestelle (Kopfzeile)')}
 							value={config?.label}
 							limit={9}
 							hard
-							placeholder="Hbf"
-							help="Erscheint als „ab Hbf“."
+							placeholder={t('Hbf')}
+							help={t('Erscheint als „ab Hbf“.')}
 							onChange={label => patchDep({ label })}
 						/>
 						<label className="ns-field">
-							Zeilen
+							{t('Zeilen')}
 							<select
 								value={Math.min(4, Math.max(3, config?.rows ?? DEFAULT_ROWS))}
 								onChange={e => patchDep({ rows: Number(e.target.value) })}
@@ -888,8 +1086,9 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 							</select>
 						</label>
 						<p className="ns-hint">
-							Gelesen wird der JSON-Datenpunkt der Haltestelle. Bei public-transport muss er „Raw data of
-							all departures“ liefern.
+							{t(
+								'Gelesen wird der JSON-Datenpunkt der Haltestelle. Bei public-transport muss er „Raw data of all departures“ liefern.',
+							)}
 						</p>
 					</div>
 				</div>
@@ -900,7 +1099,7 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 	const openedBy = page
 		? rooms
 				.filter(room => opensOf(room) === `page:${page.id}`)
-				.map(room => `Kachel „${room.name}“${room.floor ? ` (${room.floor})` : ''}`)
+				.map(room => t('Kachel „%s“%s', room.name, room.floor ? ` (${room.floor})` : ''))
 		: [];
 
 	return (
@@ -912,10 +1111,10 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 						className="ns-btn"
 						onClick={props.onBackToTile}
 					>
-						← Zur Kachel
+						{t('← Zur Kachel')}
 					</button>
 				)}
-				<h2 style={{ margin: 0 }}>Seiten</h2>
+				<h2 style={{ margin: 0 }}>{t('Seiten')}</h2>
 				<span style={{ flexGrow: 1 }} />
 				<button
 					type="button"
@@ -923,110 +1122,37 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 					aria-expanded={picking}
 					onClick={togglePicking}
 				>
-					＋ Seite hinzufügen
+					{t('＋ Seite')}
 				</button>
 				{props.demo && (
-					<button
-						type="button"
-						className="ns-btn"
-						title="Dev-Server: Seite mit Demo-Datenpunkten"
-						onClick={() => addDemo(DEMO_DEPARTURES_PAGE)}
+					<select
+						className="ns-demo"
+						aria-label={t('Demo-Seite hinzufügen')}
+						title={t('Dev-Server: Seite mit Demo-Datenpunkten')}
+						value=""
+						onChange={e => {
+							const demo = demoPages().find(entry => entry.key === e.target.value);
+							if (demo) {
+								addDemo(demo.page);
+							}
+						}}
 					>
-						＋ Demo: Abfahrten
-					</button>
-				)}
-				{props.demo && (
-					<button
-						type="button"
-						className="ns-btn"
-						title="Dev-Server: Seite mit Demo-Datenpunkten"
-						onClick={() => addDemo(DEMO_ENERGY_PAGE)}
-					>
-						＋ Demo: Energie
-					</button>
-				)}
-				{props.demo && (
-					<button
-						type="button"
-						className="ns-btn"
-						title="Dev-Server: Seite mit Demo-Datenpunkten"
-						onClick={() => addDemo(DEMO_WALLBOX_PAGE)}
-					>
-						＋ Demo: Wallbox
-					</button>
-				)}
-				{props.demo && (
-					<button
-						type="button"
-						className="ns-btn"
-						title="Dev-Server: Seite mit Demo-Datenpunkten"
-						onClick={() => addDemo(DEMO_SHUTTERS_PAGE)}
-					>
-						＋ Demo: Rollos
-					</button>
-				)}
-				{props.demo && (
-					<button
-						type="button"
-						className="ns-btn"
-						title="Dev-Server: Seite mit Demo-Datenpunkten"
-						onClick={() => addDemo(DEMO_SCREEN_PAGE)}
-					>
-						＋ Demo: Leinwand
-					</button>
-				)}
-				{props.demo && (
-					<button
-						type="button"
-						className="ns-btn"
-						title="Dev-Server: Seite mit Demo-Datenpunkten"
-						onClick={() => addDemo(DEMO_NETWORK_PAGE)}
-					>
-						＋ Demo: Netzwerk
-					</button>
-				)}
-				{props.demo && (
-					<button
-						type="button"
-						className="ns-btn"
-						title="Dev-Server: Seite mit Demo-Datenpunkten"
-						onClick={() => addDemo(DEMO_MUSIC_PAGE)}
-					>
-						＋ Demo: Musik
-					</button>
-				)}
-				{props.demo &&
-					[
-						{ label: 'Thermostat', page: DEMO_CLIMATE_PAGE },
-						{ label: 'Alarm', page: DEMO_ALARM_PAGE },
-						{ label: 'Diagramm', page: DEMO_CHART_PAGE },
-						{ label: 'Zeitplan', page: DEMO_SCHEDULE_PAGE },
-						{ label: 'Details', page: DEMO_DETAILS_PAGE },
-					].map(entry => (
-						<button
-							key={entry.label}
-							type="button"
-							className="ns-btn"
-							title="Dev-Server: Seite mit Demo-Datenpunkten"
-							onClick={() => addDemo(entry.page)}
-						>
-							＋ Demo: {entry.label}
-						</button>
-					))}
-				{props.demo && (
-					<button
-						type="button"
-						className="ns-btn"
-						title="Dev-Server: Service-Seite"
-						onClick={() => addDemo(DEMO_SERVICE_PAGE)}
-					>
-						＋ Demo: Service
-					</button>
+						<option value="">{t('＋ Demo-Seite …')}</option>
+						{demoPages().map(entry => (
+							<option
+								key={entry.key}
+								value={entry.key}
+							>
+								{entry.label}
+							</option>
+						))}
+					</select>
 				)}
 			</div>
 			<p className="ns-hint">
-				Seiten sind alles außer den Räumen: Müll, Wallbox, Energie und so weiter. Sie erscheinen im Seitenmenü
-				des Panels und lassen sich von jeder Grundriss-Kachel aus öffnen.
+				{t(
+					'Seiten zeigen alles, was keine Kachel im Grundriss ist: Müll, Wallbox, Energie und so weiter. Sie erscheinen im Seitenmenü des Panels und lassen sich von jeder Kachel im Grundriss aus öffnen.',
+				)}
 			</p>
 			{picking && (
 				<div
@@ -1034,13 +1160,13 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 					className="ns-canvas ns-picker"
 				>
 					<div className="ns-props-head">
-						<h3 className="ns-title">Neue Seite: Art wählen</h3>
+						<h3 className="ns-title">{t('Neue Seite: Art wählen')}</h3>
 						<button
 							type="button"
 							className="ns-btn"
 							onClick={() => setPicking(false)}
 						>
-							Abbrechen
+							{t('Abbrechen')}
 						</button>
 					</div>
 					<div className="ns-types">
@@ -1062,8 +1188,10 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 				<div>
 					{pages.length === 0 && !picking && (
 						<Empty
-							text="Noch keine Seite. Seiten zeigen am Panel zum Beispiel Müll, Energie, Rollos oder Musik und erscheinen im Seitenmenü."
-							action="＋ Erste Seite anlegen"
+							text={t(
+								'Noch keine Seite. Seiten zeigen am Panel zum Beispiel Müll, Energie, Rollos oder Musik und erscheinen im Seitenmenü.',
+							)}
+							action={t('＋ Erste Seite anlegen')}
 							onAction={togglePicking}
 						/>
 					)}
@@ -1097,14 +1225,14 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 								</span>
 								<span className="ns-pagestatus">{status(entry)}</span>
 								<span className={`ns-badge${entry.menu === false ? '' : ' on'}`}>
-									{entry.menu === false ? 'nicht im Menü' : 'im Menü'}
+									{entry.menu === false ? t('nicht im Menü') : t('im Menü')}
 								</span>
 							</button>
 							<button
 								type="button"
 								className="ns-btn icon"
-								aria-label={`${entry.name} nach oben`}
-								title="Nach oben"
+								aria-label={t('%s nach oben', entry.name)}
+								title={t('Nach oben')}
 								disabled={i === 0}
 								onClick={() => move(i, -1)}
 							>
@@ -1113,8 +1241,8 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 							<button
 								type="button"
 								className="ns-btn icon"
-								aria-label={`${entry.name} nach unten`}
-								title="Nach unten"
+								aria-label={t('%s nach unten', entry.name)}
+								title={t('Nach unten')}
 								disabled={i === pages.length - 1}
 								onClick={() => move(i, 1)}
 							>
@@ -1129,16 +1257,16 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 						ref={propsRef}
 						className="ns-props"
 					>
-						<h3>Seite: {page.name}</h3>
+						<h3>{t('Seite: %s', page.name)}</h3>
 						<TextField
-							label="Name (Titel auf dem Panel)"
+							label={t('Name (Titel auf dem Panel)')}
 							value={page.name}
 							limit={12}
 							hard
 							onChange={name => patch({ name })}
 						/>
 						<label className="ns-field">
-							Art
+							{t('Art')}
 							<select
 								value={page.type}
 								disabled
@@ -1147,12 +1275,12 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 							</select>
 						</label>
 						<SymbolPicker
-							label="Symbol im Menü"
+							label={t('Symbol im Menü')}
 							value={page.symbol}
-							none="Standard"
+							none={t('Standard')}
 							pictures={PAGE_ICONS.map(icon => ({
 								name: icon,
-								label: `Bild ${ICON_LABELS[icon]}`,
+								label: t('Bild %s', ICON_LABELS[icon]),
 								node: <Icon icon={icon} />,
 								on: iconOf(page) === icon,
 								choose: () => patch({ icon, symbol: undefined }),
@@ -1160,43 +1288,44 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 							onChange={name => patch({ symbol: name })}
 						/>
 						<Switch
-							label="Im Seitenmenü zeigen"
+							label={t('Im Seitenmenü zeigen')}
 							on={page.menu !== false}
 							onChange={on => patch({ menu: on ? undefined : false })}
 						/>
 						{page.type === 'service' ? (
 							<Switch
-								label="Mit langem Druck öffnen (Titel im Grundriss, 1 Sekunde)"
+								label={t('Mit langem Druck öffnen (Titel im Grundriss, 1 Sekunde)')}
 								on={page.longPress === true}
 								onChange={on => patch({ longPress: on ? true : undefined })}
 							/>
 						) : (
 							<Switch
-								label="PIN verlangen"
+								label={t('PIN verlangen')}
 								on={page.pin === true}
 								onChange={on => patch({ pin: on ? true : undefined })}
 							/>
 						)}
 						{pageNeedsPin(page) && !props.hasPin && (
 							<p className="ns-warn">
-								⚠ Noch keine PIN gesetzt: Die Seite bleibt am Panel gesperrt. Die PIN steht unter
-								Anzeige.
+								{t(
+									'⚠ Noch keine PIN gesetzt: Die Seite bleibt am Panel gesperrt. Die PIN steht unter Anzeige.',
+								)}
 							</p>
 						)}
 						{page.type === 'trash' && (
 							<Switch
-								label="Bei Ereignis automatisch öffnen (z. B. Müll morgen)"
+								label={t('Bei Ereignis automatisch öffnen (z. B. Müll morgen)')}
 								on={page.autoOpen === true}
 								onChange={on => patch({ autoOpen: on ? true : undefined })}
 							/>
 						)}
 						<div className="ns-field">
-							Geöffnet von
-							{page.menu !== false && <span>Seitenmenü</span>}
+							{t('Geöffnet von')}
+							{page.menu !== false && <span>{t('Seitenmenü')}</span>}
 							{openedBy.map(text => (
 								<span key={text}>{text}</span>
 							))}
-							<small>Im Grundriss: Kachel wählen, dann „Antippen im Grundriss“ → Seite.</small>
+							<small>{t('Im Grundriss: Kachel wählen, dann „Antippen im Grundriss“ → Seite.')}</small>
 						</div>
 						{page.type !== 'service' && (
 							<button
@@ -1204,7 +1333,7 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 								className="ns-btn primary"
 								onClick={() => setDesigning(true)}
 							>
-								Seite gestalten →
+								{t('Seite gestalten →')}
 							</button>
 						)}
 						<div className="ns-chips">
@@ -1213,7 +1342,7 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 								className="ns-btn danger"
 								onClick={remove}
 							>
-								Seite löschen
+								{t('Seite löschen')}
 							</button>
 						</div>
 					</div>

@@ -1,3 +1,4 @@
+import { t } from '../../../src/lib/i18n';
 /* eslint-disable jsdoc/require-jsdoc -- self-explanatory types */
 import React, { useState } from 'react';
 import DialogConfirm from '@iobroker/adapter-react/Dialogs/Confirm';
@@ -22,7 +23,7 @@ export function useConfirm(): [(question: Question) => void, React.JSX.Element |
 			title={question.title}
 			text={question.text}
 			ok={question.ok}
-			cancel="Abbrechen"
+			cancel={t('Abbrechen')}
 			onClose={ok => {
 				setQuestion(null);
 				if (ok) {

@@ -2,6 +2,7 @@
 // Own pages of the panel (besides the floor plan and the room pages): tile pages and special pages.
 import { DEMO_SHUTTERS } from './demo';
 import { MAX_ROOM_TILES, TILE_TYPES, type RoomTileConfig } from './floorplan';
+import { t } from './i18n';
 
 /** what a page shows: a free grid of tiles, or a special page */
 export const PAGE_TYPES = [
@@ -390,11 +391,15 @@ export const DEMO_SCREEN_PAGE: PageConfig = {
 	name: 'LEINWAND',
 	type: 'screen',
 	screen: {
-		room: 'Wohnzimmer',
+		get room(): string {
+			return t('Wohnzimmer');
+		},
 		stateId: 'nspanel-ui.0.demo.leinwand',
 		stopId: 'nspanel-ui.0.demo.leinwand_stopp',
 		sceneTitle: 'KINOMODUS',
-		sceneText: 'Leinwand runter · Licht aus · Rollo zu',
+		get sceneText(): string {
+			return t('Leinwand runter · Licht aus · Rollo zu');
+		},
 		scene: [
 			{ id: 'nspanel-ui.0.demo.leinwand', value: true },
 			{ id: 'nspanel-ui.0.demo.licht', value: false },
@@ -407,7 +412,13 @@ export const DEMO_DEPARTURES_PAGE: PageConfig = {
 	id: 'abfahrten',
 	name: 'ABFAHRTEN',
 	type: 'departures',
-	departures: { stateId: 'nspanel-ui.0.demo.abfahrten', label: 'Markt', rows: 4 },
+	departures: {
+		stateId: 'nspanel-ui.0.demo.abfahrten',
+		get label(): string {
+			return t('Markt');
+		},
+		rows: 4,
+	},
 };
 
 export const DEMO_SERVICE_PAGE: PageConfig = { id: 'service', name: 'SERVICE', type: 'service' };
@@ -495,17 +506,35 @@ export const DEMO_SCHEDULE_PAGE: PageConfig = {
 	type: 'schedule',
 	schedule: {
 		items: [
-			{ name: 'Licht an', time: '18:30', id: 'nspanel-ui.0.demo.licht', value: 'true' },
-			{ name: 'Licht aus', time: '23:00', id: 'nspanel-ui.0.demo.licht', value: 'false' },
 			{
-				name: 'Rollo hoch',
+				get name(): string {
+					return t('Licht an');
+				},
+				time: '18:30',
+				id: 'nspanel-ui.0.demo.licht',
+				value: 'true',
+			},
+			{
+				get name(): string {
+					return t('Licht aus');
+				},
+				time: '23:00',
+				id: 'nspanel-ui.0.demo.licht',
+				value: 'false',
+			},
+			{
+				get name(): string {
+					return t('Rollo hoch');
+				},
 				time: '07:00',
 				days: [0, 1, 2, 3, 4],
 				id: 'nspanel-ui.0.demo.rollo_wohnen_soll',
 				value: '100',
 			},
 			{
-				name: 'Rollo runter',
+				get name(): string {
+					return t('Rollo runter');
+				},
 				time: '21:00',
 				id: 'nspanel-ui.0.demo.rollo_wohnen_soll',
 				value: '0',
@@ -567,7 +596,9 @@ export const DEMO_DETAILS_PAGE: PageConfig = {
 		{
 			type: 'lock',
 			slot: 5,
-			name: 'HAUSTÜR',
+			get name(): string {
+				return t('HAUSTÜR');
+			},
 			id: 'nspanel-ui.0.demo.schloss',
 			openId: 'nspanel-ui.0.demo.tueroeffner',
 			pin: true,
@@ -576,7 +607,16 @@ export const DEMO_DETAILS_PAGE: PageConfig = {
 	],
 };
 
-export const DEFAULT_PAGES: PageConfig[] = [{ id: 'muell', name: 'MÜLL', type: 'trash', trash: { banner: true } }];
+export const DEFAULT_PAGES: PageConfig[] = [
+	{
+		id: 'muell',
+		get name(): string {
+			return t('MÜLL');
+		},
+		type: 'trash',
+		trash: { banner: true },
+	},
+];
 
 /** pages of a new installation in the dev-server: with the demo page */
 export const DEV_PAGES: PageConfig[] = [...DEFAULT_PAGES, DEMO_ENERGY_PAGE, DEMO_WALLBOX_PAGE];

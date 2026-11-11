@@ -3,6 +3,7 @@
 import type { MusicConfig, MusicPlayerConfig } from './pages';
 import { clean } from './protocol';
 import type { StateValue } from './roompage';
+import { t } from './i18n';
 
 /** design coordinates inside the safe area x 20..460, y 64..304 */
 const LEFT = 20;
@@ -81,7 +82,7 @@ function viewOf(player: MusicPlayerConfig, get: Getter): MusicPlayerView {
 	const volume = number(value(player.volumeId));
 	return {
 		name: player.name,
-		title: text(value(player.titleId)) || 'Keine Wiedergabe',
+		title: text(value(player.titleId)) || t('Keine Wiedergabe'),
 		sub: [text(value(player.artistId)), text(value(player.albumId))].filter(part => part !== '').join(' · '),
 		playing: isPlaying(player, get),
 		percent:
@@ -147,7 +148,7 @@ function shown(page: MusicPage, selected: number): MusicPlayerView | undefined {
  */
 export function musicStatus(config: MusicConfig | undefined, get: Getter): { status: string; attention: boolean } {
 	const playing = buildMusicPage('', config, get).players.find(player => player.playing);
-	return { status: playing ? playing.title : 'Pause', attention: false };
+	return { status: playing ? playing.title : t('Pause'), attention: false };
 }
 
 /**
@@ -168,10 +169,10 @@ export function musicHeaderMessage(page: MusicPage): string {
 export function musicMessages(page: MusicPage, selected: number): string[] {
 	const player = shown(page, selected);
 	const names = page.players.slice(0, hasAll(page) ? MAX_MUSIC_CHIPS - 1 : MAX_MUSIC_CHIPS).map(entry => entry.name);
-	const chips = [...names, ...(hasAll(page) ? ['Alle'] : [])]
+	const chips = [...names, ...(hasAll(page) ? [t('Alle')] : [])]
 		.map(name => clean(name.toUpperCase().slice(0, CHIP_LETTERS)))
 		.join('|');
-	const title = clean(player?.title ?? 'Keine Wiedergabe');
+	const title = clean(player?.title ?? t('Keine Wiedergabe'));
 	return [
 		`mu~t~${title}~${clean(player?.sub ?? '')}~${title.length > TITLE_LARGE_LETTERS ? FONT_TITLE_SMALL : FONT_TITLE_LARGE}`,
 		`mu~p~${player?.percent ?? 0}~${player?.position ?? ''}~${player?.duration ?? ''}`,

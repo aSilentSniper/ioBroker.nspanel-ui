@@ -11,6 +11,8 @@ declare global {
 
 		interface AdapterConfig {
 			mqttUrl: string;
+			/** language of the panel texts: "de", "en" or empty for the language of ioBroker */
+			panelLanguage: string;
 			mqttUser: string;
 			mqttPassword: string;
 			/** the panels of this instance */

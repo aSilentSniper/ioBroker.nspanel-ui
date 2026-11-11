@@ -17,6 +17,7 @@ import Switch from './switch';
 import TextField from './text-field';
 import Empty from './empty';
 import PanelHeader from './panel-header';
+import { t } from '../../../src/lib/i18n';
 
 interface Props {
 	page: PageConfig;
@@ -245,7 +246,7 @@ export default function ShutterEditor(props: Props): React.JSX.Element {
 	return (
 		<div>
 			<EditorHeader
-				title={`Seite: ${page.name}`}
+				title={t('Seite: %s', page.name)}
 				onBack={onBack}
 			/>
 			<div className="ns-editor">
@@ -269,12 +270,16 @@ export default function ShutterEditor(props: Props): React.JSX.Element {
 						))}
 					</div>
 					<p className="ns-hint">
-						Vorschau des Panels, vergrößert, mit Beispielwerten, das vierte Rollo fährt gerade. Ab fünf
-						Rollos blättert das Panel mit der Anzeige oben rechts.
+						{t(
+							'Vorschau des Panels, vergrößert, mit Beispielwerten, das vierte Rollo fährt gerade. Ab fünf Rollos blättert das Panel mit der Anzeige oben rechts.',
+						)}
 					</p>
 				</div>
 				<div className="ns-props">
-					<h3>Rollos ({items.length})</h3>
+					<h3>
+						{t('Rollos (')}
+						{items.length})
+					</h3>
 					<div className="ns-list">
 						{items.map((entry, i) => (
 							<button
@@ -291,10 +296,12 @@ export default function ShutterEditor(props: Props): React.JSX.Element {
 					</div>
 					{items.length === 0 ? (
 						<Empty
-							text="Noch kein Rollo. Jedes Rollo braucht einen Namen und den Datenpunkt der Position."
-							action="＋ Erstes Rollo"
+							text={t(
+								'Noch kein Rollo. Jedes Rollo braucht einen Namen und den Datenpunkt der Position.',
+							)}
+							action={t('＋ Erstes Rollo')}
 							onAction={() => {
-								setItems([{ name: 'Rollo 1', levelId: '' }]);
+								setItems([{ name: t('Rollo 1'), levelId: '' }]);
 								setSelected(0);
 							}}
 						/>
@@ -303,62 +310,62 @@ export default function ShutterEditor(props: Props): React.JSX.Element {
 							type="button"
 							className="ns-btn"
 							onClick={() => {
-								setItems([...items, { name: `Rollo ${items.length + 1}`, levelId: '' }]);
+								setItems([...items, { name: t('Rollo %s', items.length + 1), levelId: '' }]);
 								setSelected(items.length);
 							}}
 						>
-							＋ Rollo
+							{t('＋ Rollo')}
 						</button>
 					)}
 					{item && (
 						<>
 							<h3>{item.name || '—'}</h3>
 							<TextField
-								label="Name"
+								label={t('Name')}
 								value={item.name}
 								limit={SHUTTER_NAME_LETTERS}
 								onChange={name => patch({ name })}
 							/>
 							<TextField
-								label="Gruppe (Filter oben)"
+								label={t('Gruppe (Filter oben)')}
 								value={item.group}
 								limit={5}
 								hard
 								placeholder="EG"
 								warning={
 									groupCount > MAX_SHUTTER_GROUPS
-										? `Es passen nur ${MAX_SHUTTER_GROUPS} Gruppen auf das Panel.`
+										? t('Es passen nur %s Gruppen auf das Panel.', MAX_SHUTTER_GROUPS)
 										: undefined
 								}
 								onChange={group => patch({ group })}
 							/>
 							{idField(
-								'Position',
+								t('Position'),
 								item.levelId,
 								id => patch({ levelId: id }),
-								'0 bis 100, zeigt den Stand',
+								t('0 bis 100, zeigt den Stand'),
 							)}
 							{idField(
-								'Sollposition (optional)',
+								t('Sollposition (optional)'),
 								item.setId ?? '',
 								id => patch({ setId: id }),
-								'Nur nötig, wenn das Gerät einen eigenen Datenpunkt zum Fahren hat',
+								t('Nur nötig, wenn das Gerät einen eigenen Datenpunkt zum Fahren hat'),
 							)}
 							{idField(
-								'Stopp (optional)',
+								t('Stopp (optional)'),
 								item.stopId ?? '',
 								id => patch({ stopId: id }),
-								'Wird auf true gesetzt, ohne ihn gibt es keinen Stopp-Knopf',
+								t('Wird auf true gesetzt, ohne ihn gibt es keinen Stopp-Knopf'),
 							)}
 							{idField(
-								'Lamellen (optional)',
+								t('Lamellen (optional)'),
 								item.tiltId ?? '',
 								id => patch({ tiltId: id }),
-								'0 bis 100, langes Drücken auf dem Panel zeigt den Regler',
+								t('0 bis 100, langes Drücken auf dem Panel zeigt den Regler'),
 							)}
 							<Switch
-								label="Umgekehrt zählen"
-								help="Der Datenpunkt meldet 100 = zu"
+								label={t('Umgekehrt zählen')}
+								help={t('Der Datenpunkt meldet 100 = zu')}
 								on={!!item.invert}
 								onChange={on => patch({ invert: on })}
 							/>
@@ -367,9 +374,9 @@ export default function ShutterEditor(props: Props): React.JSX.Element {
 								className="ns-btn danger"
 								onClick={() =>
 									confirm({
-										title: `Rollo „${item.name || 'ohne Name'}“ entfernen?`,
-										text: 'Seine Datenpunkte gehen verloren.',
-										ok: 'Entfernen',
+										title: t('Rollo „%s“ löschen?', item.name || t('ohne Name')),
+										text: t('Seine Datenpunkte gehen verloren.'),
+										ok: t('Löschen'),
 										run: () => {
 											setItems(items.filter((_, i) => i !== selected));
 											setSelected(Math.max(0, selected - 1));
@@ -377,7 +384,7 @@ export default function ShutterEditor(props: Props): React.JSX.Element {
 									})
 								}
 							>
-								Rollo entfernen
+								{t('Rollo löschen')}
 							</button>
 						</>
 					)}

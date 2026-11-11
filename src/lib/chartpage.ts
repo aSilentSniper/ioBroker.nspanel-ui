@@ -2,6 +2,7 @@
 // Chart page: columns or a line from a history adapter or from a JSON datapoint.
 import { ALIGN, AREA, Canvas, FONT, numberOf, type DrawnPage, type Theme } from './draw';
 import type { ChartConfig } from './pages';
+import { t } from './i18n';
 
 const PLOT = { left: 56, top: 112, width: 390, height: 158 };
 const LABEL_TOP = 276;
@@ -17,9 +18,27 @@ export interface ChartPoint {
 }
 
 export const CHART_RANGES = [
-	{ label: '24 H', hours: 24, points: 24 },
-	{ label: '7 TAGE', hours: 168, points: 28 },
-	{ label: '30 TAGE', hours: 720, points: 30 },
+	{
+		get label(): string {
+			return t('24 H');
+		},
+		hours: 24,
+		points: 24,
+	},
+	{
+		get label(): string {
+			return t('7 TAGE');
+		},
+		hours: 168,
+		points: 28,
+	},
+	{
+		get label(): string {
+			return t('30 TAGE');
+		},
+		hours: 720,
+		points: 30,
+	},
 ] as const;
 
 /**
@@ -118,7 +137,7 @@ export function buildChartPage(
 	}
 	canvas.box(AREA.left, AREA.top, AREA.width, AREA.bottom - AREA.top);
 	if (points.length === 0) {
-		canvas.text(40, 164, 400, 40, config?.id || config?.jsonId ? 'Keine Daten' : 'Kein Datenpunkt gewählt', {
+		canvas.text(40, 164, 400, 40, config?.id || config?.jsonId ? t('Keine Daten') : t('Kein Datenpunkt gewählt'), {
 			color: theme.muted,
 			align: ALIGN.center,
 		});
@@ -135,9 +154,9 @@ export function buildChartPage(
 	const top = roof === bottom ? bottom + 1 : roof;
 	const unit = config?.unit ? ` ${config.unit}` : '';
 	const summary = [
-		['JETZT', format(values[values.length - 1], config)],
-		['MIN', format(low, config)],
-		['MAX', format(high, config)],
+		[t('JETZT'), format(values[values.length - 1], config)],
+		[t('MIN'), format(low, config)],
+		[t('MAX'), format(high, config)],
 	];
 	summary.forEach(([label, value], i) => {
 		const x = 34 + i * 140;
@@ -198,7 +217,7 @@ export function chartStatus(
 ): { status: string; attention: boolean } {
 	const last = points[points.length - 1];
 	return {
-		status: last ? `${format(last.value, config)}${config?.unit ? ` ${config.unit}` : ''}` : 'keine Daten',
+		status: last ? `${format(last.value, config)}${config?.unit ? ` ${config.unit}` : ''}` : t('keine Daten'),
 		attention: false,
 	};
 }

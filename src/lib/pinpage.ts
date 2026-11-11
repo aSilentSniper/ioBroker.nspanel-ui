@@ -1,3 +1,4 @@
+import { t } from './i18n';
 /* eslint-disable jsdoc/require-jsdoc -- self-explanatory types */
 // PIN keypad after the design: asks before a protected page opens, three mistakes lock it for five minutes.
 
@@ -56,12 +57,12 @@ export function isPin(pin: unknown): pin is string {
  */
 export function pinHint(lockedFor: number, triesLeft: number | undefined): string {
 	if (lockedFor > 0) {
-		return `Gesperrt: noch ${Math.ceil(lockedFor / 60000)} Min.`;
+		return t('Gesperrt: noch %s Min.', Math.ceil(lockedFor / 60000));
 	}
 	if (triesLeft !== undefined) {
-		return `Falsch, noch ${triesLeft} ${triesLeft === 1 ? 'Versuch' : 'Versuche'}`;
+		return t('Falsch, noch %s %s', triesLeft, triesLeft === 1 ? t('Versuch') : t('Versuche'));
 	}
-	return `Sperre nach ${PIN_TRIES} Fehlern`;
+	return t('Sperre nach %s Fehlern', PIN_TRIES);
 }
 
 /**

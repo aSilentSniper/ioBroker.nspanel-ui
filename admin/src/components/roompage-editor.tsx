@@ -19,6 +19,7 @@ import IdField from './id-field';
 import NumberField from './number-field';
 import TextField from './text-field';
 import PanelHeader from './panel-header';
+import { t } from '../../../src/lib/i18n';
 
 interface Props {
 	/** page title in the toolbar, e.g. "Raumseite: WOHNEN" */
@@ -56,19 +57,47 @@ const NUMBER_LIMITS: Record<'dimMax' | 'ctMin' | 'ctMax' | 'speeds' | 'minutes',
 const C = { ...DEFAULT_THEME, accent: 'var(--panel-accent)' };
 
 const HINTS: Record<TileType, string> = {
-	light: 'Lampen (boolean). Antippen schaltet alle.',
-	socket: 'Steckdosen (boolean). Antippen schaltet alle.',
-	shutter: 'Position 0–100 (100 = offen). Die Pfeile setzen 100 oder 0.',
-	heating: 'Solltemperatur (Zahl). − und + ändern in 0,5-Schritten.',
-	music: 'Wiedergabe (boolean). Antippen schaltet um.',
-	screen: 'Mit Leinwand-Seite: Antippen öffnet sie. Ohne: Antippen schaltet den Datenpunkt um (true = unten).',
-	window: 'Fensterkontakte (true = offen). Nur Anzeige.',
-	value: 'Beliebiger Datenpunkt als Anzeige (Zahl, Text oder boolean), z. B. Wallbox-Leistung. Einheit und Titel unten.',
-	switch: 'Beliebiger boolescher Datenpunkt, z. B. Wallbox laden. Antippen schaltet um.',
-	fan: 'An/Aus (boolean). Antippen schaltet, langes Drücken zeigt die Stufen.',
-	select: 'Datenpunkt mit festen Werten. Antippen öffnet die Auswahl.',
-	timer: 'Countdown auf dem Panel, piept am Ende. Datenpunkt optional: wird am Ende auf true gesetzt.',
-	lock: 'true = abgeschlossen. Antippen öffnet die Steuerung.',
+	get light(): string {
+		return t('Lampen (boolean). Antippen schaltet alle.');
+	},
+	get socket(): string {
+		return t('Steckdosen (boolean). Antippen schaltet alle.');
+	},
+	get shutter(): string {
+		return t('Position 0–100 (100 = offen). Die Pfeile setzen 100 oder 0.');
+	},
+	get heating(): string {
+		return t('Solltemperatur (Zahl). − und + ändern in 0,5-Schritten.');
+	},
+	get music(): string {
+		return t('Wiedergabe (boolean). Antippen schaltet um.');
+	},
+	get screen(): string {
+		return t('Mit Leinwand-Seite: Antippen öffnet sie. Ohne: Antippen schaltet den Datenpunkt um (true = unten).');
+	},
+	get window(): string {
+		return t('Fensterkontakte (true = offen). Nur Anzeige.');
+	},
+	get value(): string {
+		return t(
+			'Beliebiger Datenpunkt als Anzeige (Zahl, Text oder boolean), z. B. Wallbox-Leistung. Einheit und Titel unten.',
+		);
+	},
+	get switch(): string {
+		return t('Beliebiger Datenpunkt mit true/false, z. B. Wallbox laden. Antippen schaltet um.');
+	},
+	get fan(): string {
+		return t('An/Aus (boolean). Antippen schaltet, langes Drücken zeigt die Stufen.');
+	},
+	get select(): string {
+		return t('Datenpunkt mit festen Werten. Antippen öffnet die Auswahl.');
+	},
+	get timer(): string {
+		return t('Countdown auf dem Panel, piept am Ende. Datenpunkt optional: wird am Ende auf true gesetzt.');
+	},
+	get lock(): string {
+		return t('true = abgeschlossen. Antippen öffnet die Steuerung.');
+	},
 };
 
 const MULTI: TileType[] = ['light', 'socket', 'window'];
@@ -338,7 +367,7 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 												fill={C.muted}
 												textAnchor="middle"
 											>
-												＋ Kachel
+												{t('＋ Kachel')}
 											</text>
 										)}
 										{i === slot && view && (
@@ -360,8 +389,9 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 						</svg>
 					</div>
 					<p className="ns-help">
-						Kachel anklicken oder Platz in der Liste wählen = bearbeiten · leeren Platz anklicken = neue
-						Kachel · Werte in der Vorschau sind Beispiele
+						{t(
+							'Kachel anklicken oder Platz in der Liste wählen = bearbeiten · leeren Platz anklicken = neue Kachel · Werte in der Vorschau sind Beispiele',
+						)}
 					</p>
 				</div>
 
@@ -369,7 +399,7 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 					<div
 						className="ns-list"
 						role="group"
-						aria-label="Platz wählen"
+						aria-label={t('Platz wählen')}
 					>
 						{Array.from({ length: MAX_ROOM_TILES }, (_, i) => {
 							const entry = tileAt(i);
@@ -381,7 +411,7 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 									className={i === slot ? 'on' : ''}
 									onClick={() => setSlot(i)}
 								>
-									Platz {i + 1}
+									{t('Platz')} {i + 1}
 									<small>{entry ? entry.name || TILE_LABELS[entry.type] : 'leer'}</small>
 								</button>
 							);
@@ -389,18 +419,22 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 					</div>
 					{tile ? (
 						<>
-							<h3>Kachel auf Platz {slot + 1}</h3>
+							<h3>
+								{t('Kachel auf Platz')} {slot + 1}
+							</h3>
 							<label className="ns-field">
-								Art
+								{t('Art')}
 								<select
 									value={tile.type}
 									onChange={e => {
 										const type = e.target.value as TileType;
 										if (tileHasSettings(tile)) {
 											confirm({
-												title: `Kachel zu „${TILE_LABELS[type]}“ ändern?`,
-												text: 'Ihre Datenpunkte und Einstellungen gehen verloren. Titel und Symbol bleiben.',
-												ok: 'Ändern',
+												title: t('Kachel zu „%s“ ändern?', TILE_LABELS[type]),
+												text: t(
+													'Ihre Datenpunkte und Einstellungen gehen verloren. Titel und Symbol bleiben.',
+												),
+												ok: t('Ändern'),
 												run: () => patchTile(withoutTypeSettings(type)),
 											});
 										} else {
@@ -421,12 +455,14 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 							</label>
 							{(tile.type === 'screen' || tile.type === 'music' || tile.type === 'heating') && (
 								<label className="ns-field">
-									{tile.type === 'heating' ? 'Langes Drücken öffnet die Seite' : 'Öffnet die Seite'}
+									{tile.type === 'heating'
+										? t('Langes Drücken öffnet die Seite')
+										: t('Öffnet die Seite')}
 									<select
 										value={tile.pageId ?? ''}
 										onChange={e => patchTile({ pageId: e.target.value || undefined })}
 									>
-										<option value="">keine (nur umschalten)</option>
+										<option value="">{t('keine (nur umschalten)')}</option>
 										{linkable(tile.type).map(page => (
 											<option
 												key={page.id}
@@ -437,13 +473,13 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 										))}
 									</select>
 									{linkable(tile.type).length === 0 && (
-										<small>Noch keine passende Seite angelegt (unter Seiten).</small>
+										<small>{t('Noch keine passende Seite angelegt (unter Seiten).')}</small>
 									)}
 								</label>
 							)}
 							{MULTI.includes(tile.type) ? (
 								<div className="ns-field">
-									Datenpunkte
+									{t('Datenpunkte')}
 									<div className="ns-chips">
 										{(tile.ids ?? []).map(id => (
 											<span
@@ -454,7 +490,7 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 												<span>{id}</span>
 												<button
 													type="button"
-													title="Entfernen"
+													title={t('Entfernen')}
 													aria-label={`${id} entfernen`}
 													onClick={() =>
 														patchTile({ ids: (tile.ids ?? []).filter(x => x !== id) })
@@ -478,15 +514,15 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 												)
 											}
 										>
-											＋ Datenpunkt
+											{t('＋ Datenpunkt')}
 										</button>
 									</div>
 								</div>
 							) : (
-								idField('Datenpunkt', tile.id ?? '', id => patchTile({ id }))
+								idField(t('Datenpunkt'), tile.id ?? '', id => patchTile({ id }))
 							)}
 							<TextField
-								label="Titel (optional)"
+								label={t('Titel (optional)')}
 								value={tile.name}
 								limit={20}
 								hard
@@ -495,7 +531,7 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 							/>
 							{(tile.type === 'value' || tile.type === 'switch') && (
 								<TextField
-									label="Zweite Zeile (optional)"
+									label={t('Zweite Zeile (optional)')}
 									value={tile.sub}
 									limit={28}
 									hard
@@ -505,16 +541,16 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 							{tile.type === 'value' && (
 								<>
 									<TextField
-										label="Einheit"
+										label={t('Einheit')}
 										value={tile.unit}
 										limit={6}
 										hard
-										placeholder="W, kW, kWh, %"
-										help="W wird ab 1000 automatisch zu kW."
+										placeholder={t('W, kW, kWh, %')}
+										help={t('W wird ab 1000 automatisch zu kW.')}
 										onChange={unit => patchTile({ unit: unit || undefined })}
 									/>
 									<label className="ns-field">
-										Nachkommastellen
+										{t('Nachkommastellen')}
 										<select
 											value={tile.decimals ?? ''}
 											onChange={e =>
@@ -524,7 +560,7 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 												})
 											}
 										>
-											<option value="">automatisch</option>
+											<option value="">{t('automatisch')}</option>
 											{[0, 1, 2, 3].map(n => (
 												<option
 													key={n}
@@ -538,35 +574,35 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 								</>
 							)}
 							{tile.type === 'socket' &&
-								idField('Leistung in Watt (optional)', tile.powerId ?? '', id =>
+								idField(t('Leistung in Watt (optional)'), tile.powerId ?? '', id =>
 									patchTile({ powerId: id || undefined }),
 								)}
 							{tile.type === 'light' && (
 								<>
 									<p className="ns-hint">
-										Mit einem dieser Datenpunkte öffnet langes Drücken die Licht-Details.
+										{t('Mit einem dieser Datenpunkte öffnet langes Drücken die Licht-Details.')}
 									</p>
-									{idField('Helligkeit (optional)', tile.dimId ?? '', id =>
+									{idField(t('Helligkeit (optional)'), tile.dimId ?? '', id =>
 										patchTile({ dimId: id || undefined }),
 									)}
-									{number('dimMax', 'Helligkeit: Wert für 100 %', '100')}
-									{idField('Farbtemperatur (optional)', tile.ctId ?? '', id =>
+									{number('dimMax', t('Helligkeit: Wert für 100 %'), '100')}
+									{idField(t('Farbtemperatur (optional)'), tile.ctId ?? '', id =>
 										patchTile({ ctId: id || undefined }),
 									)}
-									{number('ctMin', 'Farbtemperatur warm', '0')}
-									{number('ctMax', 'Farbtemperatur kalt', '100')}
-									{idField('Farbe (optional)', tile.colorId ?? '', id =>
+									{number('ctMin', t('Farbtemperatur warm'), '0')}
+									{number('ctMax', t('Farbtemperatur kalt'), '100')}
+									{idField(t('Farbe (optional)'), tile.colorId ?? '', id =>
 										patchTile({ colorId: id || undefined }),
 									)}
 									<label className="ns-field">
-										Farbe als
+										{t('Farbe als')}
 										<select
 											value={tile.colorMode ?? 'hue'}
 											onChange={e =>
 												patchTile({ colorMode: e.target.value as RoomTileConfig['colorMode'] })
 											}
 										>
-											<option value="hue">Farbton 0 bis 360</option>
+											<option value="hue">{t('Farbton 0 bis 360')}</option>
 											<option value="rgb">#rrggbb</option>
 										</select>
 									</label>
@@ -574,25 +610,25 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 							)}
 							{tile.type === 'shutter' && (
 								<>
-									{idField('Position setzen (optional)', tile.setId ?? '', id =>
+									{idField(t('Position setzen (optional)'), tile.setId ?? '', id =>
 										patchTile({ setId: id || undefined }),
 									)}
-									{idField('Stopp (optional)', tile.stopId ?? '', id =>
+									{idField(t('Stopp (optional)'), tile.stopId ?? '', id =>
 										patchTile({ stopId: id || undefined }),
 									)}
-									{idField('Lamellen 0 bis 100 (optional)', tile.tiltId ?? '', id =>
+									{idField(t('Lamellen 0 bis 100 (optional)'), tile.tiltId ?? '', id =>
 										patchTile({ tiltId: id || undefined }),
 									)}
 								</>
 							)}
 							{tile.type === 'fan' && (
 								<>
-									{idField('Stufe (optional)', tile.speedId ?? '', id =>
+									{idField(t('Stufe (optional)'), tile.speedId ?? '', id =>
 										patchTile({ speedId: id || undefined }),
 									)}
-									{number('speeds', 'Anzahl Stufen (bis 5)', '3')}
+									{number('speeds', t('Anzahl Stufen (bis 5)'), '3')}
 									<label className="ns-field">
-										Stufe zählt
+										{t('Stufe zählt')}
 										<select
 											value={tile.speedPercent ? 'percent' : 'steps'}
 											onChange={e =>
@@ -600,14 +636,14 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 											}
 										>
 											<option value="steps">1, 2, 3 …</option>
-											<option value="percent">0 bis 100 %</option>
+											<option value="percent">{t('0 bis 100 %')}</option>
 										</select>
 									</label>
 								</>
 							)}
 							{tile.type === 'select' && (
 								<label className="ns-field">
-									Auswahl (bis 8, eine pro Zeile: wert=Text)
+									{t('Auswahl (bis 8, eine pro Zeile: wert=Text)')}
 									<textarea
 										rows={5}
 										value={(tile.options ?? [])
@@ -624,54 +660,55 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 											patchTile({ options: options.length > 0 ? options : undefined });
 										}}
 									/>
-									<small>Leer = die Werte aus dem Datenpunkt (common.states).</small>
+									<small>{t('Leer = die Werte aus dem Datenpunkt (common.states).')}</small>
 								</label>
 							)}
-							{tile.type === 'timer' && number('minutes', 'Startwert in Minuten', '10')}
+							{tile.type === 'timer' && number('minutes', t('Startwert in Minuten'), '10')}
 							{tile.type === 'lock' && (
 								<>
-									{idField('Türöffner (optional)', tile.openId ?? '', id =>
+									{idField(t('Türöffner (optional)'), tile.openId ?? '', id =>
 										patchTile({ openId: id || undefined }),
 									)}
 									<label className="ns-field">
-										Aufschließen
+										{t('Aufschließen')}
 										<select
 											value={tile.pin ? 'pin' : 'free'}
 											onChange={e => patchTile({ pin: e.target.value === 'pin' || undefined })}
 										>
-											<option value="free">ohne PIN</option>
-											<option value="pin">mit PIN</option>
+											<option value="free">{t('ohne PIN')}</option>
+											<option value="pin">{t('mit PIN')}</option>
 										</select>
 										{tile.pin && !props.hasPin && (
 											<small className="ns-warn">
-												⚠ Noch keine PIN gesetzt: Am Panel lässt sich nicht aufschließen. Die
-												PIN steht unter Anzeige.
+												{t(
+													'⚠ Noch keine PIN gesetzt: Am Panel lässt sich nicht aufschließen. Die PIN steht unter Anzeige.',
+												)}
 											</small>
 										)}
 									</label>
 								</>
 							)}
 							<SymbolPicker
-								label="Symbol (optional)"
+								label={t('Symbol (optional)')}
 								value={tile.icon}
-								none="keins"
+								none={t('keins')}
 								onChange={name => patchTile({ icon: name, iconOn: name ? tile.iconOn : undefined })}
 							/>
 							{tile.icon && (
 								<SymbolPicker
-									label="Symbol, solange es an ist (optional)"
+									label={t('Symbol, solange es an ist (optional)')}
 									value={tile.iconOn}
-									none="wie oben"
+									none={t('wie oben')}
 									onChange={name => patchTile({ iconOn: name })}
 								/>
 							)}
 							<div className="ns-field">
-								Position
+								{t('Position')}
 								<div className="ns-chips">
 									<button
 										type="button"
 										className="ns-btn icon"
-										title="Nach links"
+										title={t('Nach links')}
 										disabled={column === 0}
 										onClick={() => moveTo(slot - 1)}
 									>
@@ -680,7 +717,7 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 									<button
 										type="button"
 										className="ns-btn icon"
-										title="Nach oben"
+										title={t('Nach oben')}
 										disabled={slot < 3}
 										onClick={() => moveTo(slot - 3)}
 									>
@@ -689,7 +726,7 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 									<button
 										type="button"
 										className="ns-btn icon"
-										title="Nach unten"
+										title={t('Nach unten')}
 										disabled={slot >= 3}
 										onClick={() => moveTo(slot + 3)}
 									>
@@ -698,7 +735,7 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 									<button
 										type="button"
 										className="ns-btn icon"
-										title="Nach rechts"
+										title={t('Nach rechts')}
 										disabled={column === 2}
 										onClick={() => moveTo(slot + 1)}
 									>
@@ -712,9 +749,9 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 												setTiles(tiles.filter(entry => entry.slot !== slot));
 											if (tileHasSettings(tile)) {
 												confirm({
-													title: `Kachel auf Platz ${slot + 1} entfernen?`,
-													text: 'Ihre Einstellungen gehen verloren.',
-													ok: 'Entfernen',
+													title: t('Kachel auf Platz %s löschen?', slot + 1),
+													text: t('Ihre Einstellungen gehen verloren.'),
+													ok: t('Löschen'),
 													run: remove,
 												});
 											} else {
@@ -722,20 +759,22 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 											}
 										}}
 									>
-										Entfernen
+										{t('Kachel löschen')}
 									</button>
 								</div>
 							</div>
 						</>
 					) : (
 						<>
-							<p className="ns-hint">Platz {slot + 1} ist leer.</p>
+							<p className="ns-hint">
+								{t('Platz')} {slot + 1} {t('ist leer.')}
+							</p>
 							<button
 								type="button"
 								className="ns-btn"
 								onClick={() => setTiles([...tiles, { type: 'light', slot }])}
 							>
-								＋ Kachel anlegen
+								{t('＋ Kachel anlegen')}
 							</button>
 						</>
 					)}

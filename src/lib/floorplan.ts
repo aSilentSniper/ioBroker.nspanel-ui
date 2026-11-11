@@ -1,5 +1,6 @@
 /* eslint-disable jsdoc/require-jsdoc -- self-explanatory types */
 import { clean, DEFAULT_THEME, hexToRgb565 } from './protocol';
+import { t } from './i18n';
 
 /** area on the panel in pixels, see docs/protocol.md */
 export const PLAN_WIDTH = 440;
@@ -179,7 +180,9 @@ export const DEFAULT_ROOMS: RoomConfig[] = [
 	},
 	{
 		id: 'kueche',
-		name: 'KÜCHE',
+		get name(): string {
+			return t('KÜCHE');
+		},
 		rects: [[212, 8, 110, 130]],
 		stateId: 'nspanel-ui.0.demo.steckdose',
 		tiles: [{ type: 'socket', ids: ['nspanel-ui.0.demo.steckdose'], powerId: 'nspanel-ui.0.demo.leistung' }],
@@ -378,9 +381,9 @@ export function floorNames(configured: string[], rooms: { floor?: string }[]): s
 export function floorNameProblem(name: string, floors: string[], current: string): string | undefined {
 	const trimmed = name.trim();
 	if (trimmed === '') {
-		return 'Bitte einen Namen eingeben.';
+		return t('Bitte einen Namen eingeben.');
 	}
-	return trimmed !== current && floors.includes(trimmed) ? 'Diese Etage gibt es schon.' : undefined;
+	return trimmed !== current && floors.includes(trimmed) ? t('Diese Etage gibt es schon.') : undefined;
 }
 
 /**

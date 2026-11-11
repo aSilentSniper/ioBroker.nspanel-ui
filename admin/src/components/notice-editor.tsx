@@ -5,6 +5,7 @@ import IdField from './id-field';
 import NumberField from './number-field';
 import TextField from './text-field';
 import Empty from './empty';
+import { t } from '../../../src/lib/i18n';
 
 interface Props {
 	rules: NoticeRule[];
@@ -13,14 +14,52 @@ interface Props {
 }
 
 const WHEN: { value: NoticeRule['when']; label: string; limit?: boolean }[] = [
-	{ value: 'true', label: 'wird true' },
-	{ value: 'false', label: 'wird false' },
-	{ value: 'above', label: 'steigt über', limit: true },
-	{ value: 'below', label: 'fällt unter', limit: true },
-	{ value: 'equal', label: 'wird gleich', limit: true },
+	{
+		value: 'true',
+		get label(): string {
+			return t('wird true');
+		},
+	},
+	{
+		value: 'false',
+		get label(): string {
+			return t('wird false');
+		},
+	},
+	{
+		value: 'above',
+		get label(): string {
+			return t('steigt über');
+		},
+		limit: true,
+	},
+	{
+		value: 'below',
+		get label(): string {
+			return t('fällt unter');
+		},
+		limit: true,
+	},
+	{
+		value: 'equal',
+		get label(): string {
+			return t('wird gleich');
+		},
+		limit: true,
+	},
 ];
 
-const LEVEL_LABELS: Record<NoticeLevel, string> = { info: 'Hinweis', warn: 'Warnung', alarm: 'Alarm (auch nachts)' };
+const LEVEL_LABELS: Record<NoticeLevel, string> = {
+	get info(): string {
+		return t('Hinweis');
+	},
+	get warn(): string {
+		return t('Warnung');
+	},
+	get alarm(): string {
+		return t('Alarm (auch nachts)');
+	},
+};
 
 /**
  * Datapoints that put a notice on the panel.
@@ -34,16 +73,18 @@ export default function NoticeEditor(props: Props): React.JSX.Element {
 		onChange(rules.map((rule, i) => (i === index ? { ...rule, ...changes } : rule)));
 	return (
 		<div className="ns-card">
-			<h2>Meldungen</h2>
+			<h2>{t('Meldungen')}</h2>
 			<p className="ns-hint">
-				Eine Meldung legt sich über das Panel, bis jemand OK tippt. Regeln lösen sie aus, sobald ein Datenpunkt
-				die Bedingung erreicht. Skripte schreiben Text oder JSON in panels.&lt;id&gt;.notify, der Summer hängt
-				an panels.&lt;id&gt;.buzzer.
+				{t(
+					'Eine Meldung legt sich über das Panel, bis jemand OK tippt. Regeln lösen sie aus, sobald ein Datenpunkt die Bedingung erreicht. Skripte schreiben Text oder JSON in panels.&lt;id&gt;.notify, der Summer hängt an panels.&lt;id&gt;.buzzer.',
+				)}
 			</p>
 			{rules.length === 0 && (
 				<Empty
-					text="Noch keine Regel. Eine Regel zeigt eine Meldung am Panel, zum Beispiel „Fenster offen“ oder „Waschmaschine fertig“."
-					action="＋ Erste Regel"
+					text={t(
+						'Noch keine Regel. Eine Regel zeigt eine Meldung am Panel, zum Beispiel „Fenster offen“ oder „Waschmaschine fertig“.',
+					)}
+					action={t('＋ Erste Regel')}
 					onAction={() => onChange([{ id: '', when: 'true', title: 'HINWEIS' }])}
 				/>
 			)}
@@ -53,13 +94,13 @@ export default function NoticeEditor(props: Props): React.JSX.Element {
 					className="ns-sub ns-fields"
 				>
 					<IdField
-						label="Datenpunkt"
+						label={t('Datenpunkt')}
 						value={rule.id}
 						onChange={id => patch(i, { id })}
 						onPick={onPick}
 					/>
 					<label className="ns-field">
-						Wenn er
+						{t('Wenn er')}
 						<select
 							value={rule.when}
 							onChange={e => patch(i, { when: e.target.value as NoticeRule['when'] })}
@@ -76,7 +117,7 @@ export default function NoticeEditor(props: Props): React.JSX.Element {
 					</label>
 					{WHEN.find(entry => entry.value === rule.when)?.limit && (
 						<label className="ns-field">
-							Wert
+							{t('Wert')}
 							<input
 								value={rule.value ?? ''}
 								onChange={e => patch(i, { value: e.target.value })}
@@ -84,21 +125,21 @@ export default function NoticeEditor(props: Props): React.JSX.Element {
 						</label>
 					)}
 					<TextField
-						label="Titel"
+						label={t('Titel')}
 						value={rule.title}
 						limit={18}
 						hard
 						onChange={title => patch(i, { title })}
 					/>
 					<TextField
-						label="Text"
+						label={t('Text')}
 						value={rule.text}
 						limit={120}
 						hard
 						onChange={text => patch(i, { text })}
 					/>
 					<label className="ns-field">
-						Stufe
+						{t('Stufe')}
 						<select
 							value={rule.level ?? 'info'}
 							onChange={e => patch(i, { level: e.target.value as NoticeLevel })}
@@ -114,7 +155,7 @@ export default function NoticeEditor(props: Props): React.JSX.Element {
 						</select>
 					</label>
 					<label className="ns-field">
-						Pieptöne
+						{t('Pieptöne')}
 						<NumberField
 							value={rule.beep ?? 0}
 							min={0}
@@ -129,14 +170,14 @@ export default function NoticeEditor(props: Props): React.JSX.Element {
 							className="ns-btn danger"
 							onClick={() =>
 								confirm({
-									title: `Regel „${rule.title}“ entfernen?`,
-									text: 'Das Panel zeigt diese Meldung dann nicht mehr.',
-									ok: 'Entfernen',
+									title: t('Regel „%s“ löschen?', rule.title),
+									text: t('Das Panel zeigt diese Meldung dann nicht mehr.'),
+									ok: t('Löschen'),
 									run: () => onChange(rules.filter((_, j) => j !== i)),
 								})
 							}
 						>
-							Entfernen
+							{t('Regel löschen')}
 						</button>
 					</div>
 				</div>
@@ -147,7 +188,7 @@ export default function NoticeEditor(props: Props): React.JSX.Element {
 					className="ns-btn"
 					onClick={() => onChange([...rules, { id: '', when: 'true', title: 'HINWEIS' }])}
 				>
-					＋ Regel
+					{t('＋ Regel')}
 				</button>
 			)}
 			{confirmDialog}

@@ -1,4 +1,5 @@
 import { isOlder } from './protocol';
+import { t } from './i18n';
 
 /** Something the panel hardware reports: a relay switched or a button pressed. */
 export type DeviceEvent =
@@ -42,15 +43,15 @@ export function updateProgress(flash: unknown): UpdateProgress | undefined {
 		return undefined;
 	}
 	if (flash === UPDATE_DONE) {
-		return { state: 'done', label: 'Update fertig', percent: 100 };
+		return { state: 'done', label: t('Update fertig'), percent: 100 };
 	}
 	if (flash.startsWith('Fehler')) {
-		return { state: 'error', label: flash };
+		return { state: 'error', label: t('Fehler: %s', flash.replace(/^Fehler:?\s*/, '')) };
 	}
 	const percent = /^(\d+) %$/.exec(flash);
 	return percent
-		? { state: 'running', label: 'Display wird aktualisiert', percent: Number(percent[1]) }
-		: { state: 'running', label: flash };
+		? { state: 'running', label: t('Display wird aktualisiert'), percent: Number(percent[1]) }
+		: { state: 'running', label: t(flash) };
 }
 
 /** number of relays and buttons of the NSPanel */
@@ -84,15 +85,15 @@ export function updateAction(state: {
 }): UpdateAction {
 	const { have, shipped, online, simulator } = state;
 	const newer = !simulator && !!shipped && isOlder(have, shipped) ? shipped : undefined;
-	const label = newer || !shipped ? 'Aktualisieren' : 'Neu aufspielen';
+	const label = newer || !shipped ? t('Aktualisieren') : t('Neu aufspielen');
 	if (simulator) {
-		return { label: 'Aktualisieren', reason: 'Im Simulator nicht möglich.' };
+		return { label: t('Aktualisieren'), reason: t('Im Simulator nicht möglich.') };
 	}
 	if (!shipped) {
-		return { label, reason: 'Der Adapter bringt keine Datei mit.' };
+		return { label, reason: t('Der Adapter bringt keine Datei mit.') };
 	}
 	if (!online) {
-		return { label, shipped: newer, current: !newer, reason: 'Das Panel ist offline.' };
+		return { label, shipped: newer, current: !newer, reason: t('Das Panel ist offline.') };
 	}
 	return { label, shipped: newer, current: !newer };
 }
@@ -131,15 +132,15 @@ export function adapterStatus(
 	connected: boolean | null,
 ): { text: string; tone: '' | 'ok' | 'bad' } {
 	if (alive === undefined) {
-		return { text: 'Status wird gelesen …', tone: '' };
+		return { text: t('Status wird gelesen …'), tone: '' };
 	}
 	if (alive === false) {
-		return { text: 'Adapter läuft nicht', tone: 'bad' };
+		return { text: t('Adapter läuft nicht'), tone: 'bad' };
 	}
 	if (connected === null) {
-		return { text: 'Status unbekannt', tone: '' };
+		return { text: t('Status unbekannt'), tone: '' };
 	}
-	return connected ? { text: 'Broker verbunden', tone: 'ok' } : { text: 'Broker getrennt', tone: 'bad' };
+	return connected ? { text: t('Broker verbunden'), tone: 'ok' } : { text: t('Broker getrennt'), tone: 'bad' };
 }
 
 /** one step of the first setup */
@@ -172,21 +173,21 @@ export function setupSteps(
 	const running = alive !== false;
 	const steps: SetupStep[] = [
 		{
-			text: 'Adapter läuft',
+			text: t('Adapter läuft'),
 			state: known(alive),
-			todo: 'Die Instanz unter „Instanzen“ starten.',
+			todo: t('Die Instanz unter „Instanzen“ starten.'),
 		},
 		{
-			text: 'Broker verbunden',
+			text: t('Broker verbunden'),
 			state: running ? known(connected) : 'wait',
-			todo: 'URL, Benutzer und Passwort unten prüfen und speichern. Der Adapter verbindet sich dann neu.',
+			todo: t('URL, Benutzer und Passwort unten prüfen und speichern. Der Adapter verbindet sich dann neu.'),
 		},
 		...panels.map(panel => {
 			const state = running && connected ? known(panel.online) : 'wait';
 			return {
-				text: `Panel „${panel.name}“ meldet sich`,
+				text: t('Panel „%s“ meldet sich', panel.name),
 				state: state === 'bad' && panel.confirmed ? ('skip' as const) : state,
-				todo: 'Unter Panels das Tasmota-Topic prüfen. Tasmota muss mit demselben Broker verbunden sein.',
+				todo: t('Unter Panels das Tasmota-Topic prüfen. Tasmota muss mit demselben Broker verbunden sein.'),
 				panel: panel.id,
 			};
 		}),

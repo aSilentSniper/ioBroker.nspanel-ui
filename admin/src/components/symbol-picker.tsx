@@ -1,3 +1,4 @@
+import { t } from '../../../src/lib/i18n';
 import React, { useState } from 'react';
 import { symbolGlyph, SYMBOLS } from '../../../src/lib/symbols';
 
@@ -52,13 +53,13 @@ export default function SymbolPicker(props: Props): React.JSX.Element {
 				<div className="ns-symbols">
 					<input
 						value={search}
-						placeholder="Suchen, z. B. lamp, fan, door"
-						aria-label="Symbol suchen"
+						placeholder={t('Suchen, z. B. lamp, fan, door')}
+						aria-label={t('Symbol suchen')}
 						onChange={e => setSearch(e.target.value)}
 					/>
 					{pictures && (
 						<>
-							<small>Bilder des Panel-Menüs</small>
+							<small>{t('Bilder des Panel-Menüs')}</small>
 							<div className="ns-symbol-grid">
 								{pictures.map(entry => (
 									<button
@@ -76,7 +77,7 @@ export default function SymbolPicker(props: Props): React.JSX.Element {
 									</button>
 								))}
 							</div>
-							<small>Symbole</small>
+							<small>{t('Symbole')}</small>
 						</>
 					)}
 					<div className="ns-symbol-grid">

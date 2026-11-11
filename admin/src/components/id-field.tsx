@@ -1,3 +1,4 @@
+import { t } from '../../../src/lib/i18n';
 import React from 'react';
 import { useFieldId } from './field-id';
 
@@ -37,7 +38,7 @@ export default function IdField(props: {
 				<input
 					id={id}
 					value={value}
-					placeholder="kein Datenpunkt"
+					placeholder={t('kein Datenpunkt')}
 					disabled={props.disabled}
 					aria-describedby={described || undefined}
 					onChange={e => props.onChange(e.target.value.trim())}
@@ -46,8 +47,8 @@ export default function IdField(props: {
 					<button
 						type="button"
 						className="ns-btn"
-						title="Datenpunkt wählen"
-						aria-label={`Datenpunkt wählen: ${props.label}`}
+						title={t('Datenpunkt wählen')}
+						aria-label={t('Datenpunkt wählen: %s', props.label)}
 						onClick={() => props.onPick(value, props.onChange)}
 					>
 						…

@@ -1,3 +1,4 @@
+import { t } from '../../../src/lib/i18n';
 import React, { useEffect, useRef, useState } from 'react';
 import { DEFAULT_THEME, INK_ON_COLOR } from '../../../src/lib/protocol';
 import {
@@ -177,9 +178,9 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 
 	const removeRoom = (at: number): void =>
 		confirm({
-			title: `Kachel „${rooms[at]?.name || 'ohne Name'}“ löschen?`,
-			text: 'Ihre Datenpunkte und die Raumseite gehen verloren.',
-			ok: 'Löschen',
+			title: t('Kachel „%s“ löschen?', rooms[at]?.name || t('ohne Name')),
+			text: t('Ihre Datenpunkte und die Raumseite gehen verloren.'),
+			ok: t('Löschen'),
 			run: () => {
 				onChange(rooms.filter((_, j) => j !== at));
 				setSelected(null);
@@ -257,15 +258,15 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 				hasPin={props.hasPin}
 				onTiles={next => onChange(patchRoom(rooms, selected.room, { tiles: next }))}
 				onPick={onPick}
-				backLabel="← Grundriss"
+				backLabel={t('← Grundriss')}
 				onBack={() => setView('plan')}
 				extra={idField => (
 					<>
-						<h3>Kopfzeile der Raumseite</h3>
-						{idField('Temperatur', room.tempId ?? '', id =>
+						<h3>{t('Kopfzeile der Raumseite')}</h3>
+						{idField(t('Temperatur'), room.tempId ?? '', id =>
 							onChange(patchRoom(rooms, selected.room, { tempId: id })),
 						)}
-						{idField('Luftfeuchtigkeit', room.humId ?? '', id =>
+						{idField(t('Luftfeuchtigkeit'), room.humId ?? '', id =>
 							onChange(patchRoom(rooms, selected.room, { humId: id })),
 						)}
 					</>
@@ -282,40 +283,42 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 				<button
 					type="button"
 					className="ns-btn"
-					title="Legt eine Kachel in Standardgröße auf einen freien Platz, Lage und Größe dann unten einstellen"
+					title={t(
+						'Legt eine Kachel in Standardgröße auf einen freien Platz, Lage und Größe dann unten einstellen',
+					)}
 					onClick={() => {
 						onChange(addRoom(rooms, freeRect(rooms)));
 						setSelected({ room: rooms.length, rect: 0 });
 						setTool('select');
 					}}
 				>
-					＋ Kachel anlegen
+					{t('＋ Kachel anlegen')}
 				</button>
 				<button
 					type="button"
 					className={`ns-btn${tool === 'room' ? ' on' : ''}`}
 					aria-pressed={tool === 'room'}
-					title="Neue Kachel mit der Maus aufziehen"
+					title={t('Neue Kachel mit der Maus aufziehen')}
 					onClick={() => setTool(tool === 'room' ? 'select' : 'room')}
 				>
-					▭ Kachel zeichnen
+					{t('▭ Kachel zeichnen')}
 				</button>
 				<button
 					type="button"
 					className={`ns-btn${tool === 'part' ? ' on' : ''}`}
 					aria-pressed={tool === 'part'}
 					disabled={!selected}
-					title="Fügt der gewählten Kachel ein weiteres Rechteck hinzu (L-Form)"
+					title={t('Fügt der gewählten Kachel ein weiteres Rechteck hinzu (L-Form)')}
 					onClick={() => setTool(tool === 'part' ? 'select' : 'part')}
 				>
-					＋ Teil (L-Form)
+					{t('＋ Teil (L-Form)')}
 				</button>
 				<button
 					type="button"
 					className={`ns-btn${preview ? ' on' : ''}`}
 					onClick={() => setPreview(!preview)}
 				>
-					Licht-Vorschau
+					{t('Licht-Vorschau')}
 				</button>
 			</div>
 
@@ -359,8 +362,8 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 								const [rx, ry, rw, rh] = shown[label.index];
 								const status = target
 									? target.type === 'trash'
-										? 'morgen: Gelber Sack'
-										: `${(target.tiles ?? []).length} Kacheln`
+										? t('morgen: Gelber Sack')
+										: t('%s Kacheln', (target.tiles ?? []).length)
 									: '';
 								const ink = attention ? INK_ON_COLOR : COLORS.text;
 								const inkMuted = attention ? INK_ON_COLOR : COLORS.muted;
@@ -513,9 +516,9 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 						</svg>
 					</div>
 					<p className="ns-help">
-						Kachel anklicken = auswählen und verschieben · Punkte ziehen = Größe · Pfeiltasten schieben ·
-						Entf löscht das Rechteck · auf leere Fläche ziehen = neue Kachel · „＋ Teil“ braucht eine
-						gewählte Kachel
+						{t(
+							'Kachel anklicken = auswählen und verschieben · Punkte ziehen = Größe · Pfeiltasten schieben · Entf löscht das Rechteck · auf leere Fläche ziehen = neue Kachel · „＋ Teil“ braucht eine gewählte Kachel',
+						)}
 					</p>
 				</div>
 
@@ -523,44 +526,44 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 					{room && rect && selected ? (
 						<>
 							<div className="ns-props-head">
-								<h3>Kachel: {room.name || '—'}</h3>
+								<h3>{t('Kachel: %s', room.name || '—')}</h3>
 								<div className="ns-actions">
 									<button
 										type="button"
 										className="ns-btn"
 										disabled={index === 0}
-										title="Liegt unter den anderen Kacheln"
+										title={t('Liegt unter den anderen Kacheln')}
 										onClick={() => {
 											onChange(reorderRoom(rooms, index, -1));
 											setSelected({ ...selected, room: index - 1 });
 										}}
 									>
-										In den Hintergrund
+										{t('In den Hintergrund')}
 									</button>
 									<button
 										type="button"
 										className="ns-btn"
 										disabled={index === rooms.length - 1}
-										title="Liegt über den anderen Kacheln"
+										title={t('Liegt über den anderen Kacheln')}
 										onClick={() => {
 											onChange(reorderRoom(rooms, index, 1));
 											setSelected({ ...selected, room: index + 1 });
 										}}
 									>
-										In den Vordergrund
+										{t('In den Vordergrund')}
 									</button>
 									<button
 										type="button"
 										className="ns-btn danger"
 										onClick={() => removeRoom(index)}
 									>
-										Kachel löschen
+										{t('Kachel löschen')}
 									</button>
 								</div>
 							</div>
 							<div className="ns-fields">
 								<label className="ns-field">
-									Anzeigename
+									{t('Anzeigename')}
 									<input
 										data-testid={`name-${index}`}
 										value={room.name}
@@ -568,26 +571,27 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 									/>
 									{!nameFits(room.rects, room.name, !!room.tempId) && (
 										<small className="ns-warn">
-											⚠ Zu lang für diese Kachel, wird auf dem Panel abgeschnitten.
+											{t('⚠ Zu lang für diese Kachel, wird auf dem Panel abgeschnitten.')}
 										</small>
 									)}
 								</label>
 								<label className="ns-field">
-									Antippen im Grundriss
+									{t('Antippen im Grundriss')}
 									<select
 										value={opensOf(room)}
 										onChange={e =>
 											onChange(patchRoom(rooms, index, { opens: e.target.value as RoomOpens }))
 										}
 									>
-										<option value="room">öffnet die Raumseite</option>
-										<option value="light">schaltet nur das Licht</option>
+										<option value="room">{t('öffnet die Raumseite')}</option>
+										<option value="light">{t('schaltet nur das Licht')}</option>
 										{(props.pages ?? []).map(entry => (
 											<option
 												key={entry.id}
 												value={`page:${entry.id}`}
 											>
-												öffnet die Seite „{entry.name}“
+												{t('öffnet die Seite „')}
+												{entry.name}“
 											</option>
 										))}
 									</select>
@@ -599,7 +603,7 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 											className="ns-btn primary"
 											onClick={() => setView('room')}
 										>
-											Raumseite gestalten →
+											{t('Raumseite gestalten →')}
 										</button>
 									)}
 									{opensOf(room).startsWith('page:') && (
@@ -608,25 +612,26 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 											className="ns-btn primary"
 											onClick={() => props.onOpenPage?.(opensOf(room).slice(5))}
 										>
-											Seite bearbeiten →
+											{t('Seite bearbeiten →')}
 										</button>
 									)}
 								</div>
 							</div>
 							{!roomHasFunction(room) && !opensOf(room).startsWith('page:') && (
 								<p className="ns-hint">
-									Keine Funktion: Tippen bewirkt nichts, die Kachel erscheint auf dem Panel
-									abgedunkelt. Licht-Datenpunkt, Kacheln oder eine Seite festlegen.
+									{t(
+										'Keine Funktion: Tippen bewirkt nichts, die Kachel erscheint auf dem Panel abgedunkelt. Licht-Datenpunkt, Kacheln oder eine Seite festlegen.',
+									)}
 								</p>
 							)}
 							{!opensOf(room).startsWith('page:') && (
 								<>
-									<h3>Datenpunkte</h3>
+									<h3>{t('Datenpunkte')}</h3>
 									<div className="ns-fields">
-										{idField('Licht (Indikator, Antippen schaltet)', 'stateId')}
-										{idField('Temperatur', 'tempId')}
+										{idField(t('Licht (Indikator, Antippen schaltet)'), 'stateId')}
+										{idField(t('Temperatur'), 'tempId')}
 										<div className="ns-field">
-											Fenster offen (true = offen)
+											{t('Fenster offen (true = offen)')}
 											<div className="ns-chips">
 												{windowIds.map(id => (
 													<span
@@ -637,7 +642,7 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 														<span>{id}</span>
 														<button
 															type="button"
-															title="Entfernen"
+															title={t('Entfernen')}
 															aria-label={`${id} entfernen`}
 															onClick={() =>
 																onChange(
@@ -667,14 +672,14 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 														)
 													}
 												>
-													＋ Fenster
+													{t('＋ Fenster')}
 												</button>
 											</div>
 										</div>
 									</div>
 								</>
 							)}
-							<h3>Position und Größe</h3>
+							<h3>{t('Position und Größe')}</h3>
 							{room.rects.length > 1 && (
 								<div className="ns-chips">
 									{room.rects.map((_, j) => (
@@ -684,13 +689,13 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 											className={`ns-btn${j === selected.rect ? ' on' : ''}`}
 											onClick={() => setSelected({ room: selected.room, rect: j })}
 										>
-											Teil {j + 1}
+											{t('Teil')} {j + 1}
 										</button>
 									))}
 								</div>
 							)}
 							<div className="ns-row">
-								{(['X', 'Y', 'Breite', 'Höhe'] as const).map((label, k) => (
+								{(['X', 'Y', t('Breite'), t('Höhe')] as const).map((label, k) => (
 									<label
 										key={label}
 										className="ns-field"
@@ -714,18 +719,23 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 									className="ns-btn danger"
 									onClick={removeSelectedRect}
 								>
-									Dieses Teil löschen
+									{t('Dieses Teil löschen')}
 								</button>
 							)}
 						</>
 					) : (
 						<>
 							{props.idlePanel}
-							<h3>Kacheln dieser Etage ({rooms.length})</h3>
+							<h3>
+								{t('Kacheln dieser Etage (')}
+								{rooms.length})
+							</h3>
 							{rooms.length === 0 && (
 								<Empty
-									text="Noch keine Kachel auf dieser Etage. Eine Kachel steht für einen Raum: Licht, Temperatur, Fenster oder eine Seite."
-									action="＋ Kachel anlegen"
+									text={t(
+										'Noch keine Kachel auf dieser Etage. Eine Kachel steht für einen Raum: Licht, Temperatur, Fenster oder eine Seite.',
+									)}
+									action={t('＋ Kachel anlegen')}
 									onAction={() => {
 										onChange(addRoom(rooms, freeRect(rooms)));
 										setSelected({ room: rooms.length, rect: 0 });
@@ -745,7 +755,7 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 											{!nameFits(r.rects, r.name, !!r.tempId) && (
 												<span
 													className="ns-warn"
-													title="Name zu lang, wird auf dem Panel abgeschnitten"
+													title={t('Name zu lang, wird auf dem Panel abgeschnitten')}
 												>
 													⚠{' '}
 												</span>
@@ -754,12 +764,12 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 										</span>
 										<small>
 											{[
-												r.stateId && 'Licht',
+												r.stateId && t('Licht'),
 												r.tempId && 'Temp.',
-												r.windowIds?.length && 'Fenster',
+												r.windowIds?.length && t('Fenster'),
 												!roomHasFunction(r) &&
 													!opensOf(r).startsWith('page:') &&
-													'keine Funktion',
+													t('keine Funktion'),
 											]
 												.filter(Boolean)
 												.join(' · ')}

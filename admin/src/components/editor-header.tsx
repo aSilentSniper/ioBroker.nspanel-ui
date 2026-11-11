@@ -1,3 +1,4 @@
+import { t } from '../../../src/lib/i18n';
 import React from 'react';
 
 /**
@@ -22,7 +23,7 @@ export default function EditorHeader(props: {
 				className="ns-btn"
 				onClick={props.onBack}
 			>
-				{props.backLabel ?? '← Seiten'}
+				{props.backLabel ?? t('← Seiten')}
 			</button>
 			<span className="ns-sep" />
 			<h2 className="ns-title">{props.title}</h2>

@@ -12,6 +12,7 @@ import {
 import { FONT, type Theme } from './draw';
 import { clean } from './protocol';
 import { symbolGlyph } from './symbols';
+import { t } from './i18n';
 
 /** symbols on the tiles: next to the big value, the title needs the whole width */
 const SYMBOL_SIZE = 32;
@@ -40,19 +41,45 @@ const BUTTON_REACH = 16;
 const BACK: Rect = [0, 0, 76, 60];
 
 export const TILE_LABELS: Record<TileType, string> = {
-	light: 'LICHT',
-	socket: 'STECKDOSE',
-	shutter: 'ROLLO',
-	heating: 'HEIZUNG',
-	music: 'MUSIK',
-	screen: 'LEINWAND',
-	window: 'FENSTER',
-	value: 'WERT',
-	switch: 'SCHALTER',
-	fan: 'VENTILATOR',
-	select: 'AUSWAHL',
-	timer: 'TIMER',
-	lock: 'SCHLOSS',
+	get light(): string {
+		return t('LICHT');
+	},
+	get socket(): string {
+		return t('STECKDOSE');
+	},
+	get shutter(): string {
+		return t('ROLLO');
+	},
+	get heating(): string {
+		return t('HEIZUNG');
+	},
+	get music(): string {
+		return t('MUSIK');
+	},
+	get screen(): string {
+		return t('LEINWAND');
+	},
+	get window(): string {
+		return t('FENSTER');
+	},
+	get value(): string {
+		return t('WERT');
+	},
+	get switch(): string {
+		return t('SCHALTER');
+	},
+	get fan(): string {
+		return t('VENTILATOR');
+	},
+	get select(): string {
+		return t('AUSWAHL');
+	},
+	get timer(): string {
+		return t('TIMER');
+	},
+	get lock(): string {
+		return t('SCHLOSS');
+	},
 };
 
 /** heating setpoint limits and step in degrees */
@@ -276,7 +303,7 @@ function power(watts: number): string {
  */
 function formatValue(value: Value, unit: string | undefined, decimals: number | undefined): string {
 	if (typeof value === 'boolean') {
-		return value ? 'AN' : 'AUS';
+		return value ? t('AN') : t('AUS');
 	}
 	const number = toNumber(value);
 	if (number === undefined) {
@@ -334,8 +361,8 @@ export function buildTile(
 			const on = ids.filter(id => get(id) === true).length;
 			return {
 				...base,
-				big: on > 0 ? `${on} AN` : 'AUS',
-				sub: ids.length === 0 ? 'kein Datenpunkt' : plural(ids.length, 'Lampe', 'Lampen'),
+				big: on > 0 ? t('%s AN', on) : t('AUS'),
+				sub: ids.length === 0 ? t('kein Datenpunkt') : plural(ids.length, t('Lampe'), t('Lampen')),
 				active: on > 0,
 				buttons: 0,
 			};
@@ -345,13 +372,13 @@ export function buildTile(
 			const watts = tile.powerId ? toNumber(get(tile.powerId)) : undefined;
 			return {
 				...base,
-				big: on > 0 ? 'AN' : 'AUS',
+				big: on > 0 ? t('AN') : t('AUS'),
 				sub:
 					watts !== undefined
 						? power(watts)
 						: ids.length === 0
-							? 'kein Datenpunkt'
-							: plural(ids.length, 'Steckdose', 'Steckdosen'),
+							? t('kein Datenpunkt')
+							: plural(ids.length, t('Steckdose'), t('Steckdosen')),
 				active: on > 0,
 				buttons: 0,
 			};
@@ -373,8 +400,8 @@ export function buildTile(
 			const playing = tile.id ? get(tile.id) === true : false;
 			return {
 				...base,
-				big: playing ? 'SPIELT' : 'AUS',
-				sub: tile.pageId ? 'Tippen: Steuerung' : playing ? 'Tippen: Pause' : 'Tippen: Play',
+				big: playing ? t('SPIELT') : t('AUS'),
+				sub: tile.pageId ? t('Tippen: Steuerung') : playing ? t('Tippen: Pause') : t('Tippen: Play'),
 				buttons: 0,
 			};
 		}
@@ -383,7 +410,7 @@ export function buildTile(
 			return {
 				...base,
 				big: tile.id ? formatValue(value, tile.unit, tile.decimals) : '--',
-				sub: tile.id ? (tile.sub ?? '') : 'kein Datenpunkt',
+				sub: tile.id ? (tile.sub ?? '') : t('kein Datenpunkt'),
 				buttons: 0,
 			};
 		}
@@ -391,8 +418,8 @@ export function buildTile(
 			const on = tile.id ? get(tile.id) === true : false;
 			return {
 				...base,
-				big: tile.id ? (on ? 'AN' : 'AUS') : '--',
-				sub: tile.id ? (tile.sub ?? 'Tippen zum Schalten') : 'kein Datenpunkt',
+				big: tile.id ? (on ? t('AN') : t('AUS')) : '--',
+				sub: tile.id ? (tile.sub ?? t('Tippen zum Schalten')) : t('kein Datenpunkt'),
 				active: on,
 				buttons: 0,
 			};
@@ -402,8 +429,8 @@ export function buildTile(
 			const speed = tile.speedId ? toNumber(get(tile.speedId)) : undefined;
 			return {
 				...base,
-				big: tile.id ? (on ? 'AN' : 'AUS') : '--',
-				sub: speed !== undefined && on ? `Stufe ${fanStep(tile, speed)}` : 'Lang: Stufen',
+				big: tile.id ? (on ? t('AN') : t('AUS')) : '--',
+				sub: speed !== undefined && on ? t('Stufe %s', fanStep(tile, speed)) : t('Lang: Stufen'),
 				active: on,
 				buttons: 0,
 			};
@@ -414,20 +441,20 @@ export function buildTile(
 			return {
 				...base,
 				big: option?.label ?? (value === undefined || value === null ? '--' : String(value).slice(0, 12)),
-				sub: 'Tippen: Auswahl',
+				sub: t('Tippen: Auswahl'),
 				buttons: 0,
 			};
 		}
 		case 'timer': {
 			const text = timerText?.(tile) ?? '';
-			return { ...base, big: text || '--', sub: 'Tippen: Einstellen', active: text.includes(':'), buttons: 0 };
+			return { ...base, big: text || '--', sub: t('Tippen: Einstellen'), active: text.includes(':'), buttons: 0 };
 		}
 		case 'lock': {
 			const locked = tile.id ? get(tile.id) === true : false;
 			return {
 				...base,
-				big: !tile.id ? '--' : locked ? 'ZU' : 'OFFEN',
-				sub: 'Tippen: Steuerung',
+				big: !tile.id ? '--' : locked ? t('ZU') : t('OFFEN'),
+				sub: t('Tippen: Steuerung'),
 				role: !tile.id ? 'text' : locked ? 'ok' : 'warn',
 				buttons: 0,
 			};
@@ -435,8 +462,8 @@ export function buildTile(
 		case 'screen': {
 			return {
 				...base,
-				big: tile.id ? screenText(get(tile.id) ?? null, tile.invert) : 'OBEN',
-				sub: tile.pageId ? 'Tippen: Steuerung' : 'Tippen zum Wechseln',
+				big: tile.id ? screenText(get(tile.id) ?? null, tile.invert) : t('OBEN'),
+				sub: tile.pageId ? t('Tippen: Steuerung') : t('Tippen zum Wechseln'),
 				buttons: 0,
 			};
 		}
@@ -444,8 +471,8 @@ export function buildTile(
 			const open = ids.filter(id => get(id) === true).length;
 			return {
 				...base,
-				big: open === 0 ? 'ALLE ZU' : `${open} OFFEN`,
-				sub: ids.length === 0 ? 'kein Datenpunkt' : plural(ids.length, 'Kontakt', 'Kontakte'),
+				big: open === 0 ? t('ALLE ZU') : t('%s OFFEN', open),
+				sub: ids.length === 0 ? t('kein Datenpunkt') : plural(ids.length, t('Kontakt'), t('Kontakte')),
 				role: open === 0 ? 'ok' : 'warn',
 				buttons: 0,
 			};

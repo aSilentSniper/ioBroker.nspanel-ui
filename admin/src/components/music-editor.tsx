@@ -22,6 +22,7 @@ import NumberField from './number-field';
 import PreviewFrame from './preview-frame';
 import TextField from './text-field';
 import PanelHeader from './panel-header';
+import { t } from '../../../src/lib/i18n';
 
 interface Props {
 	page: PageConfig;
@@ -35,18 +36,90 @@ const C = { ...DEFAULT_THEME, accent: 'var(--panel-accent)', onAccent: 'var(--pa
 
 /** datapoints of a player, grouped: what the page shows, what it controls, rarely needed */
 const ID_FIELDS: { key: keyof MusicPlayerConfig; label: string; group: 'show' | 'control' | 'more' }[] = [
-	{ key: 'titleId', label: 'Titel', group: 'show' },
-	{ key: 'artistId', label: 'Interpret', group: 'show' },
-	{ key: 'albumId', label: 'Album', group: 'show' },
-	{ key: 'playingId', label: 'Spielt (true/false)', group: 'show' },
-	{ key: 'positionId', label: 'Position', group: 'show' },
-	{ key: 'durationId', label: 'Länge', group: 'show' },
-	{ key: 'volumeId', label: 'Lautstärke', group: 'control' },
-	{ key: 'playId', label: 'Knopf Play', group: 'control' },
-	{ key: 'pauseId', label: 'Knopf Pause', group: 'control' },
-	{ key: 'nextId', label: 'Knopf Weiter', group: 'control' },
-	{ key: 'prevId', label: 'Knopf Zurück', group: 'control' },
-	{ key: 'volumeSetId', label: 'Lautstärke setzen (falls eigener Datenpunkt)', group: 'more' },
+	{
+		key: 'titleId',
+		get label(): string {
+			return t('Titel');
+		},
+		group: 'show',
+	},
+	{
+		key: 'artistId',
+		get label(): string {
+			return t('Interpret');
+		},
+		group: 'show',
+	},
+	{
+		key: 'albumId',
+		get label(): string {
+			return t('Album');
+		},
+		group: 'show',
+	},
+	{
+		key: 'playingId',
+		get label(): string {
+			return t('Spielt (true/false)');
+		},
+		group: 'show',
+	},
+	{
+		key: 'positionId',
+		get label(): string {
+			return t('Position');
+		},
+		group: 'show',
+	},
+	{
+		key: 'durationId',
+		get label(): string {
+			return t('Länge');
+		},
+		group: 'show',
+	},
+	{
+		key: 'volumeId',
+		get label(): string {
+			return t('Lautstärke');
+		},
+		group: 'control',
+	},
+	{
+		key: 'playId',
+		get label(): string {
+			return t('Knopf Play');
+		},
+		group: 'control',
+	},
+	{
+		key: 'pauseId',
+		get label(): string {
+			return t('Knopf Pause');
+		},
+		group: 'control',
+	},
+	{
+		key: 'nextId',
+		get label(): string {
+			return t('Knopf Weiter');
+		},
+		group: 'control',
+	},
+	{
+		key: 'prevId',
+		get label(): string {
+			return t('Knopf Zurück');
+		},
+		group: 'control',
+	},
+	{
+		key: 'volumeSetId',
+		get label(): string {
+			return t('Lautstärke setzen (falls eigener Datenpunkt)');
+		},
+		group: 'more',
+	},
 ];
 
 /**
@@ -260,12 +333,12 @@ export default function MusicEditor(props: Props): React.JSX.Element {
 	const add = (): void => {
 		const name =
 			source === 'spotify'
-				? 'Spotify'
+				? t('Spotify')
 				: source === 'mpd'
 					? 'MPD'
 					: source === 'squeezebox'
 						? serial.trim()
-						: `Player ${players.length + 1}`;
+						: t('Player %s', players.length + 1);
 		const next =
 			source === 'alexa2'
 				? alexaPlayer(name, instance, serial.trim())
@@ -284,9 +357,9 @@ export default function MusicEditor(props: Props): React.JSX.Element {
 	};
 
 	const samples: Record<string, string | number | boolean> = {
-		[player?.titleId ?? '']: 'Songtitel',
-		[player?.artistId ?? '']: 'Interpret',
-		[player?.albumId ?? '']: 'Album',
+		[player?.titleId ?? '']: t('Songtitel'),
+		[player?.artistId ?? '']: t('Interpret'),
+		[player?.albumId ?? '']: t('Album'),
 		[player?.playingId ?? '']: true,
 		[player?.positionId ?? '']: player?.timeUnit === 'ms' ? 84000 : 84,
 		[player?.durationId ?? '']: player?.timeUnit === 'ms' ? 221000 : 221,
@@ -307,7 +380,7 @@ export default function MusicEditor(props: Props): React.JSX.Element {
 	return (
 		<div>
 			<EditorHeader
-				title={`Seite: ${page.name}`}
+				title={t('Seite: %s', page.name)}
 				onBack={onBack}
 			/>
 			<div className="ns-editor">
@@ -319,12 +392,16 @@ export default function MusicEditor(props: Props): React.JSX.Element {
 						/>
 					</PreviewFrame>
 					<p className="ns-hint">
-						Vorschau des Panels, vergrößert, mit Beispielwerten. Ab zwei Playern gibt es den Knopf ALLE, er
-						steuert alle zusammen.
+						{t(
+							'Vorschau des Panels, vergrößert, mit Beispielwerten. Ab zwei Playern gibt es den Knopf ALLE, er steuert alle zusammen.',
+						)}
 					</p>
 				</div>
 				<div className="ns-props">
-					<h3>Player ({players.length})</h3>
+					<h3>
+						{t('Player (')}
+						{players.length})
+					</h3>
 					{players.length > 0 && (
 						<div className="ns-list">
 							{players.map((entry, i) => (
@@ -340,26 +417,26 @@ export default function MusicEditor(props: Props): React.JSX.Element {
 						</div>
 					)}
 					{players.length >= MAX_MUSIC_CHIPS && (
-						<p className="ns-warn">⚠ Auf dem Panel passen drei Player und ALLE.</p>
+						<p className="ns-warn">{t('⚠ Auf dem Panel passen drei Player und ALLE.')}</p>
 					)}
 					<div className="ns-fields">
 						<label className="ns-field">
-							Quelle
+							{t('Quelle')}
 							<select
 								value={source}
 								onChange={e => setSource(e.target.value as typeof source)}
 							>
-								<option value="alexa2">Alexa (alexa2)</option>
-								<option value="spotify">Spotify (spotify-premium)</option>
-								<option value="sonos">Sonos (sonos)</option>
-								<option value="squeezebox">Squeezebox (squeezeboxrpc)</option>
-								<option value="mpd">MPD (mpd)</option>
-								<option value="custom">Frei (eigene Datenpunkte)</option>
+								<option value="alexa2">{t('Alexa (alexa2)')}</option>
+								<option value="spotify">{t('Spotify (spotify-premium)')}</option>
+								<option value="sonos">{t('Sonos (sonos)')}</option>
+								<option value="squeezebox">{t('Squeezebox (squeezeboxrpc)')}</option>
+								<option value="mpd">{t('MPD (mpd)')}</option>
+								<option value="custom">{t('Eigene Datenpunkte')}</option>
 							</select>
 						</label>
 						{source !== 'custom' && (
 							<label className="ns-field">
-								Instanz
+								{t('Instanz')}
 								<NumberField
 									value={instance}
 									min={0}
@@ -370,34 +447,35 @@ export default function MusicEditor(props: Props): React.JSX.Element {
 						)}
 						{source === 'alexa2' && devices.length === 0 && (
 							<label className="ns-field">
-								Seriennummer des Echo
+								{t('Seriennummer des Echo')}
 								<input
 									value={serial}
 									placeholder="G090..."
 									onChange={e => setSerial(e.target.value)}
 								/>
-								<small>In dieser Instanz wurden keine Geräte gefunden.</small>
+								<small>{t('In dieser Instanz wurden keine Geräte gefunden.')}</small>
 							</label>
 						)}
 						{(source === 'sonos' || source === 'squeezebox') && (
 							<label className="ns-field">
-								{source === 'sonos' ? 'IP des Lautsprechers' : 'Name des Players'}
+								{source === 'sonos' ? t('IP des Lautsprechers') : t('Name des Players')}
 								<input
 									value={serial}
-									placeholder={source === 'sonos' ? '192.168.1.55' : 'Wohnzimmer'}
+									placeholder={source === 'sonos' ? '192.168.1.55' : t('Wohnzimmer')}
 									onChange={e => setSerial(e.target.value)}
 								/>
 								<small>
 									{source === 'sonos'
-										? 'Wie im Objektbaum unter sonos.0.root'
-										: 'Wie im Objektbaum unter squeezeboxrpc.0.Players'}
+										? t('Wie im Objektbaum unter sonos.0.root')
+										: t('Wie im Objektbaum unter squeezeboxrpc.0.Players')}
 								</small>
 							</label>
 						)}
 						{source === 'mpd' && (
 							<p className="ns-hint">
-								Die Datenpunkte des MPD-Adapters sind vorbelegt, aber nicht an einem echten Gerät
-								geprüft. Bitte unten mit dem Objektbaum vergleichen.
+								{t(
+									'Die Datenpunkte des MPD-Adapters sind vorbelegt, aber nicht an einem echten Gerät geprüft. Bitte unten mit dem Objektbaum vergleichen.',
+								)}
 							</p>
 						)}
 						{!(source === 'alexa2' && devices.length > 0) && (
@@ -411,14 +489,14 @@ export default function MusicEditor(props: Props): React.JSX.Element {
 									}
 									onClick={add}
 								>
-									＋ Player
+									{t('＋ Player')}
 								</button>
 							</div>
 						)}
 					</div>
 					{source === 'alexa2' && devices.length > 0 && (
 						<>
-							<h3>Geräte zum Hinzufügen</h3>
+							<h3>{t('Geräte zum Hinzufügen')}</h3>
 							<div className="ns-list">
 								{devices.map(found => (
 									<button
@@ -445,9 +523,9 @@ export default function MusicEditor(props: Props): React.JSX.Element {
 										className="ns-btn danger"
 										onClick={() =>
 											confirm({
-												title: `Player „${player.name || 'ohne Name'}“ entfernen?`,
-												text: 'Seine Datenpunkte gehen verloren.',
-												ok: 'Entfernen',
+												title: t('Player „%s“ löschen?', player.name || t('ohne Name')),
+												text: t('Seine Datenpunkte gehen verloren.'),
+												ok: t('Löschen'),
 												run: () => {
 													setPlayers(players.filter((_, i) => i !== selected));
 													setSelected(Math.max(0, selected - 1));
@@ -455,35 +533,35 @@ export default function MusicEditor(props: Props): React.JSX.Element {
 											})
 										}
 									>
-										Player entfernen
+										{t('Player löschen')}
 									</button>
 								</div>
 							</div>
 							<div className="ns-fields">
 								<TextField
-									label="Name (Knopf unten)"
+									label={t('Name (Knopf unten)')}
 									value={player.name}
 									limit={CHIP_LETTERS}
 									onChange={name => patch({ name })}
 								/>
 							</div>
-							<h3 className="ns-group">Anzeige</h3>
+							<h3 className="ns-group">{t('Anzeige')}</h3>
 							<div className="ns-fields">{idFields('show')}</div>
-							<h3 className="ns-group">Steuerung</h3>
+							<h3 className="ns-group">{t('Steuerung')}</h3>
 							<div className="ns-fields">{idFields('control')}</div>
 							<details className="ns-more">
-								<summary>Erweitert</summary>
+								<summary>{t('Erweitert')}</summary>
 								<div className="ns-fields">
 									<label className="ns-field">
-										Zeit in
+										{t('Zeit in')}
 										<select
 											value={player.timeUnit ?? 's'}
 											onChange={e => patch({ timeUnit: e.target.value as 's' | 'ms' })}
 										>
-											<option value="s">Sekunden</option>
-											<option value="ms">Millisekunden</option>
+											<option value="s">{t('Sekunden')}</option>
+											<option value="ms">{t('Millisekunden')}</option>
 										</select>
-										<small>Einheit von Position und Länge.</small>
+										<small>{t('Einheit von Position und Länge.')}</small>
 									</label>
 									{idFields('more')}
 								</div>

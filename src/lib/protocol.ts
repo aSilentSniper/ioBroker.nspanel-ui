@@ -1,3 +1,4 @@
+import { t } from './i18n';
 /* eslint-disable jsdoc/require-jsdoc -- self-explanatory types */
 // Text protocol between adapter and panel, see docs/protocol.md.
 
@@ -153,8 +154,8 @@ export function isOlder(version: string | undefined, wanted: string): boolean {
 export function timeMessage(date: Date): string {
 	const pad = (n: number): string => String(n).padStart(2, '0');
 	const time = `${pad(date.getHours())}:${pad(date.getMinutes())}`;
-	const day = `${WEEKDAYS[date.getDay()]} ${pad(date.getDate())}.${pad(date.getMonth() + 1)}.`;
-	const longDay = `${WEEKDAYS_LONG[date.getDay()]} ${pad(date.getDate())}.${pad(date.getMonth() + 1)}.`;
+	const day = `${t(WEEKDAYS[date.getDay()])} ${pad(date.getDate())}.${pad(date.getMonth() + 1)}.`;
+	const longDay = `${t(WEEKDAYS_LONG[date.getDay()])} ${pad(date.getDate())}.${pad(date.getMonth() + 1)}.`;
 	return `time~${time}~${day}~${longDay}`;
 }
 

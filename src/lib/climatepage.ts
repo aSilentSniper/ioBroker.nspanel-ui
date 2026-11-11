@@ -13,6 +13,7 @@ import {
 	type Write,
 } from './draw';
 import type { ClimateConfig, ClimateZone } from './pages';
+import { t } from './i18n';
 
 const CARD_GAP = 8;
 const CARD_WIDTH = 216;
@@ -47,7 +48,7 @@ export function climateIds(config: ClimateConfig | undefined): string[] {
 export function climateStatus(config: ClimateConfig | undefined, get: Getter): { status: string; attention: boolean } {
 	const zone = config?.zones?.[0];
 	if (!zone) {
-		return { status: 'kein Heizkreis', attention: false };
+		return { status: t('kein Heizkreis'), attention: false };
 	}
 	return {
 		status: `${degrees(numberOf(zone.tempId ? get(zone.tempId) : undefined))} / ${degrees(numberOf(zone.setId ? get(zone.setId) : undefined))}`,
@@ -80,7 +81,7 @@ export function buildClimatePage(
 	const zones = (config?.zones ?? []).slice(0, MAX_ZONES);
 	const zone = zones[Math.min(selected, zones.length - 1)];
 	if (!zone) {
-		canvas.text(40, 160, 400, 40, 'Kein Heizkreis eingerichtet', {
+		canvas.text(40, 160, 400, 40, t('Kein Heizkreis eingerichtet'), {
 			color: theme.muted,
 			bg: theme.bg,
 			align: ALIGN.center,
@@ -94,19 +95,19 @@ export function buildClimatePage(
 	const heating = isHeating(zone, get);
 
 	canvas.part().box(AREA.left, AREA.top, CARD_WIDTH, height);
-	canvas.text(34, 72, 180, 22, heating ? 'HEIZT' : 'IST', {
+	canvas.text(34, 72, 180, 22, heating ? t('HEIZT') : t('IST'), {
 		font: FONT.small,
 		color: heating ? theme.accent : theme.muted,
 	});
 	canvas.text(30, 96, 196, 96, degrees(zone.tempId ? numberOf(get(zone.tempId)) : undefined), { font: FONT.num96 });
-	canvas.text(34, height + 34, 180, 22, hum === undefined ? '' : `Luftfeuchte ${Math.round(hum)} %`, {
+	canvas.text(34, height + 34, 180, 22, hum === undefined ? '' : t('Luftfeuchte %s %', Math.round(hum)), {
 		font: FONT.small,
 		color: theme.muted,
 	});
 
 	const target = zone.setId ? numberOf(get(zone.setId)) : undefined;
 	canvas.part().box(right, AREA.top, CARD_WIDTH, height);
-	canvas.text(right + 14, 72, 180, 22, 'SOLL', { font: FONT.small, color: theme.muted });
+	canvas.text(right + 14, 72, 180, 22, t('SOLL'), { font: FONT.small, color: theme.muted });
 	canvas.text(right + 14, 96, 188, 60, degrees(target), { font: FONT.num48, color: theme.accent });
 	const buttonTop = AREA.top + height - 62;
 	canvas.button(right + 12, buttonTop, 92, 50, '-', 'minus', false, FONT.num48);

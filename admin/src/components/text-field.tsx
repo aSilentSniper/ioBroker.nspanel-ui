@@ -1,3 +1,4 @@
+import { t } from '../../../src/lib/i18n';
 import React from 'react';
 import { useFieldId } from './field-id';
 
@@ -51,7 +52,8 @@ export default function TextField(props: {
 			</small>
 			{tooLong && (
 				<small className="ns-warn">
-					⚠ Zu lang, auf dem Panel steht nur „{value.slice(0, props.limit).trimEnd()}“.
+					{t('⚠ Zu lang, auf dem Panel steht nur „')}
+					{value.slice(0, props.limit).trimEnd()}“.
 				</small>
 			)}
 			{props.warning && <small className="ns-warn">⚠ {props.warning}</small>}

@@ -46,6 +46,7 @@ import IdField from './id-field';
 import NumberField from './number-field';
 import Switch from './switch';
 import PasswordField from './password-field';
+import { t } from '../../../src/lib/i18n';
 
 interface WeatherDay {
 	iconId: string;
@@ -69,13 +70,76 @@ interface SettingsProps {
 const CUSTOM = 'custom';
 
 const SECTIONS = [
-	{ key: 'connection', label: 'Verbindung', icon: 'lan', sub: 'MQTT & Updates' },
-	{ key: 'panels', label: 'Panels', icon: 'tablet', sub: 'Status, Tasten, Startseite' },
-	{ key: 'plan', label: 'Grundriss', icon: 'home-outline', sub: 'Etagen & Kacheln' },
-	{ key: 'pages', label: 'Seiten', icon: 'bookshelf', sub: 'Menü, Müll, eigene Seiten' },
-	{ key: 'display', label: 'Anzeige', icon: 'palette', sub: 'Farbe, Schoner, Nacht' },
-	{ key: 'weather', label: 'Wetter', icon: 'weather-partly-cloudy', sub: 'Quelle & Datenpunkte' },
-	{ key: 'backup', label: 'Import / Export', icon: 'package-variant', sub: 'Sichern & Teilen' },
+	{
+		key: 'connection',
+		get label(): string {
+			return t('Verbindung');
+		},
+		icon: 'lan',
+		get sub(): string {
+			return t('MQTT & Updates');
+		},
+	},
+	{
+		key: 'panels',
+		get label(): string {
+			return t('Panels');
+		},
+		icon: 'tablet',
+		get sub(): string {
+			return t('Status, Tasten, Startseite');
+		},
+	},
+	{
+		key: 'plan',
+		get label(): string {
+			return t('Grundriss');
+		},
+		icon: 'home-outline',
+		get sub(): string {
+			return t('Etagen & Kacheln');
+		},
+	},
+	{
+		key: 'pages',
+		get label(): string {
+			return t('Seiten');
+		},
+		icon: 'bookshelf',
+		get sub(): string {
+			return t('Menü, Müll, eigene Seiten');
+		},
+	},
+	{
+		key: 'display',
+		get label(): string {
+			return t('Anzeige');
+		},
+		icon: 'palette',
+		get sub(): string {
+			return t('Farbe, Schoner, Nacht');
+		},
+	},
+	{
+		key: 'weather',
+		get label(): string {
+			return t('Wetter');
+		},
+		icon: 'weather-partly-cloudy',
+		get sub(): string {
+			return t('Quelle & Datenpunkte');
+		},
+	},
+	{
+		key: 'backup',
+		get label(): string {
+			return t('Import / Export');
+		},
+		icon: 'package-variant',
+		get sub(): string {
+			return t('Sichern & Teilen');
+		},
+	},
 ] as const;
 
 type Section = (typeof SECTIONS)[number]['key'];
@@ -89,14 +153,54 @@ const SECTION_GROUP: Partial<Record<Section, PanelGroup>> = {
 };
 
 const ACCENTS = [
-	{ name: 'Orange', color: DEFAULT_THEME.accent },
-	{ name: 'Rot', color: '#EF4444' },
-	{ name: 'Pink', color: '#EC4899' },
-	{ name: 'Violett', color: '#8B5CF6' },
-	{ name: 'Blau', color: '#3B82F6' },
-	{ name: 'Türkis', color: '#14B8A6' },
-	{ name: 'Grün', color: '#34C759' },
-	{ name: 'Gelb', color: '#FFD60A' },
+	{
+		get name(): string {
+			return t('Orange');
+		},
+		color: DEFAULT_THEME.accent,
+	},
+	{
+		get name(): string {
+			return t('Rot');
+		},
+		color: '#EF4444',
+	},
+	{
+		get name(): string {
+			return t('Pink');
+		},
+		color: '#EC4899',
+	},
+	{
+		get name(): string {
+			return t('Violett');
+		},
+		color: '#8B5CF6',
+	},
+	{
+		get name(): string {
+			return t('Blau');
+		},
+		color: '#3B82F6',
+	},
+	{
+		get name(): string {
+			return t('Türkis');
+		},
+		color: '#14B8A6',
+	},
+	{
+		get name(): string {
+			return t('Grün');
+		},
+		color: '#34C759',
+	},
+	{
+		get name(): string {
+			return t('Gelb');
+		},
+		color: '#FFD60A',
+	},
 ];
 
 /**
@@ -126,7 +230,7 @@ function FloorNameField(props: {
 	};
 	return (
 		<label className="ns-field">
-			Name der Etage (max. 4 Zeichen)
+			{t('Name der Etage (max. 4 Zeichen)')}
 			<input
 				value={draft}
 				maxLength={4}
@@ -135,7 +239,11 @@ function FloorNameField(props: {
 				onBlur={commit}
 				onKeyDown={e => e.key === 'Enter' && !problem && commit()}
 			/>
-			{problem && <small className="ns-warn">⚠ {problem} Beim Verlassen bleibt der alte Name.</small>}
+			{problem && (
+				<small className="ns-warn">
+					⚠ {problem} {t('Beim Verlassen bleibt der alte Name.')}
+				</small>
+			)}
 		</label>
 	);
 }
@@ -171,9 +279,13 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 			return;
 		}
 		confirm({
-			title: 'Eigene Einstellungen verwerfen?',
-			text: `„${PANEL_GROUPS[group].label}“ von „${editing.name}“ nutzt danach wieder die gemeinsamen Einstellungen.`,
-			ok: 'Verwerfen',
+			title: t('Eigene Einstellungen verwerfen?'),
+			text: t(
+				'„%s“ von „%s“ nutzt danach wieder die gemeinsamen Einstellungen.',
+				PANEL_GROUPS[group].label,
+				editing.name,
+			),
+			ok: t('Verwerfen'),
 			run: apply,
 		});
 	};
@@ -356,11 +468,13 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 
 	const connection = (
 		<div className="ns-card">
-			<h2>Verbindung</h2>
-			<p className="ns-hint">Der MQTT-Broker, über den Adapter und Panels (Tasmota) miteinander sprechen.</p>
+			<h2>{t('Verbindung')}</h2>
+			<p className="ns-hint">
+				{t('Der MQTT-Broker, über den Adapter und Panels (Tasmota) miteinander sprechen.')}
+			</p>
 			{setupMissing && (
 				<div className="ns-setup">
-					<h3 className="ns-title">Einrichtung: Das fehlt noch</h3>
+					<h3 className="ns-title">{t('Einrichtung: Das fehlt noch')}</h3>
 					<ol>
 						{steps.map(step => (
 							<li
@@ -380,22 +494,22 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 									{step.text}
 									<span className="ns-sr">
 										{step.state === 'ok'
-											? ': erledigt'
+											? t(': erledigt')
 											: step.state === 'bad'
-												? ': fehlt'
+												? t(': fehlt')
 												: step.state === 'skip'
-													? ': gewollt offline'
-													: ': offen'}
+													? t(': gewollt offline')
+													: t(': offen')}
 									</span>
 									{step.todo && <small>{step.todo}</small>}
-									{step.state === 'skip' && <small>Als gewollt offline bestätigt.</small>}
+									{step.state === 'skip' && <small>{t('Als gewollt offline bestätigt.')}</small>}
 									{step.state === 'bad' && step.panel && (
 										<button
 											type="button"
 											className="ns-btn"
 											onClick={() => keepConfirmed([...confirmed, step.panel!])}
 										>
-											Ist gewollt offline
+											{t('Ist gewollt offline')}
 										</button>
 									)}
 								</span>
@@ -403,13 +517,13 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 						))}
 					</ol>
 					<p className="ns-hint">
-						Steht das Panel, bietet „Panels“ ein Update der Display-Software an, falls nötig.{' '}
+						{t('Steht das Panel, bietet „Panels“ ein Update der Display-Software an, falls nötig.')}{' '}
 						<button
 							type="button"
 							className="ns-btn"
 							onClick={() => setSection('panels')}
 						>
-							Zu den Panels →
+							{t('Zu den Panels →')}
 						</button>
 					</p>
 				</div>
@@ -417,23 +531,23 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 			<div className="ns-fields">
 				{text(
 					'mqttUrl',
-					'MQTT-Broker (URL)',
-					'z. B. mqtt://192.168.1.10:1883',
+					t('MQTT-Broker (URL)'),
+					t('z. B. mqtt://192.168.1.10:1883'),
 					undefined,
 					mqttUrlProblem(String(native.mqttUrl ?? '')),
 				)}
-				{text('mqttUser', 'Benutzer')}
+				{text('mqttUser', t('Benutzer'))}
 				<PasswordField
-					label="Passwort"
+					label={t('Passwort')}
 					value={native.mqttPassword ?? ''}
 					onChange={value => onChange('mqttPassword', value)}
 				/>
 			</div>
-			<h3>Updates</h3>
-			<p className="ns-hint">Die Panels holen Updates per HTTP direkt vom Adapter.</p>
+			<h3>{t('Updates')}</h3>
+			<p className="ns-hint">{t('Die Panels holen Updates per HTTP direkt vom Adapter.')}</p>
 			<div className="ns-fields">
-				{text('updateHost', 'Adresse dieses Rechners', 'leer = automatisch')}
-				{whole('updatePort', 'Port', 1, 65535, 'Muss in der Firewall offen sein, Standard 8099')}
+				{text('updateHost', t('Adresse dieses Rechners'), t('leer = automatisch'))}
+				{whole('updatePort', t('Port'), 1, 65535, t('Muss in der Firewall offen sein, Standard 8099'))}
 			</div>
 		</div>
 	);
@@ -455,31 +569,34 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 				className="ns-btn"
 				disabled={floors.length >= MAX_FLOORS}
 				onClick={() => {
-					onChange('floors', [...floors, `Etage ${floors.length + 1}`]);
+					onChange('floors', [...floors, t('Etage %s', floors.length + 1)]);
 					setFloorIndex(floors.length);
 				}}
 			>
-				＋ Etage
+				{t('＋ Etage')}
 			</button>
 		</>
 	);
 
 	const floorSettings = (
 		<>
-			<h3>Etage „{floor}“</h3>
+			<h3>
+				{t('Etage „')}
+				{floor}“
+			</h3>
 			<FloorNameField
 				floor={floor}
 				floors={floors}
 				onRename={renameFloor}
 			/>
 			<label className="ns-field">
-				Titel der Seite (links oben)
+				{t('Titel der Seite (links oben)')}
 				<input
 					value={native.planTitle ?? ''}
 					onChange={e => onChange('planTitle', e.target.value)}
 				/>
 				{!titleFits(native.planTitle ?? '', floors.length) && (
-					<small className="ns-warn">⚠ Zu lang, wird auf dem Panel abgeschnitten.</small>
+					<small className="ns-warn">{t('⚠ Zu lang, wird auf dem Panel abgeschnitten.')}</small>
 				)}
 			</label>
 			<button
@@ -494,13 +611,13 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 					setFloorIndex(0);
 				}}
 			>
-				Etage löschen
+				{t('Etage löschen')}
 			</button>
 			{(floors.length <= 1 || floorRooms.length > 0) && (
 				<p className="ns-hint">
 					{floors.length <= 1
-						? 'Die letzte Etage lässt sich nicht löschen.'
-						: 'Löschen geht erst, wenn die Etage keine Kacheln mehr hat.'}
+						? t('Die letzte Etage lässt sich nicht löschen.')
+						: t('Löschen geht erst, wenn die Etage keine Kacheln mehr hat.')}
 				</p>
 			)}
 		</>
@@ -508,15 +625,17 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 
 	const plan = (
 		<div className="ns-card">
-			<h2>Grundriss</h2>
+			<h2>{t('Grundriss')}</h2>
 			<p className="ns-hint">
-				So sieht die Seite auf dem Panel aus (440 × 240 px). Kacheln zeichnen, anklicken und unten ihre
-				Datenpunkte festlegen.
+				{t(
+					'So sieht die Seite auf dem Panel aus (440 × 240 px). Kacheln zeichnen, anklicken und unten ihre Datenpunkte festlegen.',
+				)}
 			</p>
 			{rooms.error && (
 				<div className="ns-error">
-					Der gespeicherte Grundriss ist ungültig ({rooms.error}). Gezeigt wird der Standard-Grundriss; sobald
-					du etwas änderst, wird er überschrieben.
+					{t('Der gespeicherte Grundriss ist ungültig (')}
+					{rooms.error}
+					{t('). Gezeigt wird der Standard-Grundriss; sobald du etwas änderst, wird er überschrieben.')}
 				</div>
 			)}
 			<FloorplanEditor
@@ -576,10 +695,11 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 	const display = (
 		<>
 			<div className="ns-card">
-				<h2>Akzentfarbe</h2>
+				<h2>{t('Akzentfarbe')}</h2>
 				<p className="ns-hint">
-					Aktive Kacheln und Markierungen. Text und Symbole darauf wechseln automatisch zwischen hell und
-					dunkel. Die Boot-Animation bleibt orange, bis der Adapter sich zum ersten Mal meldet.
+					{t(
+						'Aktive Kacheln und Markierungen. Text und Symbole darauf wechseln automatisch zwischen hell und dunkel. Die Boot-Animation bleibt orange, bis der Adapter sich zum ersten Mal meldet.',
+					)}
 				</p>
 				<div className="ns-accents">
 					{ACCENTS.map(entry => (
@@ -594,7 +714,7 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 						/>
 					))}
 					<label className="ns-accent-own">
-						Eigene Farbe
+						{t('Eigene Farbe')}
 						<input
 							type="color"
 							value={accent}
@@ -605,43 +725,65 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 						className="ns-accent-sample"
 						style={{ background: accent, color: onAccentColor(accent) }}
 					>
-						Licht an
+						{t('Licht an')}
 					</span>
 				</div>
 				{accentContrast < MIN_TEXT_CONTRAST && (
 					<p className="ns-warn">
-						⚠ Als Schrift auf den Kacheln schwer lesbar ({accentContrast.toFixed(1).replace('.', ',')}:1,
-						empfohlen ab 4,5:1). Das betrifft Hinweise wie „Fällt aus“ oder Verspätungen. Eine hellere Farbe
-						ist am Panel besser zu lesen.
+						{t('⚠ Als Schrift auf den Kacheln schwer lesbar (')}
+						{accentContrast.toFixed(1).replace('.', ',')}
+						{t(
+							':1, empfohlen ab 4,5:1). Das betrifft Hinweise wie „Fällt aus“ oder Verspätungen. Eine hellere Farbe ist am Panel besser zu lesen.',
+						)}
 					</p>
 				)}
 			</div>
 			<div className="ns-card">
-				<h2>Wenn niemand das Panel benutzt</h2>
+				<h2>{t('Sprache am Panel')}</h2>
 				<p className="ns-hint">
-					Beide Zeiten zählen ab der letzten Berührung. Der Rücksprung holt das Panel von einer Unterseite auf
-					die Startseite, das Display bleibt an. Der Schoner zeigt Uhr und Wetter, danach geht es zur
-					Startseite.
+					{t('Texte wie Wochentage, „Fällt aus“ oder „Keine PIN gesetzt“. Gilt für alle Panels.')}
 				</p>
 				<div className="ns-fields">
-					{whole('saverTimeout', 'Bildschirmschoner nach (Sekunden)', 0, undefined, '0 = nie')}
 					<label className="ns-field">
-						Zurück zur Startseite nach (Sekunden)
+						{t('Sprache')}
+						<select
+							value={stored.panelLanguage ?? ''}
+							onChange={e => props.onChange('panelLanguage', e.target.value)}
+						>
+							<option value="">{t('Wie ioBroker')}</option>
+							<option value="de">Deutsch</option>
+							<option value="en">English</option>
+						</select>
+						<small>{t('Wird nach dem Speichern mit dem Neustart des Adapters wirksam.')}</small>
+					</label>
+				</div>
+			</div>
+			<div className="ns-card">
+				<h2>{t('Wenn niemand das Panel benutzt')}</h2>
+				<p className="ns-hint">
+					{t(
+						'Beide Zeiten zählen ab der letzten Berührung. Der Rücksprung holt das Panel von einer Unterseite auf die Startseite, das Display bleibt an. Der Schoner zeigt Uhr und Wetter, danach geht es zur Startseite.',
+					)}
+				</p>
+				<div className="ns-fields">
+					{whole('saverTimeout', t('Bildschirmschoner nach (Sekunden)'), 0, undefined, t('0 = nie'))}
+					<label className="ns-field">
+						{t('Zurück zur Startseite nach (Sekunden)')}
 						<NumberField
 							value={homeAfter}
 							min={0}
 							integer
 							onCommit={value => value !== undefined && onChange('homeAfter', value)}
 						/>
-						<small>0 = nie</small>
+						<small>{t('0 = nie')}</small>
 						{homeNever && (
 							<small className="ns-warn">
-								⚠ Wirkt nicht: Der Schoner kommt vorher, danach geht es ohnehin zur Startseite.
+								{t('⚠ Wirkt nicht: Der Schoner kommt vorher, danach geht es ohnehin zur Startseite.')}
 							</small>
 						)}
 					</label>
-					{whole('dimActive', 'Helligkeit in Benutzung (%)', 1, 100)}
-					{whole('dimSaver', 'Helligkeit im Schoner (%)', 0, 100, '0 = Display aus')}
+					{whole('dimActive', t('Helligkeit in Benutzung (%)'), 1, 100)}
+					{whole('dimSaver', t('Helligkeit im Schoner (%)'), 0, 100, t('0 = Display aus'))}
 				</div>
 			</div>
 			<NoticeEditor
@@ -650,31 +792,33 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 				onPick={(current, apply) => setPick({ current, apply })}
 			/>
 			<div className="ns-card">
-				<h2>Nachtabschaltung</h2>
+				<h2>{t('Nachtabschaltung')}</h2>
 				<p className="ns-hint">
-					Zwischen den beiden Uhrzeiten ist die Anzeige aus. Ein Antippen weckt das Panel kurz auf, die Tasten
-					und Relais laufen weiter.
+					{t(
+						'Zwischen den beiden Uhrzeiten ist die Anzeige aus. Ein Antippen weckt das Panel kurz auf, die Tasten und Relais laufen weiter.',
+					)}
 				</p>
 				<Switch
-					label="Nachtabschaltung benutzen"
+					label={t('Nachtabschaltung benutzen')}
 					on={native.nightOff === true}
 					onChange={on => onChange('nightOff', on)}
 				/>
 				<div className="ns-fields">
-					{text('nightFrom', 'Aus ab (Uhrzeit)', 'z. B. 23:00', 'time')}
-					{text('nightTo', 'An ab (Uhrzeit)', 'z. B. 06:00', 'time')}
-					{whole('nightWake', 'Antippen weckt für (Sekunden)', 0, undefined, '0 = bleibt dunkel')}
+					{text('nightFrom', t('Aus ab (Uhrzeit)'), t('z. B. 23:00'), 'time')}
+					{text('nightTo', t('An ab (Uhrzeit)'), t('z. B. 06:00'), 'time')}
+					{whole('nightWake', t('Antippen weckt für (Sekunden)'), 0, undefined, t('0 = bleibt dunkel'))}
 				</div>
 			</div>
 			<div className="ns-card">
 				<h2>PIN</h2>
 				<p className="ns-hint">
-					Schützt die Service-Seite, Seiten mit „PIN verlangen“, das Schloss und den Alarm. Sie gilt für alle
-					Panels und wird verschlüsselt gespeichert.
+					{t(
+						'Schützt die Service-Seite, Seiten mit „PIN verlangen“, das Schloss und den Alarm. Sie gilt für alle Panels und wird verschlüsselt gespeichert.',
+					)}
 				</p>
 				<div className="ns-fields">
 					<label className="ns-field">
-						PIN (4 Ziffern)
+						{t('PIN (4 Ziffern)')}
 						<input
 							type="password"
 							inputMode="numeric"
@@ -684,7 +828,9 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 							onChange={e => props.onChange('pinCode', e.target.value.replace(/\D/g, ''))}
 						/>
 						{!hasPin && (
-							<small className="ns-warn">⚠ Ohne PIN bleibt alles Geschützte am Panel gesperrt.</small>
+							<small className="ns-warn">
+								{t('⚠ Ohne PIN bleibt alles Geschützte am Panel gesperrt.')}
+							</small>
 						)}
 					</label>
 				</div>
@@ -694,15 +840,17 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 
 	const weather = (
 		<div className="ns-card">
-			<h2>Wetter</h2>
+			<h2>{t('Wetter')}</h2>
 			<p className="ns-hint">
 				{custom
-					? 'Datenpunkte selbst wählen. Das Icon sollte ein Name wie clear-day, rain oder cloudy sein.'
-					: 'Die Datenpunkte ergeben sich aus der Quelle. Für einen anderen Wetter-Adapter „Benutzerdefiniert“ wählen.'}
+					? t('Datenpunkte selbst wählen. Das Symbol sollte ein Name wie clear-day, rain oder cloudy sein.')
+					: t(
+							'Die Datenpunkte ergeben sich aus der Quelle. Für einen anderen Wetter-Adapter „Eigene Datenpunkte“ wählen.',
+						)}
 			</p>
 			<div className="ns-fields">
 				<label className="ns-field">
-					Quelle
+					{t('Quelle')}
 					<select
 						value={source}
 						onChange={e => onChange('weatherSource', e.target.value)}
@@ -715,12 +863,12 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 								{preset.label}
 							</option>
 						))}
-						<option value={CUSTOM}>Benutzerdefiniert (eigene Datenpunkte)</option>
+						<option value={CUSTOM}>{t('Eigene Datenpunkte')}</option>
 					</select>
 				</label>
 				{!custom && (
 					<label className="ns-field">
-						Instanz
+						{t('Instanz')}
 						<NumberField
 							value={instance}
 							min={0}
@@ -732,19 +880,19 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 			</div>
 			{custom && (
 				<>
-					<h3>Jetzt</h3>
+					<h3>{t('Jetzt')}</h3>
 					<div className="ns-fields">
-						{idField('Temperatur', shown.tempId, id => onChange('weatherTempId', id))}
-						{idField('Icon', shown.iconId, id => onChange('weatherIconId', id))}
+						{idField(t('Temperatur'), shown.tempId, id => onChange('weatherTempId', id))}
+						{idField(t('Symbol'), shown.iconId, id => onChange('weatherIconId', id))}
 					</div>
 					<details className="ns-more">
-						<summary>Optional: Text, gefühlte Temperatur, Wind</summary>
+						<summary>{t('Optional: Text, gefühlte Temperatur, Wind')}</summary>
 						<div className="ns-fields">
-							{idField('Text', shown.textId, id => onChange('weatherTextId', id))}
-							{idField('Gefühlte Temperatur', shown.feelsId, id => onChange('weatherFeelsId', id))}
-							{idField('Windgeschwindigkeit', shown.windId, id => onChange('weatherWindId', id))}
+							{idField(t('Text'), shown.textId, id => onChange('weatherTextId', id))}
+							{idField(t('Gefühlte Temperatur'), shown.feelsId, id => onChange('weatherFeelsId', id))}
+							{idField(t('Windgeschwindigkeit'), shown.windId, id => onChange('weatherWindId', id))}
 							<label className="ns-field">
-								Einheit des Winddatenpunkts
+								{t('Einheit des Winddatenpunkts')}
 								<select
 									value={shown.windUnit}
 									onChange={e => onChange('weatherWindUnit', e.target.value)}
@@ -756,16 +904,18 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 							</label>
 						</div>
 					</details>
-					<h3>Vorhersage (Tag 1 = heute)</h3>
+					<h3>{t('Vorhersage (Tag 1 = heute)')}</h3>
 					{(custom ? customDays : shown.days).map((day, i) => (
 						<div
 							key={i}
 							className="ns-day"
 						>
-							<strong style={{ paddingBottom: 8 }}>Tag {i + 1}</strong>
-							{idField('Icon', day.iconId, id => setDay(i, 'iconId', id))}
-							{idField('Minimum', day.minId, id => setDay(i, 'minId', id))}
-							{idField('Maximum', day.maxId, id => setDay(i, 'maxId', id))}
+							<strong style={{ paddingBottom: 8 }}>
+								{t('Tag')} {i + 1}
+							</strong>
+							{idField(t('Symbol'), day.iconId, id => setDay(i, 'iconId', id))}
+							{idField(t('Minimum'), day.minId, id => setDay(i, 'minId', id))}
+							{idField(t('Maximum'), day.maxId, id => setDay(i, 'maxId', id))}
 						</div>
 					))}
 				</>
@@ -818,7 +968,7 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 			<div
 				className="ns-segments"
 				role="group"
-				aria-label={`${PANEL_GROUPS[group].label}: Geltung`}
+				aria-label={t('%s: Geltung', PANEL_GROUPS[group].label)}
 			>
 				<button
 					type="button"
@@ -826,7 +976,7 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 					className={editing.own[group] ? '' : 'on'}
 					onClick={() => setOwn(group, false)}
 				>
-					Gemeinsam
+					{t('Gemeinsam')}
 				</button>
 				<button
 					type="button"
@@ -834,15 +984,16 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 					className={editing.own[group] ? 'on' : ''}
 					onClick={() => setOwn(group, true)}
 				>
-					Nur für „{editing.name || editing.id}“
+					{t('Nur für „')}
+					{editing.name || editing.id}“
 				</button>
 			</div>
 			<p>
 				{editing.own[group]
-					? `Änderungen an „${PANEL_GROUPS[group].label}“ gelten nur für dieses Panel.`
+					? t('Änderungen an „%s“ gelten nur für dieses Panel.', PANEL_GROUPS[group].label)
 					: sharedWith.length === panels.length
-						? `Änderungen an „${PANEL_GROUPS[group].label}“ gelten für alle Panels.`
-						: `Änderungen an „${PANEL_GROUPS[group].label}“ gelten für: ${sharedWith.join(', ')}.`}
+						? t('Änderungen an „%s“ gelten für alle Panels.', PANEL_GROUPS[group].label)
+						: t('Änderungen an „%s“ gelten für: %s.', PANEL_GROUPS[group].label, sharedWith.join(', '))}
 			</p>
 		</div>
 	);
@@ -860,16 +1011,16 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 			}
 		>
 			<header className="ns-head">
-				<h1>NSPanel UI</h1>
+				<h1>{t('NSPanel UI')}</h1>
 				<small>
 					{props.adapterName}.{props.instance} ·{' '}
-					{panels.length === 1 ? editing.topic || '—' : `${panels.length} Panels`}
+					{panels.length === 1 ? editing.topic || '—' : t('%s Panels', panels.length)}
 				</small>
 				{panels.length > 1 && (
 					<div
 						className="ns-tabs"
 						role="group"
-						aria-label="Panel"
+						aria-label={t('Panel')}
 					>
 						{panels.map(panel => (
 							<button
@@ -886,8 +1037,8 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 								/>
 								{panel.name || panel.id}
 								{ownAreas(panel).length > 0 && (
-									<small title={`Eigene Einstellungen: ${ownAreas(panel).join(', ')}`}>
-										{ownAreas(panel).length} eigen
+									<small title={t('Eigene Einstellungen: %s', ownAreas(panel).join(', '))}>
+										{t('%s eigen', ownAreas(panel).length)}
 									</small>
 								)}
 							</button>
@@ -899,7 +1050,7 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 						className="ns-unsaved"
 						role="status"
 					>
-						Nicht gespeichert: Das Panel zeigt Änderungen erst nach „Speichern“.
+						{t('Nicht gespeichert: Das Panel zeigt Änderungen erst nach „Speichern“.')}
 					</p>
 				)}
 				<div className="ns-status">
@@ -910,7 +1061,7 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 			<div className="ns-body">
 				<nav
 					className="ns-nav"
-					aria-label="Bereiche"
+					aria-label={t('Bereiche')}
 				>
 					{SECTIONS.map(s => (
 						<button
@@ -934,13 +1085,13 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 								<b>{s.label}</b>
 								<small>{s.sub}</small>
 							</span>
-							{navGroup(s.key) && editing.own[navGroup(s.key)!] && <em className="own">eigen</em>}
+							{navGroup(s.key) && editing.own[navGroup(s.key)!] && <em className="own">{t('eigen')}</em>}
 							{unsaved.includes(s.key) && (
 								<i
 									className="ns-unsaved-mark"
-									title="Nicht gespeicherte Änderungen"
+									title={t('Nicht gespeicherte Änderungen')}
 								>
-									<span className="ns-sr">nicht gespeichert</span>
+									<span className="ns-sr">{t('nicht gespeichert')}</span>
 								</i>
 							)}
 						</button>
@@ -965,7 +1116,7 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 					socket={props.socket}
 					themeName={props.themeName}
 					themeType={props.themeType}
-					title="Datenpunkt wählen"
+					title={t('Datenpunkt wählen')}
 					selected={pick.current}
 					onClose={() => setPick(null)}
 					onOk={selectedId => {

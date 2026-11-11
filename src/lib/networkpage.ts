@@ -4,6 +4,7 @@ import qrcode from 'qrcode-generator';
 import type { NetworkConfig } from './pages';
 import { clean } from './protocol';
 import type { StateValue } from './roompage';
+import { t } from './i18n';
 
 /** design coordinates inside the safe area x 20..460, y 64..304 */
 const LEFT = 20;
@@ -64,10 +65,10 @@ export function sinceText(value: StateValue): string {
 	}
 	const days = Math.floor(value / SECONDS_PER_DAY);
 	if (days > 0) {
-		return `seit ${days} ${days === 1 ? 'Tag' : 'Tagen'}`;
+		return `seit ${days} ${days === 1 ? t('Tag') : t('Tagen')}`;
 	}
 	const hours = Math.floor(value / SECONDS_PER_HOUR);
-	return `seit ${hours} ${hours === 1 ? 'Stunde' : 'Stunden'}`;
+	return `seit ${hours} ${hours === 1 ? t('Stunde') : t('Stunden')}`;
 }
 
 function speedText(value: StateValue, divide: number | undefined): string {
@@ -140,7 +141,7 @@ export function networkStatus(
 	get: (id: string) => StateValue,
 ): { status: string; attention: boolean } {
 	if (!config?.onlineId) {
-		return { status: 'Netzwerk', attention: false };
+		return { status: t('Netzwerk'), attention: false };
 	}
 	const online = get(config.onlineId) === true;
 	return { status: online ? 'online' : 'offline', attention: !online };
@@ -169,7 +170,7 @@ function qrMessages(page: NetworkPage, qr: boolean[][]): string[] {
 	const scale = Math.max(1, Math.min(MAX_QR_SCALE, Math.floor(QR_AREA / qr.length)));
 	const margin = Math.floor((QR_FIELD - qr.length * scale) / 2);
 	return [
-		`nw~z~${clean(page.ssid)}~Scannen zum Verbinden~Tippen schließt`,
+		`nw~z~${clean(page.ssid)}~${t('Scannen zum Verbinden')}~${t('Tippen schließt')}`,
 		...qr.map(
 			(row, i) =>
 				`nw~r~${pad(LEFT + margin)}~${pad(TOP + margin + i * scale)}~${scale}~${pad(row.length)}~${row.map(dark => (dark ? 1 : 0)).join('')}`,
@@ -189,13 +190,13 @@ export function networkMessages(page: NetworkPage, showQr = false): string[] {
 	}
 	const width = page.qr ? WIDTH - CARD_WIDTH - GAP : WIDTH;
 	const state = page.online === undefined ? 2 : page.online ? 1 : 0;
-	const label = page.online === undefined ? '' : page.online ? 'ONLINE' : 'OFFLINE';
+	const label = page.online === undefined ? '' : page.online ? t('ONLINE') : t('OFFLINE');
 	return [
 		`nw~s~${width}~${label}~${clean(page.since)}~${state}`,
 		`nw~c~${width}~0~Download~${clean(page.down)}~${clean(page.unit)}`,
 		`nw~c~${width}~1~Upload~${clean(page.up)}~${clean(page.unit)}`,
-		`nw~d~${width}~Geräte online~${clean(page.devices)}`,
-		...(page.qr ? [`nw~k~GAST-WLAN~${clean(page.ssid)}~Tippen für QR-Code`] : []),
+		`nw~d~${width}~${t('Geräte online')}~${clean(page.devices)}`,
+		...(page.qr ? [`nw~k~${t('GAST-WLAN')}~${clean(page.ssid)}~${t('Tippen für QR-Code')}`] : []),
 	];
 }
 

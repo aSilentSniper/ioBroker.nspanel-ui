@@ -15,6 +15,7 @@ import PreviewFrame from './preview-frame';
 import Switch from './switch';
 import TextField from './text-field';
 import PanelHeader from './panel-header';
+import { t } from '../../../src/lib/i18n';
 
 interface Props {
 	page: PageConfig;
@@ -71,7 +72,7 @@ export function ScreenPreview(props: { page: ScreenPage }): React.JSX.Element {
 				fontWeight={700}
 				fill={C.muted}
 			>
-				Status
+				{t('Status')}
 			</text>
 			<text
 				x={34}
@@ -205,7 +206,7 @@ export default function ScreenEditor(props: Props): React.JSX.Element {
 	return (
 		<div>
 			<EditorHeader
-				title={`Seite: ${page.name}`}
+				title={t('Seite: %s', page.name)}
 				onBack={onBack}
 			/>
 			<div className="ns-editor">
@@ -214,78 +215,79 @@ export default function ScreenEditor(props: Props): React.JSX.Element {
 						<ScreenPreview page={shown} />
 					</PreviewFrame>
 					<p className="ns-hint">
-						Vorschau des Panels, vergrößert. Knöpfe ohne Datenpunkt fehlen auf dem Panel.
+						{t('Vorschau des Panels, vergrößert. Knöpfe ohne Datenpunkt fehlen auf dem Panel.')}
 					</p>
 				</div>
 				<div className="ns-props">
-					<h3>Leinwand</h3>
+					<h3>{t('Leinwand')}</h3>
 					<label className="ns-field">
-						Raum (oben rechts)
+						{t('Raum (oben rechts)')}
 						<input
 							value={config.room ?? ''}
-							placeholder="Wohnzimmer"
+							placeholder={t('Wohnzimmer')}
 							onChange={e => patch({ room: e.target.value })}
 						/>
 					</label>
 					{idField(
-						'Status',
+						t('Status'),
 						config.stateId ?? '',
 						id => patch({ stateId: id }),
-						'true = unten, oder Position 0 bis 100 (100 = unten)',
+						t('true = unten, oder Position 0 bis 100 (100 = unten)'),
 					)}
 					{idField(
-						'Knopf HOCH (optional)',
+						t('Knopf HOCH (optional)'),
 						config.upId ?? '',
 						id => patch({ upId: id }),
-						'Wird auf true gesetzt, sonst schreibt der Knopf den Status',
+						t('Wird auf true gesetzt, sonst schreibt der Knopf den Status'),
 					)}
 					{idField(
-						'Knopf RUNTER (optional)',
+						t('Knopf RUNTER (optional)'),
 						config.downId ?? '',
 						id => patch({ downId: id }),
-						'Wird auf true gesetzt, sonst schreibt der Knopf den Status',
+						t('Wird auf true gesetzt, sonst schreibt der Knopf den Status'),
 					)}
 					{idField(
-						'Knopf STOPP (optional)',
+						t('Knopf STOPP (optional)'),
 						config.stopId ?? '',
 						id => patch({ stopId: id }),
-						'Wird auf true gesetzt, ohne ihn gibt es keinen Stopp-Knopf',
+						t('Wird auf true gesetzt, ohne ihn gibt es keinen Stopp-Knopf'),
 					)}
 					<Switch
-						label="Umgekehrt zählen"
-						help="Der Status meldet true oder 100 = oben"
+						label={t('Umgekehrt zählen')}
+						help={t('Der Status meldet true oder 100 = oben')}
 						on={!!config.invert}
 						onChange={on => patch({ invert: on })}
 					/>
-					<h3>Szene (großer Knopf unten)</h3>
+					<h3>{t('Szene (großer Knopf unten)')}</h3>
 					<TextField
-						label="Titel"
+						label={t('Titel')}
 						value={config.sceneTitle}
 						limit={SCENE_TITLE_LETTERS}
-						placeholder="KINOMODUS"
+						placeholder={t('KINOMODUS')}
 						onChange={sceneTitle => patch({ sceneTitle })}
 					/>
 					<TextField
-						label="Text darunter"
+						label={t('Text darunter')}
 						value={config.sceneText}
 						limit={SCENE_TEXT_LETTERS}
-						placeholder="Leinwand runter · Licht 10 % · Rollos zu"
+						placeholder={t('Leinwand runter · Licht 10 % · Rollos zu')}
 						onChange={sceneText => patch({ sceneText })}
 					/>
 					<p className="ns-hint">
-						Ein Tipp auf den Knopf setzt alle Datenpunkte unten. Werte wie true, false oder 10 werden als
-						Schalter und Zahl geschrieben. Ohne Einträge fehlt der Knopf.
+						{t(
+							'Ein Tipp auf den Knopf setzt alle Datenpunkte unten. Werte wie true, false oder 10 werden als Schalter und Zahl geschrieben. Ohne Einträge fehlt der Knopf.',
+						)}
 					</p>
 					{scene.map((entry, i) => (
 						<React.Fragment key={i}>
-							{idField(`Datenpunkt ${i + 1}`, entry.id, id =>
+							{idField(t('Datenpunkt %s', i + 1), entry.id, id =>
 								setScene(scene.map((old, j) => (j === i ? { ...old, id } : old))),
 							)}
 							<div className="ns-field">
-								Wert
+								{t('Wert')}
 								<div className="ns-pick">
 									<input
-										aria-label={`Wert für Datenpunkt ${i + 1}`}
+										aria-label={t('Wert für Datenpunkt %s', i + 1)}
 										value={String(entry.value ?? '')}
 										onChange={e =>
 											setScene(
@@ -298,15 +300,15 @@ export default function ScreenEditor(props: Props): React.JSX.Element {
 									<button
 										type="button"
 										className="ns-btn"
-										title="Eintrag entfernen"
-										aria-label={`Eintrag ${entry.id || i + 1} entfernen`}
+										title={t('Eintrag löschen')}
+										aria-label={t('Eintrag %s löschen', entry.id || i + 1)}
 										onClick={() => {
 											const remove = (): void => setScene(scene.filter((_, j) => j !== i));
 											if (entry.id) {
 												confirm({
-													title: 'Eintrag entfernen?',
-													text: `Die Szene setzt ${entry.id} dann nicht mehr.`,
-													ok: 'Entfernen',
+													title: t('Eintrag löschen?'),
+													text: t('Die Szene setzt %s dann nicht mehr.', entry.id),
+													ok: t('Löschen'),
 													run: remove,
 												});
 											} else {
@@ -325,7 +327,7 @@ export default function ScreenEditor(props: Props): React.JSX.Element {
 						className="ns-btn"
 						onClick={() => setScene([...scene, { id: '', value: true }])}
 					>
-						＋ Datenpunkt
+						{t('＋ Datenpunkt')}
 					</button>
 				</div>
 			</div>

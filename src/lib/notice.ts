@@ -1,6 +1,7 @@
 /* eslint-disable jsdoc/require-jsdoc -- self-explanatory types */
 // Notices that lie over everything until somebody confirms them: from scripts (datapoint) or from rules in the settings.
 import { AREA, Canvas, FONT, numberOf, wrap, type DrawnPage, type StateValue, type Theme } from './draw';
+import { t } from './i18n';
 
 export const NOTICE_LEVELS = ['info', 'warn', 'alarm'] as const;
 export type NoticeLevel = (typeof NOTICE_LEVELS)[number];
@@ -58,7 +59,7 @@ export function parseNotice(value: StateValue | undefined): Notice | undefined {
 		}
 	}
 	return {
-		title: String(data.title ?? 'HINWEIS'),
+		title: String(data.title ?? t('HINWEIS')),
 		text: String(data.text ?? ''),
 		level: NOTICE_LEVELS.includes(data.level as NoticeLevel) ? (data.level as NoticeLevel) : 'info',
 		beep: beeps(data.beep),

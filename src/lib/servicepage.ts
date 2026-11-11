@@ -1,6 +1,7 @@
 /* eslint-disable jsdoc/require-jsdoc -- self-explanatory types */
 // Service page after the design, without the tiles for brightness and screensaver: update, info, relays and restart.
 import { clean } from './protocol';
+import { t } from './i18n';
 
 /** design coordinates inside the safe area x 20..460, y 64..304 */
 const COLUMN_STEP = 224;
@@ -48,14 +49,15 @@ export function serviceHeaderMessage(page: ServicePage): string {
  */
 export function serviceMessages(page: ServicePage): string[] {
 	const newer = page.shipped !== '' && page.shipped !== page.tft;
-	const updateSub = page.confirm === 'update' ? 'Nochmal tippen' : newer ? 'bereit · Tippen' : 'aktuell · Tippen';
-	const restartSub = page.confirm === 'restart' ? 'Nochmal tippen' : 'mit Rückfrage';
+	const updateSub =
+		page.confirm === 'update' ? t('Nochmal tippen') : newer ? t('bereit · Tippen') : t('aktuell · Tippen');
+	const restartSub = page.confirm === 'restart' ? t('Nochmal tippen') : t('mit Rückfrage');
 	const style = newer || page.confirm === 'update' ? STYLE.warn : STYLE.tile;
 	return [
 		`sv~c~${SLOT.update}~TFT-UPDATE~v${clean(page.shipped || page.tft)}~${clean(updateSub)}~${style}`,
-		`sv~i~${SLOT.info}~PANEL-INFO~TFT ${clean(page.tft)}~Treiber ${clean(page.driver)}~IP ${clean(page.ip)}~WLAN ${clean(page.rssi)} dBm`,
-		`sv~r~${SLOT.relays}~RELAIS~R1~${page.relays[0] ? 'AN' : 'AUS'}~R2~${page.relays[1] ? 'AN' : 'AUS'}`,
-		`sv~k~${SLOT.restart}~NEU STARTEN~${clean(restartSub)}~${page.confirm === 'restart' ? 1 : 0}`,
+		`sv~i~${SLOT.info}~PANEL-INFO~TFT ${clean(page.tft)}~${t('Treiber')} ${clean(page.driver)}~IP ${clean(page.ip)}~${t('WLAN')} ${clean(page.rssi)} dBm`,
+		`sv~r~${SLOT.relays}~RELAIS~R1~${page.relays[0] ? t('AN') : t('AUS')}~R2~${page.relays[1] ? t('AN') : t('AUS')}`,
+		`sv~k~${SLOT.restart}~${t('NEU STARTEN')}~${clean(restartSub)}~${page.confirm === 'restart' ? 1 : 0}`,
 	];
 }
 
@@ -107,5 +109,5 @@ export function serviceTapAt(x: number, y: number): ServiceTap | undefined {
  * Status of the page for the menu.
  */
 export function serviceStatus(): { status: string; attention: boolean } {
-	return { status: 'Einstellungen', attention: false };
+	return { status: t('Einstellungen'), attention: false };
 }

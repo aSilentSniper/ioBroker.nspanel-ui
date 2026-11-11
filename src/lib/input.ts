@@ -1,3 +1,4 @@
+import { t } from './i18n';
 /* eslint-disable jsdoc/require-jsdoc -- self-explanatory types */
 // Pure checks for admin input fields.
 
@@ -28,7 +29,7 @@ export function numberRange(rule: NumberRule): string {
 	if (min !== undefined) {
 		return `ab ${min}`;
 	}
-	return max !== undefined ? `höchstens ${max}` : '';
+	return max !== undefined ? t('höchstens %s', max) : '';
 }
 
 /**
@@ -44,10 +45,10 @@ export function parseNumber(text: string, rule: NumberRule = {}): ParsedNumber {
 	}
 	const value = Number(input);
 	if (!Number.isFinite(value)) {
-		return { error: 'Keine Zahl' };
+		return { error: t('Keine Zahl') };
 	}
 	if (rule.integer && !Number.isInteger(value)) {
-		return { error: 'Nur ganze Zahlen' };
+		return { error: t('Nur ganze Zahlen') };
 	}
 	if ((rule.min !== undefined && value < rule.min) || (rule.max !== undefined && value > rule.max)) {
 		return { error: `Erlaubt: ${numberRange(rule)}` };
@@ -65,16 +66,16 @@ const MQTT_PROTOCOLS = ['mqtt:', 'mqtts:', 'tcp:', 'tls:', 'ws:', 'wss:'];
 export function mqttUrlProblem(url: string): string | undefined {
 	const text = url.trim();
 	if (text === '') {
-		return 'Ohne Adresse verbindet sich der Adapter nicht.';
+		return t('Ohne Adresse verbindet sich der Adapter nicht.');
 	}
 	let parsed: URL;
 	try {
 		parsed = new URL(text);
 	} catch {
-		return 'Keine gültige Adresse, so sieht sie aus: mqtt://192.168.1.10:1883';
+		return t('Keine gültige Adresse, so sieht sie aus: mqtt://192.168.1.10:1883');
 	}
 	if (!MQTT_PROTOCOLS.includes(parsed.protocol)) {
-		return 'Die Adresse muss mit mqtt:// beginnen (oder mqtts://, ws://, wss://).';
+		return t('Die Adresse muss mit mqtt:// beginnen (oder mqtts://, ws://, wss://).');
 	}
-	return parsed.hostname === '' ? 'Es fehlt der Rechner, z. B. mqtt://192.168.1.10:1883' : undefined;
+	return parsed.hostname === '' ? t('Es fehlt der Rechner, z. B. mqtt://192.168.1.10:1883') : undefined;
 }

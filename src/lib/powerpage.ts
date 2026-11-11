@@ -3,6 +3,7 @@
 import type { EnergyConfig, HeroColor, WallboxConfig } from './pages';
 import { clean } from './protocol';
 import type { StateValue } from './roompage';
+import { t } from './i18n';
 
 /** colors of a box: theme colors on the panel */
 export const BOX_ROLES = { accent: 0, ok: 1, warn: 2, info: 3, tile: 4 } as const;
@@ -151,12 +152,12 @@ export function buildEnergyPage(
 	}
 	const bottom: { label: string; value: string }[] = [];
 	if (config?.todayId) {
-		bottom.push({ label: 'Heute', value: today === undefined ? '--' : `${decimal(today, 1)} kWh` });
+		bottom.push({ label: t('Heute'), value: today === undefined ? '--' : `${decimal(today, 1)} kWh` });
 	}
 	if (config?.costId || config?.price !== undefined) {
 		const currency = (config?.currency ?? 'EUR').trim();
 		bottom.push({
-			label: 'Kosten heute',
+			label: t('Kosten heute'),
 			value: cost === undefined ? '--' : `ca. ${decimal(cost, 2)}${currency ? ` ${currency}` : ''}`,
 		});
 	}
@@ -170,7 +171,7 @@ export function buildEnergyPage(
 			w: heroWidth,
 			h: topHeight,
 			role: heroRole(config?.color, 'warn'),
-			label: grid !== undefined && grid < 0 ? 'EINSPEISUNG JETZT' : 'NETZBEZUG JETZT',
+			label: grid !== undefined && grid < 0 ? t('EINSPEISUNG JETZT') : t('NETZBEZUG JETZT'),
 			...gridPower(grid),
 		},
 	];
@@ -198,7 +199,7 @@ export function buildEnergyPage(
 		const w = (WIDTH - (bottom.length - 1) * GAP) / bottom.length;
 		boxes.push({ kind: 'card', x: LEFT + i * (w + GAP), y: TOP + topHeight + GAP, w, h: CARD_H, ...card });
 	});
-	return { title: 'ENERGIE', chip: '', boxes };
+	return { title: t('ENERGIE'), chip: '', boxes };
 }
 
 /**
@@ -213,9 +214,9 @@ export function energyStatus(
 ): { status: string; attention: boolean } {
 	const grid = config?.gridId ? num(get(config.gridId)) : undefined;
 	if (grid === undefined) {
-		return { status: 'keine Daten', attention: false };
+		return { status: t('keine Daten'), attention: false };
 	}
-	return { status: `${grid < 0 ? 'Einspeisung' : 'Bezug'} ${thousands(Math.abs(grid))} W`, attention: false };
+	return { status: `${grid < 0 ? t('Einspeisung') : t('Bezug')} ${thousands(Math.abs(grid))} W`, attention: false };
 }
 
 /**
@@ -261,15 +262,17 @@ export function buildWallboxPage(
 	const cards: { label: string; value: string }[] = [];
 	if (config?.energyId) {
 		const kwh = num(get(config.energyId));
-		cards.push({ label: 'Geladen', value: kwh === undefined ? '--' : `${decimal(kwh, 1)} kWh` });
+		cards.push({ label: t('Geladen'), value: kwh === undefined ? '--' : `${decimal(kwh, 1)} kWh` });
 	}
 	if (config?.durationId) {
 		const raw = num(get(config.durationId));
 		const minutes = raw === undefined ? undefined : Math.floor(config.durationUnit === 's' ? raw / 60 : raw);
 		cards.push({
-			label: 'Dauer',
+			label: t('Dauer'),
 			value:
-				minutes === undefined ? '--' : `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')} h`,
+				minutes === undefined
+					? '--'
+					: t('%s:%s h', Math.floor(minutes / 60), String(minutes % 60).padStart(2, '0')),
 		});
 	}
 	const hasButton = !!config?.enableId;
@@ -283,7 +286,7 @@ export function buildWallboxPage(
 			w: heroWidth,
 			h: rowHeight,
 			role: charging ? BOX_ROLES.ok : connected ? BOX_ROLES.info : BOX_ROLES.tile,
-			label: charging ? 'LÄDT' : connected ? 'BEREIT' : 'NICHT VERBUNDEN',
+			label: charging ? t('LÄDT') : connected ? t('BEREIT') : t('NICHT VERBUNDEN'),
 			value: kilowatts === undefined ? '--' : decimal(kilowatts, 1),
 			unit: 'kW',
 		},
@@ -310,10 +313,10 @@ export function buildWallboxPage(
 			w: button[2],
 			h: button[3],
 			role: BOX_ROLES.accent,
-			label: on ? 'LADEN STOPPEN' : 'LADEN STARTEN',
+			label: on ? t('LADEN STOPPEN') : t('LADEN STARTEN'),
 		});
 	}
-	return { title: 'WALLBOX', chip: connected ? 'Verbunden' : 'Kein Auto', boxes, button };
+	return { title: t('WALLBOX'), chip: connected ? t('Verbunden') : t('Kein Auto'), boxes, button };
 }
 
 /**
@@ -328,9 +331,12 @@ export function wallboxStatus(
 ): { status: string; attention: boolean } {
 	const { kilowatts, charging, connected } = wallboxState(config, get);
 	if (charging) {
-		return { status: kilowatts === undefined ? 'lädt' : `lädt ${decimal(kilowatts, 1)} kW`, attention: true };
+		return {
+			status: kilowatts === undefined ? t('lädt') : t('lädt %s kW', decimal(kilowatts, 1)),
+			attention: true,
+		};
 	}
-	return { status: connected ? 'bereit' : 'kein Auto', attention: false };
+	return { status: connected ? 'bereit' : t('kein Auto'), attention: false };
 }
 
 /**

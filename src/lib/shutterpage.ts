@@ -4,6 +4,7 @@ import type { ShuttersConfig } from './pages';
 import { FONT, lettersFor } from './draw';
 import { clean } from './protocol';
 import type { StateValue } from './roompage';
+import { t } from './i18n';
 
 /** design coordinates inside the safe area x 20..460, y 64..304 */
 const LEFT = 20;
@@ -121,7 +122,7 @@ function statusOf(open: number | undefined, moving: Direction): { text: string; 
 		return { text: `${open}%`, role: ROLE.accent };
 	}
 	if (open === 0) {
-		return { text: 'ZU', role: ROLE.muted };
+		return { text: t('ZU'), role: ROLE.muted };
 	}
 	return { text: `${open}%`, role: open === 100 ? ROLE.text : ROLE.info };
 }
@@ -167,10 +168,10 @@ export function shuttersStatus(
 ): { status: string; attention: boolean } {
 	const items = config?.items ?? [];
 	if (items.length === 0) {
-		return { status: 'keine Rollos', attention: false };
+		return { status: t('keine Rollos'), attention: false };
 	}
 	const open = items.filter(item => (openPercent(get(item.levelId), item.invert) ?? 0) > 0).length;
-	return { status: open === 0 ? 'alle zu' : `${open} von ${items.length} offen`, attention: false };
+	return { status: open === 0 ? t('alle zu') : t('%s von %s offen', open, items.length), attention: false };
 }
 
 function filtered(page: ShuttersPage, view: ShutterView): ShutterItem[] {
@@ -224,7 +225,7 @@ export function shuttersHeaderMessage(page: ShuttersPage, view: ShutterView): st
  * @param view what is shown
  */
 export function shuttersMessages(page: ShuttersPage, view: ShutterView): string[] {
-	const filters = ['ALLE', ...page.groups].map(name => clean(name.toUpperCase()));
+	const filters = [t('ALLE'), ...page.groups].map(name => clean(name.toUpperCase()));
 	const { items } = shownShutters(page, view);
 	const tiles = Array.from({ length: SHUTTER_TILES }, (_, slot) => {
 		const item = items[slot];

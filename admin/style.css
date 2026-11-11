@@ -1408,3 +1408,31 @@ html {
 .ns-in-tab .MuiToolbar-root [aria-label='Close'] {
 	display: none !important;
 }
+
+/* dev-server only: one choice for all demo pages */
+.ns .ns-demo {
+	height: var(--control-h);
+	padding: 0 var(--space-2);
+	border: 1px dashed var(--fieldline);
+	border-radius: var(--radius-m);
+	background: var(--field);
+	color: var(--muted);
+	font-size: var(--text-s);
+	font-weight: 700;
+}
+
+/* "reduce motion" in the system: no moving bar, switches and progress jump instead of sliding */
+@media (prefers-reduced-motion: reduce) {
+	.ns .ns-progress u.waiting {
+		animation: none;
+		width: 100% !important;
+		opacity: 0.5;
+	}
+	.ns .ns-progress u,
+	.ns .ns-switch span {
+		transition: none;
+	}
+	.ns * {
+		scroll-behavior: auto !important;
+	}
+}
