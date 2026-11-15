@@ -103,7 +103,8 @@ export const SYMBOLS = [
 	'volume-high',
 	'volume-off',
 	'radio',
-	'spotify',
+	// replaces the Spotify logo: brand logos are not covered by the MDI license
+	'playlist-music',
 	'cast',
 	'remote-tv',
 	'movie-open',
@@ -201,12 +202,15 @@ function codeOf(index: number): number {
 	return code;
 }
 
+/** symbols replaced in the font: saved settings keep the old name */
+const RENAMED: Record<string, string> = { spotify: 'playlist-music' };
+
 /**
  * Letter of a symbol in the font.
  *
  * @param name name of the symbol
  */
 export function symbolGlyph(name: string): string | undefined {
-	const index = SYMBOLS.indexOf(name as SymbolName);
+	const index = SYMBOLS.indexOf((RENAMED[name] ?? name) as SymbolName);
 	return index < 0 ? undefined : String.fromCharCode(codeOf(index));
 }

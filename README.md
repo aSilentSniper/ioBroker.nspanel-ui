@@ -129,6 +129,14 @@ The dev-server always has demo datapoints and a demo floor plan. Real installati
 Sonoff and NSPanel are trademarks of Shenzhen Sonoff Technologies Co., Ltd. This project is not affiliated with or
 endorsed by Sonoff or ITEAD. Tasmota is an independent open source project.
 
+## Third-party components
+
+| Component | Used in | License |
+| --- | --- | --- |
+| [Manrope](https://github.com/sharanda/manrope) | admin, display software | SIL Open Font License 1.1, [admin/fonts/OFL-Manrope.txt](admin/fonts/OFL-Manrope.txt) |
+| [Barlow](https://github.com/jpt/barlow) (Condensed) | admin, display software | SIL Open Font License 1.1, [admin/fonts/OFL-Barlow.txt](admin/fonts/OFL-Barlow.txt) |
+| [Material Design Icons](https://pictogrammers.com) (selection) | admin, display software | Apache License 2.0, [admin/fonts/LICENSE-MDI.txt](admin/fonts/LICENSE-MDI.txt) |
+
 ## Changelog
 <!--
 	Placeholder for the next version (at the beginning of the line):
