@@ -1,4 +1,5 @@
 import { expect } from 'chai';
+import { setLanguage } from './i18n';
 import {
 	adapterStatus,
 	availableUpdates,
@@ -14,6 +15,7 @@ import {
 	watchTick,
 	buttonGesture,
 	immediateButtonsCommand,
+	setupGuideUrl,
 	setupSteps,
 	stillConfirmed,
 	updateAction,
@@ -171,6 +173,14 @@ describe('device', () => {
 		expect(adapterStatus(true, false)).to.deep.equal({ text: 'Broker getrennt', tone: 'bad' });
 		expect(adapterStatus(true, true)).to.deep.equal({ text: 'Broker verbunden', tone: 'ok' });
 		expect(adapterStatus(null, null)).to.deep.equal({ text: 'Status unbekannt', tone: '' });
+	});
+
+	it('links the setup guide in the language of the admin', () => {
+		setLanguage('de');
+		expect(setupGuideUrl()).to.match(/#einrichtung-deutsch$/);
+		setLanguage('en');
+		expect(setupGuideUrl()).to.match(/#setup-english$/);
+		setLanguage('de');
 	});
 
 	describe('setupSteps', () => {

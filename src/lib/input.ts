@@ -77,5 +77,5 @@ export function mqttUrlProblem(url: string): string | undefined {
 	if (!MQTT_PROTOCOLS.includes(parsed.protocol)) {
 		return t('Die Adresse muss mit mqtt:// beginnen (oder mqtts://, ws://, wss://).');
 	}
-	return parsed.hostname === '' ? t('Es fehlt der Rechner, z. B. mqtt://192.168.1.10:1883') : undefined;
+	return parsed.hostname === '' ? t('Es fehlt der Server, z. B. mqtt://192.168.1.10:1883') : undefined;
 }

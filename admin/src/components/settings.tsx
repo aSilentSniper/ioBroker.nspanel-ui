@@ -25,7 +25,14 @@ import {
 	type PanelGroup,
 	unsavedSections,
 } from '../../../src/lib/panelconfig';
-import { adapterStatus, availableUpdates, setupSteps, stillConfirmed, type UpdateKind } from '../../../src/lib/device';
+import {
+	adapterStatus,
+	availableUpdates,
+	setupGuideUrl,
+	setupSteps,
+	stillConfirmed,
+	type UpdateKind,
+} from '../../../src/lib/device';
 import {
 	contrastRatio,
 	DEFAULT_THEME,
@@ -47,6 +54,7 @@ import NumberField from './number-field';
 import Switch from './switch';
 import PasswordField from './password-field';
 import { t } from '../../../src/lib/i18n';
+import { brokerSource, describeInstance, instanceProblem, type MqttInstance } from '../../../src/lib/broker';
 
 interface WeatherDay {
 	iconId: string;
@@ -305,6 +313,24 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 	const [fromTile, setFromTile] = useState(false);
 	const [pick, setPick] = useState<{ current: string; apply: (id: string) => void } | null>(null);
 	const [connected, setConnected] = useState<boolean | null>(null);
+	// instances of the ioBroker MQTT adapter, undefined while they are read
+	const [mqttInstances, setMqttInstances] = useState<MqttInstance[] | undefined>(undefined);
+	useEffect(() => {
+		props.socket
+			.getAdapterInstances('mqtt')
+			.then(objects =>
+				setMqttInstances(
+					objects.map(object => ({
+						id: object._id.replace(/^system\.adapter\./, ''),
+						type: object.native.type,
+						port: object.native.port,
+						url: object.native.url,
+						enabled: (object.common as { enabled?: boolean }).enabled,
+					})),
+				),
+			)
+			.catch(() => setMqttInstances([]));
+	}, []);
 	// undefined until it was read, null when reading failed
 	const [running, setRunning] = useState<boolean | null | undefined>(undefined);
 	const [online, setOnline] = useState<Record<string, boolean>>({});
@@ -336,6 +362,9 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 			keepConfirmed(next);
 		}
 	}, [online]);
+	const brokerFrom = brokerSource(native.mqttSource);
+	const mqttInstance = String(native.mqttInstance || 'mqtt.0');
+	const chosenInstance = mqttInstances?.find(instance => instance.id === mqttInstance);
 	const steps = setupSteps(
 		running,
 		connected,
@@ -345,6 +374,7 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 			online: online[panel.id],
 			confirmed: confirmed.includes(panel.id),
 		})),
+		brokerFrom,
 	);
 	const setupMissing = steps.some(step => step.state === 'bad');
 	// first start or something is missing: open on "Verbindung" with the checklist, once
@@ -575,27 +605,119 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 							{t('Zu den Panels →')}
 						</button>
 					</p>
+					<p className="ns-hint">
+						{t(
+							'Neu dabei? Die Anleitung erklärt Schritt für Schritt Tasmota, Broker, Treiber und Display-Software:',
+						)}{' '}
+						<a
+							href={setupGuideUrl()}
+							target="_blank"
+							rel="noreferrer"
+						>
+							{t('Einrichtung ↗')}
+						</a>
+					</p>
 				</div>
 			)}
-			<div className="ns-fields">
-				{text(
-					'mqttUrl',
-					t('MQTT-Broker (URL)'),
-					t('z. B. mqtt://192.168.1.10:1883'),
-					undefined,
-					mqttUrlProblem(String(native.mqttUrl ?? '')),
-				)}
-				{text('mqttUser', t('Benutzer'))}
-				<PasswordField
-					label={t('Passwort')}
-					value={native.mqttPassword ?? ''}
-					onChange={value => onChange('mqttPassword', value)}
-				/>
+			<h3>{t('Broker')}</h3>
+			<div
+				className="ns-choices"
+				role="radiogroup"
+				aria-label={t('Broker')}
+			>
+				{(
+					[
+						[
+							'adapter',
+							t('ioBroker-MQTT-Adapter'),
+							t('Empfohlen. Die Zugangsdaten kommen aus der Instanz.'),
+						],
+						['external', t('Externer Broker'), t('Mosquitto o. Ä., mit URL, Benutzer und Passwort.')],
+					] as const
+				).map(([value, label, help]) => (
+					<button
+						key={value}
+						type="button"
+						role="radio"
+						aria-checked={brokerFrom === value}
+						className={`ns-choice${brokerFrom === value ? ' on' : ''}`}
+						onClick={() => onChange('mqttSource', value)}
+					>
+						<span
+							className="ns-choice-dot"
+							aria-hidden="true"
+						/>
+						<b>{label}</b>
+						<small>{help}</small>
+					</button>
+				))}
 			</div>
+			{brokerFrom === 'adapter' ? (
+				<div className="ns-fields">
+					<label className="ns-field">
+						{t('Instanz des MQTT-Adapters')}
+						{mqttInstances && mqttInstances.length > 0 ? (
+							<select
+								value={mqttInstance}
+								onChange={e => onChange('mqttInstance', e.target.value)}
+							>
+								{!chosenInstance && <option value={mqttInstance}>{mqttInstance}</option>}
+								{mqttInstances.map(instance => (
+									<option
+										key={instance.id}
+										value={instance.id}
+									>
+										{describeInstance(instance)}
+									</option>
+								))}
+							</select>
+						) : (
+							<select disabled>
+								<option>{mqttInstances ? t('keine installiert') : t('wird gelesen …')}</option>
+							</select>
+						)}
+						{mqttInstances?.length === 0 ? (
+							<small className="ns-warn">
+								⚠{' '}
+								{t(
+									'Kein MQTT-Adapter installiert. Unter „Adapter“ den Adapter „MQTT Broker/Client“ installieren und als Server/Broker einstellen, oder einen externen Broker nutzen.',
+								)}
+							</small>
+						) : mqttInstances && instanceProblem(chosenInstance) ? (
+							<small className="ns-warn">⚠ {instanceProblem(chosenInstance)}</small>
+						) : (
+							<small>
+								{chosenInstance?.type === 'client'
+									? t('Der Adapter nutzt denselben Broker wie diese Instanz. Tasmota dort anmelden.')
+									: t(
+											'In Tasmota die Adresse des ioBroker-Servers und Port %s eintragen.',
+											Number(chosenInstance?.port) || 1883,
+										)}
+							</small>
+						)}
+					</label>
+				</div>
+			) : (
+				<div className="ns-fields">
+					{text(
+						'mqttUrl',
+						t('MQTT-Broker (URL)'),
+						t('z. B. mqtt://192.168.1.10:1883'),
+						undefined,
+						mqttUrlProblem(String(native.mqttUrl ?? '')),
+					)}
+					{text('mqttUser', t('Benutzer'))}
+					<PasswordField
+						label={t('Passwort')}
+						value={native.mqttPassword ?? ''}
+						onChange={value => onChange('mqttPassword', value)}
+					/>
+				</div>
+			)}
 			<h3>{t('Updates')}</h3>
 			<p className="ns-hint">{t('Die Panels holen Updates per HTTP direkt vom Adapter.')}</p>
 			<div className="ns-fields">
-				{text('updateHost', t('Adresse dieses Rechners'), t('leer = automatisch'))}
+				{text('updateHost', t('Adresse des ioBroker-Servers'), t('leer = automatisch'))}
 				{whole('updatePort', t('Port'), 1, 65535, t('Muss in der Firewall offen sein, Standard 8099'))}
 			</div>
 		</div>

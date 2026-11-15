@@ -1010,6 +1010,56 @@ html {
 	color: var(--on-accent);
 }
 
+/* one of a few ways, as tiles with a short explanation; on the grid of the fields below */
+.ns .ns-choices {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: var(--space-3) var(--space-5);
+	margin-bottom: var(--space-4);
+}
+.ns .ns-choice {
+	display: grid;
+	grid-template-columns: 18px 1fr;
+	align-items: center;
+	column-gap: 10px;
+	row-gap: 2px;
+	padding: var(--space-3);
+	border: 1px solid var(--fieldline);
+	border-radius: var(--radius-m);
+	background: var(--field);
+	color: var(--text);
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+.ns .ns-choice:hover {
+	border-color: var(--accent);
+}
+.ns .ns-choice.on {
+	border-color: var(--accent);
+	background: var(--accent-soft);
+}
+.ns .ns-choice small {
+	grid-column: 2;
+	color: var(--muted);
+	font-size: var(--text-xs);
+}
+.ns .ns-choice-dot {
+	width: 16px;
+	height: 16px;
+	border: 2px solid var(--fieldline);
+	border-radius: 50%;
+}
+.ns .ns-choice.on .ns-choice-dot {
+	border: 5px solid var(--accent);
+	background: var(--card);
+}
+@media (max-width: 800px) {
+	.ns .ns-choices {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
 /* ---------- Display: accent colors ---------- */
 .ns .ns-accents {
 	display: flex;

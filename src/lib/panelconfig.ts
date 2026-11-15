@@ -258,7 +258,7 @@ export function panelProblems(panels: PanelEntry[]): Record<string, string> {
 
 /** settings outside the panel areas, by admin section */
 const SECTION_KEYS: Record<string, string[]> = {
-	connection: ['mqttUrl', 'mqttUser', 'mqttPassword', 'updateHost', 'updatePort'],
+	connection: ['mqttSource', 'mqttInstance', 'mqttUrl', 'mqttUser', 'mqttPassword', 'updateHost', 'updatePort'],
 	pages: ['wifiPasswords'],
 	display: ['pinCode', 'panelLanguage'],
 };

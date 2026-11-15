@@ -236,7 +236,7 @@ export const EN: Record<string, string> = {
 	'Datenpunkt wählen': 'Choose datapoint',
 	'Die Adresse muss mit mqtt:// beginnen (oder mqtts://, ws://, wss://).':
 		'The address must start with mqtt:// (or mqtts://, ws://, wss://).',
-	'Es fehlt der Rechner, z. B. mqtt://192.168.1.10:1883': 'The host is missing, e.g. mqtt://192.168.1.10:1883',
+	'Es fehlt der Server, z. B. mqtt://192.168.1.10:1883': 'The host is missing, e.g. mqtt://192.168.1.10:1883',
 	'Keine Zahl': 'Not a number',
 	'Keine gültige Adresse, so sieht sie aus: mqtt://192.168.1.10:1883':
 		'Not a valid address, it looks like this: mqtt://192.168.1.10:1883',
@@ -787,7 +787,7 @@ export const EN: Record<string, string> = {
 	': offen': ': open',
 	':1, empfohlen ab 4,5:1). Das betrifft Hinweise wie „Fällt aus“ oder Verspätungen. Eine hellere Farbe ist am Panel besser zu lesen.':
 		':1, recommended from 4.5:1). This affects notes like “Cancelled” or delays. A lighter color is easier to read on the panel.',
-	'Adresse dieses Rechners': 'Address of this computer',
+	'Adresse des ioBroker-Servers': 'Address of the ioBroker server',
 	'Aktive Kacheln und Markierungen. Text und Symbole darauf wechseln automatisch zwischen hell und dunkel. Die Boot-Animation bleibt orange, bis der Adapter sich zum ersten Mal meldet.':
 		'Active tiles and highlights. Text and symbols on them switch between light and dark by themselves. The boot animation stays orange until the adapter reports for the first time.',
 	'Als gewollt offline bestätigt.': 'Confirmed as offline on purpose.',
@@ -874,6 +874,30 @@ export const EN: Record<string, string> = {
 	'Wird nach dem Speichern mit dem Neustart des Adapters wirksam.':
 		'Takes effect after saving, when the adapter restarts.',
 	'Zu den Panels →': 'To the panels →',
+	'%s: Client, verbunden mit %s': '%s: client, connected to %s',
+	'%s: Broker auf Port %s': '%s: broker on port %s',
+	'Diese Instanz gibt es nicht mehr. Bitte eine andere wählen.':
+		'This instance no longer exists. Please choose another one.',
+	'Die Instanz ist ausgeschaltet. Unter „Instanzen“ einschalten.':
+		'The instance is switched off. Switch it on under “Instances”.',
+	Broker: 'Broker',
+	'ioBroker-MQTT-Adapter': 'ioBroker MQTT adapter',
+	'Externer Broker': 'External broker',
+	'Instanz des MQTT-Adapters': 'Instance of the MQTT adapter',
+	'keine installiert': 'none installed',
+	'Kein MQTT-Adapter installiert. Unter „Adapter“ den Adapter „MQTT Broker/Client“ installieren und als Server/Broker einstellen, oder einen externen Broker nutzen.':
+		'No MQTT adapter installed. Install the adapter “MQTT Broker/Client” under “Adapters” and set it to server/broker, or use an external broker.',
+	'Der Adapter nutzt denselben Broker wie diese Instanz. Tasmota dort anmelden.':
+		'The adapter uses the same broker as this instance. Connect Tasmota to it.',
+	'In Tasmota die Adresse des ioBroker-Servers und Port %s eintragen.':
+		'In Tasmota, enter the address of the ioBroker server and port %s.',
+	'Empfohlen. Die Zugangsdaten kommen aus der Instanz.': 'Recommended. The login comes from the instance.',
+	'Mosquitto o. Ä., mit URL, Benutzer und Passwort.': 'Mosquitto or similar, with URL, user and password.',
+	'Läuft die gewählte Instanz des MQTT-Adapters? Unten prüfen und speichern.':
+		'Is the chosen instance of the MQTT adapter running? Check below and save.',
+	'Neu dabei? Die Anleitung erklärt Schritt für Schritt Tasmota, Broker, Treiber und Display-Software:':
+		'New here? The guide explains Tasmota, broker, driver and display software step by step:',
+	'Einrichtung ↗': 'Setup guide ↗',
 	'Zurück zur Startseite nach (Sekunden)': 'Back to the start page after (seconds)',
 	'Zwischen den beiden Uhrzeiten ist die Anzeige aus. Ein Antippen weckt das Panel kurz auf, die Tasten und Relais laufen weiter.':
 		'Between the two times the display is off. A tap wakes the panel briefly; buttons and relays keep working.',

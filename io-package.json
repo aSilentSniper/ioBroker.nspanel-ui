@@ -96,6 +96,8 @@
 		]
 	},
 	"native": {
+		"mqttSource": "adapter",
+		"mqttInstance": "mqtt.0",
 		"mqttUrl": "mqtt://127.0.0.1:1883",
 		"mqttUser": "",
 		"mqttPassword": "",

@@ -10,6 +10,10 @@ declare global {
 		}
 
 		interface AdapterConfig {
+			/** "adapter": an instance of the ioBroker MQTT adapter, "external" (or missing): mqttUrl */
+			mqttSource?: string;
+			/** instance of the MQTT adapter, e.g. mqtt.0 */
+			mqttInstance?: string;
 			mqttUrl: string;
 			/** language of the panel texts: "de", "en" or empty for the language of ioBroker */
 			panelLanguage: string;

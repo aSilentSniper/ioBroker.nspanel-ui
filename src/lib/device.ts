@@ -1,5 +1,5 @@
 import { isOlder } from './protocol';
-import { t } from './i18n';
+import { language, t } from './i18n';
 
 /** Something the panel hardware reports: a relay switched or a button pressed. */
 export type DeviceEvent =
@@ -227,11 +227,13 @@ export interface SetupStep {
  * @param connected the adapter reaches the broker, null when unknown
  * @param panels id, name and online state of each panel (undefined until it was read), and whether it is
  * confirmed to be offline on purpose
+ * @param source where the broker comes from: an instance of the MQTT adapter or an URL
  */
 export function setupSteps(
 	alive: boolean | null | undefined,
 	connected: boolean | null,
 	panels: { id: string; name: string; online: boolean | undefined; confirmed?: boolean }[],
+	source: 'adapter' | 'external' = 'external',
 ): SetupStep[] {
 	const known = (value: boolean | null | undefined): SetupStep['state'] =>
 		value === true ? 'ok' : value === false ? 'bad' : 'wait';
@@ -245,7 +247,10 @@ export function setupSteps(
 		{
 			text: t('Broker verbunden'),
 			state: running ? known(connected) : 'wait',
-			todo: t('URL, Benutzer und Passwort unten prüfen und speichern. Der Adapter verbindet sich dann neu.'),
+			todo:
+				source === 'adapter'
+					? t('Läuft die gewählte Instanz des MQTT-Adapters? Unten prüfen und speichern.')
+					: t('URL, Benutzer und Passwort unten prüfen und speichern. Der Adapter verbindet sich dann neu.'),
 		},
 		...panels.map(panel => {
 			const state = running && connected ? known(panel.online) : 'wait';
@@ -262,6 +267,12 @@ export function setupSteps(
 			? step
 			: { text: step.text, state: step.state, ...(step.panel ? { panel: step.panel } : {}) },
 	);
+}
+
+/** the setup guide in the README, in the language of the admin */
+export function setupGuideUrl(): string {
+	const readme = 'https://github.com/aSilentSniper/ioBroker.nspanel-ui';
+	return language() === 'de' ? `${readme}#einrichtung-deutsch` : `${readme}#setup-english`;
 }
 
 /**

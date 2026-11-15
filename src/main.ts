@@ -5,6 +5,7 @@
 import { join } from 'node:path';
 import * as utils from '@iobroker/adapter-core';
 import { connect, type MqttClient } from 'mqtt';
+import { brokerFromInstance, brokerSource, instanceProblem, type BrokerTarget, type MqttInstance } from './lib/broker';
 import { demoDepartures, DEMO_SHUTTERS, demoShutterStep, DEMO_STATES, demoValues, isDevServer } from './lib/demo';
 import { DEVICE_COUNT, latestTasmota, tasmotaUpgradeCommand, type UpdateKind } from './lib/device';
 import { PanelRuntime } from './lib/panel-runtime';
@@ -19,6 +20,15 @@ const TASMOTA_CHECK_MS = 24 * 60 * 60 * 1000;
 const TASMOTA_RELEASES = 'https://api.github.com/repos/arendst/Tasmota/releases/latest';
 const DEFAULT_UPDATE_PORT = 8099;
 
+/**
+ * What of an MQTT adapter instance the connection depends on.
+ *
+ * @param object the instance object, null when it was deleted
+ */
+function brokerFingerprint(object: ioBroker.Object | null | undefined): string {
+	return object ? JSON.stringify([object.native, object.common.host, object.common.enabled]) : '';
+}
+
 class NspanelUi extends utils.Adapter {
 	/** running in the dev-server: demo datapoints and demo pages */
 	private dev = false;
@@ -32,6 +42,9 @@ class NspanelUi extends utils.Adapter {
 	private tasmotaLatest = '';
 	private updates: UpdateServer | undefined;
 	private readonly values = new Map<string, ioBroker.StateValue>();
+	/** object of the chosen MQTT adapter instance, and what of it this connection was built from */
+	private brokerObject = '';
+	private brokerBuiltFrom = '';
 
 	public constructor(options: Partial<utils.AdapterOptions> = {}) {
 		super({
@@ -42,6 +55,13 @@ class NspanelUi extends utils.Adapter {
 		this.on('stateChange', this.onStateChange.bind(this));
 		this.on('message', this.onMessage.bind(this));
 		this.on('unload', this.onUnload.bind(this));
+		// the settings of the chosen MQTT adapter changed: connect anew
+		this.on('objectChange', (id, object) => {
+			if (id === this.brokerObject && brokerFingerprint(object) !== this.brokerBuiltFrom) {
+				this.log.info(`${id} changed, restarting`);
+				this.restart();
+			}
+		});
 	}
 
 	/**
@@ -107,7 +127,50 @@ class NspanelUi extends utils.Adapter {
 			this.values.set(stateId, state?.val ?? null);
 			await this.subscribeForeignStatesAsync(stateId);
 		}
-		this.startMqtt();
+		const target = await this.brokerTarget();
+		if (target) {
+			this.startMqtt(target);
+		}
+	}
+
+	/** The broker from the settings: an URL, or the settings of an instance of the MQTT adapter. */
+	private async brokerTarget(): Promise<BrokerTarget | undefined> {
+		if (brokerSource(this.config.mqttSource) === 'external') {
+			return {
+				url: this.config.mqttUrl,
+				user: this.config.mqttUser,
+				password: this.config.mqttPassword,
+				selfSigned: false,
+			};
+		}
+		const id = this.config.mqttInstance || 'mqtt.0';
+		this.brokerObject = `system.adapter.${id}`;
+		await this.subscribeForeignObjectsAsync(this.brokerObject);
+		const object = await this.getForeignObjectAsync(this.brokerObject);
+		this.brokerBuiltFrom = brokerFingerprint(object);
+		const native = (object?.native ?? {}) as Record<string, unknown>;
+		const instance: MqttInstance | undefined = object
+			? {
+					id,
+					type: native.type as string,
+					bind: native.bind as string,
+					port: native.port as number,
+					ssl: native.ssl === true,
+					url: native.url as string,
+					user: native.user as string,
+					pass: typeof native.pass === 'string' && native.pass ? this.decrypt(native.pass) : '',
+					host: object.common.host,
+					enabled: object.common.enabled,
+				}
+			: undefined;
+		const problem = instanceProblem(instance);
+		if (problem || !instance) {
+			this.log.error(`MQTT adapter ${id}: ${problem}`);
+			return undefined;
+		}
+		const host = await this.getForeignObjectAsync(`system.host.${instance.host}`);
+		const addresses = ((host?.common as { address?: string[] } | undefined)?.address ?? []).map(String);
+		return brokerFromInstance(instance, instance.host === this.host, addresses);
 	}
 
 	/**
@@ -153,17 +216,24 @@ class NspanelUi extends utils.Adapter {
 		}
 	}
 
-	private startMqtt(): void {
-		const client = connect(this.config.mqttUrl, {
-			username: this.config.mqttUser || undefined,
-			password: this.config.mqttPassword || undefined,
+	/**
+	 * Connects to the broker and keeps the connection.
+	 *
+	 * @param target address and login of the broker
+	 */
+	private startMqtt(target: BrokerTarget): void {
+		const client = connect(target.url, {
+			username: target.user || undefined,
+			password: target.password || undefined,
+			// the MQTT adapter as broker with SSL mostly has a self-signed certificate
+			rejectUnauthorized: !target.selfSigned,
 			reconnectPeriod: 5000,
 			clientId: `iobroker-${this.namespace}`,
 		});
 		this.mqtt = client;
 
 		client.on('connect', () => {
-			this.log.info(`Connected to MQTT broker ${this.config.mqttUrl}, ${this.runtimes.length} panel(s)`);
+			this.log.info(`Connected to MQTT broker ${target.url}, ${this.runtimes.length} panel(s)`);
 			void this.setState('info.connection', true, true);
 			client.subscribe(
 				this.runtimes.flatMap(runtime => runtime.subscriptions),
