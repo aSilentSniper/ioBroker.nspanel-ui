@@ -2,7 +2,7 @@ import { expect } from 'chai';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as ts from 'typescript';
-import { language, setLanguage, t } from './i18n';
+import { decimal, language, setLanguage, t } from './i18n';
 import { EN } from './i18n-en';
 import { UPDATE_DRIVER, UPDATE_TASMOTA, UPDATE_TFT } from './device';
 import { PIN_MISSING } from './pinpage';
@@ -55,6 +55,14 @@ export function usedTexts(): string[] {
 }
 
 describe('i18n', () => {
+	it('writes decimals with a comma in German, with a point in English', () => {
+		setLanguage('de');
+		expect(decimal('21.5')).to.equal('21,5');
+		setLanguage('en');
+		expect(decimal('21.5')).to.equal('21.5');
+		setLanguage('de');
+	});
+
 	afterEach(() => setLanguage('de'));
 
 	it('keeps German as it is and fills placeholders in order', () => {

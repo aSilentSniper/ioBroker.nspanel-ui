@@ -53,7 +53,7 @@ import IdField from './id-field';
 import NumberField from './number-field';
 import Switch from './switch';
 import PasswordField from './password-field';
-import { t } from '../../../src/lib/i18n';
+import { decimal, t } from '../../../src/lib/i18n';
 import { brokerSource, describeInstance, instanceProblem, type MqttInstance } from '../../../src/lib/broker';
 
 interface WeatherDay {
@@ -902,7 +902,7 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 				{accentContrast < MIN_TEXT_CONTRAST && (
 					<p className="ns-warn">
 						{t('⚠ Als Schrift auf den Kacheln schwer lesbar (')}
-						{accentContrast.toFixed(1).replace('.', ',')}
+						{decimal(accentContrast.toFixed(1))}
 						{t(
 							':1, empfohlen ab 4,5:1). Das betrifft Hinweise wie „Fällt aus“ oder Verspätungen. Eine hellere Farbe ist am Panel besser zu lesen.',
 						)}

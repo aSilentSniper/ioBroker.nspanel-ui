@@ -12,7 +12,7 @@ import {
 import { FONT, type Theme } from './draw';
 import { clean } from './protocol';
 import { symbolGlyph } from './symbols';
-import { t } from './i18n';
+import { decimal, t } from './i18n';
 
 /** symbols on the tiles: next to the big value, the title needs the whole width */
 const SYMBOL_SIZE = 32;
@@ -280,7 +280,7 @@ function toNumber(value: Value): number | undefined {
  * @param value temperature in degrees
  */
 function degrees(value: number): string {
-	return `${(Math.round(value * 10) / 10).toString().replace('.', ',')}°`;
+	return `${decimal((Math.round(value * 10) / 10).toString())}°`;
 }
 
 /**
@@ -289,9 +289,7 @@ function degrees(value: number): string {
  * @param watts power in watts
  */
 function power(watts: number): string {
-	return watts >= 1000
-		? `${(Math.round(watts / 100) / 10).toString().replace('.', ',')} kW`
-		: `${Math.round(watts)} W`;
+	return watts >= 1000 ? `${decimal((Math.round(watts / 100) / 10).toString())} kW` : `${Math.round(watts)} W`;
 }
 
 /**
@@ -313,7 +311,7 @@ function formatValue(value: Value, unit: string | undefined, decimals: number | 
 		return power(number);
 	}
 	const places = decimals ?? (Math.abs(number) >= 100 ? 0 : 1);
-	const text = (Math.round(number * 10 ** places) / 10 ** places).toFixed(places).replace('.', ',');
+	const text = decimal((Math.round(number * 10 ** places) / 10 ** places).toFixed(places));
 	const clean = decimals === undefined ? text.replace(/,0+$/, '') : text;
 	if (!unit) {
 		return clean;

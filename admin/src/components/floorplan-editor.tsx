@@ -1,4 +1,4 @@
-import { t } from '../../../src/lib/i18n';
+import { decimal, t } from '../../../src/lib/i18n';
 import React, { useEffect, useRef, useState } from 'react';
 import { DEFAULT_THEME, INK_ON_COLOR } from '../../../src/lib/protocol';
 import {
@@ -252,7 +252,9 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 			<RoomPageEditor
 				heading={`Raumseite: ${room.name}`}
 				title={room.name}
-				chipText={[room.tempId ? '21,5°' : '', room.humId ? '48 %' : ''].filter(part => part !== '').join('  ')}
+				chipText={[room.tempId ? `${decimal('21.5')}°` : '', room.humId ? '48 %' : '']
+					.filter(part => part !== '')
+					.join('  ')}
 				tiles={tilesOf(room)}
 				linkPages={props.pages ?? []}
 				hasPin={props.hasPin}

@@ -35,3 +35,12 @@ export function t(text: string, ...args: unknown[]): string {
 	}
 	return out;
 }
+
+/**
+ * A number written with a point as it is shown: decimal comma in German, point in English.
+ *
+ * @param text number as from toFixed or toString
+ */
+export function decimal(text: string): string {
+	return current === 'de' ? text.replace('.', ',') : text;
+}

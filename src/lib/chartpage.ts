@@ -2,7 +2,7 @@
 // Chart page: columns or a line from a history adapter or from a JSON datapoint.
 import { ALIGN, AREA, Canvas, FONT, numberOf, type DrawnPage, type Theme } from './draw';
 import type { ChartConfig } from './pages';
-import { t } from './i18n';
+import { decimal, t } from './i18n';
 
 const PLOT = { left: 56, top: 112, width: 390, height: 158 };
 const LABEL_TOP = 276;
@@ -108,10 +108,7 @@ export function historyPoints(
 
 function format(value: number, config: ChartConfig | undefined): string {
 	const places = config?.decimals ?? (Math.abs(value) >= 100 ? 0 : 1);
-	return value
-		.toFixed(places)
-		.replace('.', ',')
-		.replace(/^-(0(,0+)?)$/, '$1');
+	return decimal(value.toFixed(places)).replace(/^-(0([.,]0+)?)$/, '$1');
 }
 
 /**

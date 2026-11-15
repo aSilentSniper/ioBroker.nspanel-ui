@@ -93,7 +93,7 @@ import {
 } from './shutterpage';
 import { buildTrashPage, trashDoneWrites, trashIds, trashJsonId, trashStatus } from './trashpage';
 import { buildWeatherView, resolveWeather, weatherStateIds, type WeatherConfig } from './weather';
-import { t } from './i18n';
+import { decimal, t } from './i18n';
 
 const WEATHER_DEBOUNCE_MS = 2000;
 /** a second tap confirms for this long */
@@ -1528,8 +1528,7 @@ export class PanelRuntime {
 			rects: room.rects,
 			floor: room.floor ?? '',
 			active: light === true,
-			temp:
-				typeof number === 'number' && Number.isFinite(number) ? `${number.toFixed(1).replace('.', ',')}°` : '',
+			temp: typeof number === 'number' && Number.isFinite(number) ? `${decimal(number.toFixed(1))}°` : '',
 			window: (room.windowIds ?? []).some(id => values.get(id) === true),
 			opens: opensOf(room),
 			dim: !roomHasFunction(room),

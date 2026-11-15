@@ -3,7 +3,7 @@
 import type { EnergyConfig, HeroColor, WallboxConfig } from './pages';
 import { clean } from './protocol';
 import type { StateValue } from './roompage';
-import { t } from './i18n';
+import { decimal, t } from './i18n';
 
 /** colors of a box: theme colors on the panel */
 export const BOX_ROLES = { accent: 0, ok: 1, warn: 2, info: 3, tile: 4 } as const;
@@ -80,13 +80,13 @@ function num(value: StateValue | undefined): number | undefined {
 }
 
 /**
- * Number with decimal comma.
+ * Number with a fixed count of decimals, in the panel language.
  *
  * @param value number
  * @param decimals decimals
  */
-function decimal(value: number, decimals: number): string {
-	return value.toFixed(decimals).replace('.', ',');
+function fixed(value: number, decimals: number): string {
+	return decimal(value.toFixed(decimals));
 }
 
 /**
@@ -111,7 +111,7 @@ function gridPower(watts: number | undefined): { value: string; unit: string } {
 	}
 	const power = Math.abs(watts);
 	return power >= KILOWATTS_FROM
-		? { value: decimal(power / 1000, 1), unit: 'kW' }
+		? { value: fixed(power / 1000, 1), unit: 'kW' }
 		: { value: thousands(power), unit: 'W' };
 }
 
@@ -152,13 +152,13 @@ export function buildEnergyPage(
 	}
 	const bottom: { label: string; value: string }[] = [];
 	if (config?.todayId) {
-		bottom.push({ label: t('Heute'), value: today === undefined ? '--' : `${decimal(today, 1)} kWh` });
+		bottom.push({ label: t('Heute'), value: today === undefined ? '--' : `${fixed(today, 1)} kWh` });
 	}
 	if (config?.costId || config?.price !== undefined) {
 		const currency = (config?.currency ?? 'EUR').trim();
 		bottom.push({
 			label: t('Kosten heute'),
-			value: cost === undefined ? '--' : `ca. ${decimal(cost, 2)}${currency ? ` ${currency}` : ''}`,
+			value: cost === undefined ? '--' : `ca. ${fixed(cost, 2)}${currency ? ` ${currency}` : ''}`,
 		});
 	}
 	const topHeight = bottom.length > 0 ? HEIGHT - CARD_H - GAP : HEIGHT;
@@ -262,7 +262,7 @@ export function buildWallboxPage(
 	const cards: { label: string; value: string }[] = [];
 	if (config?.energyId) {
 		const kwh = num(get(config.energyId));
-		cards.push({ label: t('Geladen'), value: kwh === undefined ? '--' : `${decimal(kwh, 1)} kWh` });
+		cards.push({ label: t('Geladen'), value: kwh === undefined ? '--' : `${fixed(kwh, 1)} kWh` });
 	}
 	if (config?.durationId) {
 		const raw = num(get(config.durationId));
@@ -287,7 +287,7 @@ export function buildWallboxPage(
 			h: rowHeight,
 			role: charging ? BOX_ROLES.ok : connected ? BOX_ROLES.info : BOX_ROLES.tile,
 			label: charging ? t('LÄDT') : connected ? t('BEREIT') : t('NICHT VERBUNDEN'),
-			value: kilowatts === undefined ? '--' : decimal(kilowatts, 1),
+			value: kilowatts === undefined ? '--' : fixed(kilowatts, 1),
 			unit: 'kW',
 		},
 	];
@@ -332,7 +332,7 @@ export function wallboxStatus(
 	const { kilowatts, charging, connected } = wallboxState(config, get);
 	if (charging) {
 		return {
-			status: kilowatts === undefined ? t('lädt') : t('lädt %s kW', decimal(kilowatts, 1)),
+			status: kilowatts === undefined ? t('lädt') : t('lädt %s kW', fixed(kilowatts, 1)),
 			attention: true,
 		};
 	}

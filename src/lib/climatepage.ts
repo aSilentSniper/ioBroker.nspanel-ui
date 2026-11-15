@@ -13,7 +13,7 @@ import {
 	type Write,
 } from './draw';
 import type { ClimateConfig, ClimateZone } from './pages';
-import { t } from './i18n';
+import { decimal, t } from './i18n';
 
 const CARD_GAP = 8;
 const CARD_WIDTH = 216;
@@ -25,7 +25,7 @@ export const MAX_ZONES = 8;
 const DEFAULTS = { min: 5, max: 30, step: 0.5 };
 
 function degrees(value: number | undefined): string {
-	return value === undefined ? '--' : `${(Math.round(value * 10) / 10).toString().replace('.', ',')}°`;
+	return value === undefined ? '--' : `${decimal((Math.round(value * 10) / 10).toString())}°`;
 }
 
 /**
