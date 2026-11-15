@@ -64,7 +64,7 @@ import PreviewFrame from './preview-frame';
 import Switch from './switch';
 import TextField from './text-field';
 import Empty from './empty';
-import PanelHeader from './panel-header';
+import PanelHeader, { PANEL_FONT, PANEL_NUMBER_FONT } from './panel-header';
 import { t } from '../../../src/lib/i18n';
 
 interface Props {
@@ -485,7 +485,28 @@ function DeparturesPreview(props: { page: DeparturesPage }): React.JSX.Element {
 }
 
 /**
- * The garbage page as on the panel (480 x 320) with sample data.
+ * Lines of a text that the panel wraps at word boundaries (xstr), with an estimated number of letters per line.
+ *
+ * @param text the text
+ * @param letters letters that fit into one line
+ * @param max lines that fit into the box
+ */
+function wrapped(text: string, letters: number, max: number): string[] {
+	const lines = text.split(' ').reduce<string[]>((all, word) => {
+		const last = all[all.length - 1];
+		if (last !== undefined && `${last} ${word}`.length <= letters) {
+			all[all.length - 1] = `${last} ${word}`;
+		} else {
+			all.push(word);
+		}
+		return all;
+	}, []);
+	return lines.slice(0, max);
+}
+
+/**
+ * The garbage page as on the panel (480 x 320) with sample data. Positions as in the HMI (ls~c, ls~r),
+ * moved 10 px to the right into design coordinates.
  *
  * @param props
  * @param props.page what the panel shows
@@ -494,17 +515,10 @@ function TrashPreview(props: { page: TrashPage }): React.JSX.Element {
 	const { page } = props;
 	const card = page.card;
 	const [lx, lw] = card ? LIST_WITH_CARD : LIST_FULL;
-	const titleLines = card
-		? card.title.split(' ').reduce<string[]>((lines, word) => {
-				const last = lines[lines.length - 1];
-				if (last !== undefined && `${last} ${word}`.length <= 9) {
-					lines[lines.length - 1] = `${last} ${word}`;
-				} else {
-					lines.push(word);
-				}
-				return lines;
-			}, [])
-		: [];
+	// title: Barlow 48 for short words, else Barlow 32, in a box of 168 x 96
+	const titleSize = card?.big ? 48 : 32;
+	const titleLines = card ? wrapped(card.title, card.big ? 7 : 10, card.big ? 2 : 3) : [];
+	const subLines = card ? wrapped(card.sub, 18, 2) : [];
 	return (
 		<svg
 			viewBox="0 0 480 320"
@@ -512,14 +526,14 @@ function TrashPreview(props: { page: TrashPage }): React.JSX.Element {
 			height={320}
 			role="img"
 			aria-label={t('Vorschau der Müllseite')}
-			style={{ background: C.bg, display: 'block', fontFamily: 'Manrope, sans-serif', userSelect: 'none' }}
+			style={{ background: C.bg, display: 'block', fontFamily: PANEL_FONT, userSelect: 'none' }}
 		>
 			<PanelHeader
 				title={page.title}
 				chip={page.date}
 			/>
 			{card && (
-				<g>
+				<g fill={INK_ON_COLOR}>
 					<rect
 						x={CARD_RECT[0]}
 						y={CARD_RECT[1]}
@@ -529,59 +543,54 @@ function TrashPreview(props: { page: TrashPage }): React.JSX.Element {
 						fill={rgb565ToHex(card.color)}
 					/>
 					<text
-						x={28}
-						y={94}
-						fontSize={17}
+						x={32}
+						y={88}
+						dominantBaseline="central"
+						fontSize={24}
 						fontWeight={800}
-						fill={INK_ON_COLOR}
-						letterSpacing={1.5}
+						style={{ fontFamily: PANEL_NUMBER_FONT }}
 					>
 						{card.top}
 					</text>
 					{titleLines.map((line, i) => (
 						<text
 							key={line}
-							x={28}
-							y={134 + i * 34}
-							fontSize={32}
+							x={32}
+							y={104 + i * titleSize + titleSize / 2}
+							dominantBaseline="central"
+							fontSize={titleSize}
 							fontWeight={800}
-							fill={INK_ON_COLOR}
+							style={{ fontFamily: PANEL_NUMBER_FONT }}
 						>
 							{line}
 						</text>
 					))}
-					<text
-						x={28}
-						y={204}
-						fontSize={13}
-						fontWeight={700}
-						fill={INK_ON_COLOR}
-					>
-						{card.sub.split(' · ')[0]}
-					</text>
-					<text
-						x={28}
-						y={222}
-						fontSize={13}
-						fontWeight={700}
-						fill={INK_ON_COLOR}
-					>
-						{card.sub.split(' · ')[1] ?? ''}
-					</text>
+					{subLines.map((line, i) => (
+						<text
+							key={line}
+							x={32}
+							y={204 + i * 18 + 9}
+							dominantBaseline="central"
+							fontSize={17}
+							fontWeight={700}
+						>
+							{line}
+						</text>
+					))}
 					{card.button && (
 						<g>
 							<rect
-								x={28}
+								x={32}
 								y={248}
-								width={172}
+								width={168}
 								height={44}
-								rx={12}
-								fill={INK_ON_COLOR}
+								rx={11}
 							/>
 							<text
-								x={114}
-								y={276}
-								fontSize={14}
+								x={116}
+								y={270}
+								dominantBaseline="central"
+								fontSize={22}
 								fontWeight={700}
 								fill={C.text}
 								textAnchor="middle"
@@ -613,8 +622,9 @@ function TrashPreview(props: { page: TrashPage }): React.JSX.Element {
 						/>
 						<text
 							x={lx + 20}
-							y={y + 22}
-							fontSize={16}
+							y={y + 17}
+							dominantBaseline="central"
+							fontSize={22}
 							fontWeight={700}
 							fill={C.text}
 						>
@@ -622,20 +632,23 @@ function TrashPreview(props: { page: TrashPage }): React.JSX.Element {
 						</text>
 						<text
 							x={lx + 20}
-							y={y + 43}
-							fontSize={12}
+							y={y + 40}
+							dominantBaseline="central"
+							fontSize={17}
 							fontWeight={700}
 							fill={C.muted}
 						>
 							{row.date}
 						</text>
 						<text
-							x={lx + lw - 12}
-							y={y + (card ? 34 : 38)}
-							fontSize={card ? 16 : 30}
+							x={lx + lw - 10}
+							y={y + 27}
+							dominantBaseline="central"
+							fontSize={32}
 							fontWeight={800}
 							fill={C.text}
 							textAnchor="end"
+							style={{ fontFamily: PANEL_NUMBER_FONT }}
 						>
 							{row.when}
 						</text>
@@ -645,11 +658,13 @@ function TrashPreview(props: { page: TrashPage }): React.JSX.Element {
 			{page.rows.length === 0 && !card && (
 				<text
 					x={240}
-					y={172}
-					fontSize={22}
-					fontWeight={700}
+					y={168}
+					dominantBaseline="central"
+					fontSize={32}
+					fontWeight={800}
 					fill={C.muted}
 					textAnchor="middle"
+					style={{ fontFamily: PANEL_NUMBER_FONT }}
 				>
 					{t('Keine Termine gefunden')}
 				</text>
