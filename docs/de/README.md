@@ -33,7 +33,9 @@ Panel eindeutig ist, z. B. `nspanel_flur`.
 
 Eine Instanz des Adapters anlegen. Unter **Verbindung** den Broker wählen:
 
-- **ioBroker-MQTT-Adapter:** dessen Instanz wählen (z. B. `mqtt.0`). Adresse, Port, Benutzer und Passwort kommen von dort.
+- **ioBroker-MQTT-Adapter:** dessen Instanz wählen (z. B. `mqtt.0`). Adresse, Port und Benutzer kommen von dort. Hat
+  die Instanz eine Anmeldung, hier zusätzlich ihr Passwort eintragen: ioBroker gibt das Passwort eines Adapters keinem
+  anderen heraus.
 - **Externer Broker:** URL (z. B. `mqtt://192.168.1.10:1883`), Benutzer und Passwort eintragen.
 
 Dann speichern. Die Checkliste dort zeigt, was noch fehlt.

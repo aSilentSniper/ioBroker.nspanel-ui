@@ -4,7 +4,8 @@
 // the next dates as rows on the right; without a card the rows use the full width.
 import type { Rect } from './floorplan';
 import type { TrashConfig } from './pages';
-import { clean, hexToRgb565 } from './protocol';
+import { fit, FONT, textWidth, type Font } from './draw';
+import { BACK_TAP_WIDTH, clean, hexToRgb565 } from './protocol';
 import type { StateValue, Write } from './roompage';
 import { t } from './i18n';
 
@@ -97,9 +98,9 @@ export function trashActionId(config: TrashConfig | undefined, action: TrashCard
  */
 export function whenText(days: number): string {
 	if (days <= 0) {
-		return 'heute';
+		return t('heute');
 	}
-	return days === 1 ? 'morgen' : t('in %s T', days);
+	return days === 1 ? t('morgen') : t('in %s T', days);
 }
 
 const pad = (n: number): string => String(n).padStart(2, '0');
@@ -251,7 +252,7 @@ export function trashIds(config: TrashConfig | undefined): string[] {
  * @param y screen y
  */
 export function trashTapAt(page: TrashPage, x: number, y: number): 'back' | 'done' | undefined {
-	if (x < 76 && y < 60) {
+	if (x < BACK_TAP_WIDTH && y < 60) {
 		return 'back';
 	}
 	const [bx, by, bw, bh] = CARD_BUTTON;
@@ -280,6 +281,28 @@ export function trashHeaderMessage(page: TrashPage): string {
 	return `rm~hdr~${clean(page.title)}~${clean(page.date)}`;
 }
 
+/** the name of a row as it fits beside "when": as wide as possible, smaller font before it gets shortened */
+export interface RowName {
+	text: string;
+	font: Font;
+	width: number;
+}
+
+/**
+ * Name of a row: up to the "when" text on the right, in the normal font, else the small one, else shortened.
+ *
+ * @param name name of the bin
+ * @param when "heute", "in 3 T" …
+ * @param width width of the row
+ */
+export function rowName(name: string, when: string, width: number): RowName {
+	// "when" is right-aligned in Barlow 32 within the last 118 px of the row (HMI ls~r)
+	const whenWidth = Math.min(108, textWidth(when, FONT.num32));
+	const available = width - 20 - 10 - whenWidth - 6;
+	const font = textWidth(name, FONT.text) <= available ? FONT.text : FONT.small;
+	return { text: fit(name, available, font), font, width: available };
+}
+
 /**
  * Messages that draw the card and the rows below the header.
  *
@@ -297,9 +320,11 @@ export function trashMessages(page: TrashPage): string[] {
 	const [x, w] = page.card ? LIST_WITH_CARD : LIST_FULL;
 	const big = page.card ? 0 : 1;
 	page.rows.forEach((row, i) => {
-		const when = row.completed ? 'erledigt' : row.when;
+		const when = row.completed ? t('erledigt') : row.when;
+		// name width and font since HMI 0.5.0; older ones ignore the last two fields
+		const name = rowName(row.name, when, w);
 		messages.push(
-			`ls~r~${x}~${ROW_TOP + i * ROW_STEP}~${w}~${row.color}~${clean(row.name)}~${clean(row.date)}~${clean(when)}~${big}`,
+			`ls~r~${x}~${ROW_TOP + i * ROW_STEP}~${w}~${row.color}~${clean(name.text)}~${clean(row.date)}~${clean(when)}~${big}~${name.width}~${name.font}`,
 		);
 	});
 	return messages;

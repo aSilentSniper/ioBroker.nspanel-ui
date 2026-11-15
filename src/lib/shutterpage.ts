@@ -2,7 +2,7 @@
 // Shutter page after the design: filter bar with commands for all, below 2 x 2 tiles with the single shutters.
 import type { ShuttersConfig } from './pages';
 import { FONT, lettersFor } from './draw';
-import { clean } from './protocol';
+import { clean, BACK_TAP_WIDTH } from './protocol';
 import type { StateValue } from './roompage';
 import { t } from './i18n';
 
@@ -20,7 +20,7 @@ const BAR_BUTTONS = { left: 297, step: 54, width: 48 };
 const TILE_BUTTONS = [114, 164];
 const TILE_BUTTON_WIDTH = 44;
 const HEADER_BOTTOM = 60;
-const BACK_WIDTH = 76;
+const BACK_WIDTH = BACK_TAP_WIDTH;
 const PAGER_LEFT = 334;
 
 /** shutters on one page of the panel */

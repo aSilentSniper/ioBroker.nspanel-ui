@@ -1,5 +1,5 @@
 import { expect } from 'chai';
-import { brokerFromInstance, brokerSource, describeInstance, instanceProblem } from './broker';
+import { brokerFromInstance, brokerSource, describeInstance, instanceProblem, needsPassword } from './broker';
 import { setLanguage } from './i18n';
 
 describe('broker', () => {
@@ -48,6 +48,12 @@ describe('broker', () => {
 				[],
 			),
 		).to.deep.equal({ url: 'mqtt://10.0.0.2:1883', user: 'x', password: 'y', selfSigned: false });
+	});
+
+	it('asks for the password only when the instance has a login', () => {
+		expect(needsPassword({ id: 'mqtt.0', user: 'test1234' })).to.equal(true);
+		expect(needsPassword({ id: 'mqtt.0', user: '' })).to.equal(false);
+		expect(needsPassword(undefined)).to.equal(false);
 	});
 
 	it('describes instances and their problems', () => {

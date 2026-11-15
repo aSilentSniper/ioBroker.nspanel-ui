@@ -247,7 +247,7 @@ export function departuresStatus(
 		return { status: t('keine Abfahrt'), attention: false };
 	}
 	return {
-		status: `${next.line} ${next.minutes === 0 ? 'jetzt' : next.when.includes(':') ? `um ${next.when}` : `in ${next.when}`}`,
+		status: `${next.line} ${next.minutes === 0 ? t('jetzt') : next.when.includes(':') ? t('um %s', next.when) : t('in %s', next.when)}`,
 		attention: false,
 	};
 }

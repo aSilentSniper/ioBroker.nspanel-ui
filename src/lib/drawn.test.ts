@@ -88,7 +88,8 @@ describe('drawing', () => {
 		expect(drawnTapAt(page, 70, 70)).to.deep.equal({ action: 'bar', ratio: 0.5 });
 		expect(drawnTapAt(page, 200, 70)).to.equal(undefined);
 		expect(isBackTap(30, 30)).to.equal(true);
-		expect(isBackTap(100, 30)).to.equal(false);
+		expect(isBackTap(100, 30)).to.equal(true);
+		expect(isBackTap(130, 30)).to.equal(false);
 	});
 
 	it('shortens and wraps text', () => {

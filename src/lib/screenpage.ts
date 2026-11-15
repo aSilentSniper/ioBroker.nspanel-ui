@@ -3,7 +3,7 @@
 import type { RoomTileConfig } from './floorplan';
 import type { PageConfig, SceneValue, ScreenConfig } from './pages';
 import { FONT, lettersFor } from './draw';
-import { clean } from './protocol';
+import { clean, BACK_TAP_WIDTH } from './protocol';
 import type { StateValue } from './roompage';
 import { t } from './i18n';
 
@@ -21,7 +21,7 @@ const SCENE_HEIGHT = 63;
 const LEFT = 20;
 const WIDTH = 440;
 const HEADER_BOTTOM = 60;
-const BACK_WIDTH = 76;
+const BACK_WIDTH = BACK_TAP_WIDTH;
 
 export const SCREEN_COMMANDS = ['up', 'stop', 'down'] as const;
 export type ScreenCommand = (typeof SCREEN_COMMANDS)[number] | 'scene';

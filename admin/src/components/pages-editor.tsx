@@ -28,7 +28,7 @@ import {
 	DEMO_WALLBOX_PAGE,
 } from '../../../src/lib/pages';
 import { pageNeedsPin } from '../../../src/lib/pinpage';
-import { rgb565ToHex } from '../../../src/lib/draw';
+import { FONT, rgb565ToHex } from '../../../src/lib/draw';
 import { symbolGlyph } from '../../../src/lib/symbols';
 import SymbolPicker from './symbol-picker';
 import { useConfirm } from './confirm';
@@ -45,6 +45,7 @@ import {
 	CARD_RECT,
 	LIST_FULL,
 	LIST_WITH_CARD,
+	rowName,
 	ROW_HEIGHT,
 	ROW_STEP,
 	ROW_TOP,
@@ -603,6 +604,8 @@ function TrashPreview(props: { page: TrashPage }): React.JSX.Element {
 			)}
 			{page.rows.map((row, i) => {
 				const y = ROW_TOP + i * ROW_STEP;
+				// same width, font and shortening as on the panel
+				const name = rowName(row.name, row.completed ? t('erledigt') : row.when, lw);
 				return (
 					<g key={row.name}>
 						<rect
@@ -624,11 +627,11 @@ function TrashPreview(props: { page: TrashPage }): React.JSX.Element {
 							x={lx + 20}
 							y={y + 17}
 							dominantBaseline="central"
-							fontSize={22}
+							fontSize={name.font === FONT.text ? 22 : 17}
 							fontWeight={700}
 							fill={C.text}
 						>
-							{row.name}
+							{name.text}
 						</text>
 						<text
 							x={lx + 20}
@@ -1300,6 +1303,13 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 								on: iconOf(page) === icon,
 								choose: () => patch({ icon, symbol: undefined }),
 							}))}
+							reset={{
+								name: 'standard',
+								label: t('Standard: %s', ICON_LABELS[iconOf({ ...page, icon: undefined })]),
+								node: t('Standard'),
+								on: !page.icon,
+								choose: () => patch({ icon: undefined, symbol: undefined }),
+							}}
 							onChange={name => patch({ symbol: name })}
 						/>
 						<Switch

@@ -16,6 +16,7 @@ import {
 	buttonGesture,
 	immediateButtonsCommand,
 	setupGuideUrl,
+	oneShotClear,
 	setupSteps,
 	stillConfirmed,
 	updateAction,
@@ -173,6 +174,11 @@ describe('device', () => {
 		expect(adapterStatus(true, false)).to.deep.equal({ text: 'Broker getrennt', tone: 'bad' });
 		expect(adapterStatus(true, true)).to.deep.equal({ text: 'Broker verbunden', tone: 'ok' });
 		expect(adapterStatus(null, null)).to.deep.equal({ text: 'Status unbekannt', tone: '' });
+	});
+
+	it('overwrites repeated commands with something harmless', () => {
+		expect(oneShotClear('cmnd/nsp/Buzzer')).to.equal('0');
+		expect(oneShotClear('cmnd/nsp/Restart')).to.equal('');
 	});
 
 	it('links the setup guide in the language of the admin', () => {

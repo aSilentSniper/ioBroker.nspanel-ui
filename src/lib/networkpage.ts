@@ -2,7 +2,7 @@
 // Network page after the design: online bar, download, upload, devices and a QR code for the guest network.
 import qrcode from 'qrcode-generator';
 import type { NetworkConfig } from './pages';
-import { clean } from './protocol';
+import { clean, BACK_TAP_WIDTH } from './protocol';
 import type { StateValue } from './roompage';
 import { t } from './i18n';
 
@@ -13,7 +13,7 @@ const GAP = 8;
 const TOP = 64;
 const CARD_WIDTH = 168;
 const HEADER_BOTTOM = 60;
-const BACK_WIDTH = 76;
+const BACK_WIDTH = BACK_TAP_WIDTH;
 /** the light field of the big code, and what the code may fill inside it */
 const QR_FIELD = 240;
 const QR_AREA = 216;

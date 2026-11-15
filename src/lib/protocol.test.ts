@@ -33,7 +33,9 @@ describe('protocol', () => {
 		expect(contrastRatio('#000000', '#FFFFFF')).to.be.closeTo(21, 0.01);
 		expect(contrastRatio('#FFFFFF', '#000000')).to.be.closeTo(21, 0.01);
 		// accents as text on the tile: violet is too weak, orange is fine
-		expect(contrastRatio('#8B5CF6', DEFAULT_THEME.tile)).to.be.below(MIN_TEXT_CONTRAST);
+		expect(contrastRatio('#6D28D9', DEFAULT_THEME.tile)).to.be.below(MIN_TEXT_CONTRAST);
+		// violet was tested on the panel: bold and well readable
+		expect(contrastRatio('#8B5CF6', DEFAULT_THEME.tile)).to.be.above(MIN_TEXT_CONTRAST);
 		expect(contrastRatio('#FF6B2C', DEFAULT_THEME.tile)).to.be.above(MIN_TEXT_CONTRAST);
 	});
 
@@ -61,6 +63,8 @@ describe('protocol', () => {
 
 	it('reads the start of a press', () => {
 		expect(parseEvent('dn~0')).to.deep.equal({ type: 'press' });
+		// HMI 0.5.0: with the place of the finger
+		expect(parseEvent('dn~p2~50~-32')).to.deep.equal({ type: 'press', page: 'p2', x: 50, y: -32 });
 	});
 
 	it('reads a damaged message the panel reports', () => {

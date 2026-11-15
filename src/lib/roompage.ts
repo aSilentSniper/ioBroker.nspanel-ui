@@ -10,7 +10,7 @@ import {
 	type TileType,
 } from './floorplan';
 import { FONT, type Theme } from './draw';
-import { clean } from './protocol';
+import { BACK_TAP_WIDTH, clean } from './protocol';
 import { symbolGlyph } from './symbols';
 import { decimal, t } from './i18n';
 
@@ -38,7 +38,7 @@ const BUTTON_Y = 80;
 /** a button hits from this far above it, so the area is at least 44 pixels high */
 const BUTTON_REACH = 16;
 /** touch area of the back arrow */
-const BACK: Rect = [0, 0, 76, 60];
+const BACK: Rect = [0, 0, BACK_TAP_WIDTH, 60];
 
 export const TILE_LABELS: Record<TileType, string> = {
 	get light(): string {

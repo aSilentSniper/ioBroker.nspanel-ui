@@ -1,3 +1,5 @@
+import { ALIGN, AREA, Canvas, FONT, lettersFor, wrap, type DrawnPage, type Theme } from './draw';
+import { BACK_TAP_WIDTH } from './protocol';
 import { t } from './i18n';
 /* eslint-disable jsdoc/require-jsdoc -- self-explanatory types */
 // PIN keypad after the design: asks before a protected page opens, three mistakes lock it for five minutes.
@@ -10,7 +12,7 @@ const ROW_STEP = 74;
 const KEY_WIDTH = 74;
 const KEY_HEIGHT = 68;
 const HEADER_BOTTOM = 60;
-const BACK_WIDTH = 76;
+const BACK_WIDTH = BACK_TAP_WIDTH;
 
 export const PIN_LENGTH = 4;
 export const PIN_TRIES = 3;
@@ -63,6 +65,27 @@ export function pinHint(lockedFor: number, triesLeft: number | undefined): strin
 		return t('Falsch, noch %s %s', triesLeft, triesLeft === 1 ? t('Versuch') : t('Versuche'));
 	}
 	return t('Sperre nach %s Fehlern', PIN_TRIES);
+}
+
+/**
+ * Instead of the keypad when no PIN is set: a hint that can be read from a distance, and where to set the PIN.
+ *
+ * @param theme colors of the panel
+ * @param title title of the page that asked
+ */
+export function pinMissingPage(theme: Theme, title: string): DrawnPage {
+	const canvas = new Canvas(theme);
+	canvas.box(AREA.left, AREA.top, AREA.width, AREA.bottom - AREA.top);
+	canvas.text(40, 96, 400, 48, t('KEINE PIN GESETZT'), { font: FONT.num32, align: ALIGN.center });
+	const lines = wrap(
+		t('Gesperrt, bis im Admin unter „Anzeige“ eine PIN gesetzt ist.'),
+		lettersFor(400, FONT.text),
+		3,
+	);
+	lines.forEach((line, i) =>
+		canvas.text(40, 168 + i * 32, 400, 30, line, { font: FONT.text, color: theme.muted, align: ALIGN.center }),
+	);
+	return canvas.build(title);
 }
 
 /**

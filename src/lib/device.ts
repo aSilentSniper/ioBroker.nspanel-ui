@@ -276,6 +276,16 @@ export function setupGuideUrl(): string {
 }
 
 /**
+ * What overwrites a command the broker would repeat after a reconnect. An empty command only asks Tasmota for
+ * the setting, except Buzzer: empty means one beep, 0 means quiet.
+ *
+ * @param topic command topic
+ */
+export function oneShotClear(topic: string): string {
+	return topic.endsWith('/Buzzer') ? '0' : '';
+}
+
+/**
  * Panels confirmed to be offline on purpose, without those that came online again: their confirmation ends.
  *
  * @param confirmed ids confirmed so far

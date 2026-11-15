@@ -1,6 +1,6 @@
 /* eslint-disable jsdoc/require-jsdoc -- self-explanatory types */
 // Service page after the design, without the tiles for brightness and screensaver: update, info, relays and restart.
-import { clean } from './protocol';
+import { clean, BACK_TAP_WIDTH } from './protocol';
 import { t } from './i18n';
 
 /** design coordinates inside the safe area x 20..460, y 64..304 */
@@ -11,7 +11,7 @@ const TOP = 64;
 const TILE_WIDTH = 216;
 const TILE_HEIGHT = 116;
 const HEADER_BOTTOM = 60;
-const BACK_WIDTH = 76;
+const BACK_WIDTH = BACK_TAP_WIDTH;
 const LOCK_LEFT = 334;
 
 const SLOT = { update: 0, info: 1, relays: 2, restart: 3 } as const;

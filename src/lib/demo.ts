@@ -20,7 +20,7 @@ export const DEMO_SHUTTERS: [string, string, string, number][] = [
 const DEMO_DEPARTURES: [string, string, string, number, number, string][] = [
 	['RE', 'RE 5', 'Hauptbahnhof', 3, 3, '2'],
 	['S', 'S 1', 'Flughafen', 11, 0, '4'],
-	['S', 'S 3', 'Nordstadt', 18, 0, '3'],
+	['STR', 'STR 4', 'Nordstadt', 18, 0, ''],
 	['RB', 'RB 12', 'Südring', 24, 0, ''],
 ];
 /** after this time the demo departures start over, so the board never runs empty */

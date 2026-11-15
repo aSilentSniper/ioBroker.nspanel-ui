@@ -1,7 +1,7 @@
 /* eslint-disable jsdoc/require-jsdoc -- self-explanatory types */
 // Music page after the design, without the cover: title, progress, transport, players and volume.
 import type { MusicConfig, MusicPlayerConfig } from './pages';
-import { clean } from './protocol';
+import { clean, BACK_TAP_WIDTH } from './protocol';
 import type { StateValue } from './roompage';
 import { t } from './i18n';
 
@@ -12,7 +12,7 @@ const CHIP = { top: 252, height: 44, step: 84, width: 78 };
 /** where the volume buttons hit: wider than the drawn 36 pixels, at least 44 for a finger */
 const VOLUME = { down: [352, 50], up: [410, 50] } as const;
 const HEADER_BOTTOM = 60;
-const BACK_WIDTH = 76;
+const BACK_WIDTH = BACK_TAP_WIDTH;
 const VOLUME_STEP = 5;
 /** chips in the bottom row: the players and ALLE */
 export const MAX_MUSIC_CHIPS = 4;

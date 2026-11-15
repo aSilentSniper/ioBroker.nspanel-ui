@@ -58,7 +58,8 @@ unique per panel, e.g. `nspanel_hall`.
 
 Create an instance of the adapter. Under **Connection** choose the broker:
 
-- **ioBroker MQTT adapter:** choose its instance (e.g. `mqtt.0`). Address, port, user and password come from there.
+- **ioBroker MQTT adapter:** choose its instance (e.g. `mqtt.0`). Address, port and user come from there. If the
+  instance asks for a login, enter its password here too: ioBroker never hands the password of one adapter to another.
 - **External broker:** enter the URL (e.g. `mqtt://192.168.1.10:1883`), user and password.
 
 Then save. The checklist on that page shows what is still missing.

@@ -579,21 +579,20 @@ describe('Panel night', () => {
 					pinSet: () => false,
 				});
 
-			it('keeps a protected page locked and says why, without counting mistakes', async () => {
+			it('keeps a protected page locked and says why in big letters, without a keypad', async () => {
 				const { panel, sent } = noPin();
 				await panel.showPage('service');
 				expect(panel.currentPage).to.equal('pin');
-				expect(sent.flat()).to.include('pn~s~0~Keine PIN gesetzt');
+				const first = sent.flat();
+				expect(first.some(message => message.includes('KEINE PIN GESETZT'))).to.equal(true);
+				expect(first.some(message => message.startsWith('pn~'))).to.equal(false);
+				const before = sent.length;
 				for (let i = 0; i < 4; i++) {
 					await type(panel, [...PIN_1234, OK]);
 				}
 				expect(panel.currentPage).to.equal('pin');
-				expect(
-					sent
-						.flat()
-						.filter(message => message.startsWith('pn~s~'))
-						.pop(),
-				).to.equal('pn~s~0~Keine PIN gesetzt');
+				// taps on the hint send nothing, no keypad dots over the hint
+				expect(sent.length).to.equal(before);
 			});
 
 			it('does not run a protected action', async () => {
@@ -602,7 +601,7 @@ describe('Panel night', () => {
 				await panel.askPin('SCHLOSS', () => {
 					ran = true;
 				});
-				expect(sent.flat()).to.include('pn~s~0~Keine PIN gesetzt');
+				expect(sent.flat().some(message => message.includes('KEINE PIN GESETZT'))).to.equal(true);
 				await type(panel, [...PIN_1234, OK]);
 				expect(ran).to.equal(false);
 			});
@@ -700,6 +699,25 @@ describe('Panel night', () => {
 			await panel.handleMqtt('tele/nspanel_dev/RESULT', result('dn~0'));
 			(panel as unknown as { pressedAt: number }).pressedAt = Date.now() - 1100;
 			await tap(panel, 50, 100);
+			expect(panel.shownPage).to.equal('');
+		});
+
+		it('acts after a second while the finger is still down, and not again when it is lifted (HMI 0.5.0)', async () => {
+			const { panel, sent } = setup({ longPressPage: 'service', getPage: () => service });
+			await panel.handleMqtt('tele/nspanel_dev/RESULT', result('dn~p2~50~-32'));
+			expect(panel.shownPage).to.equal('');
+			await new Promise(resolve => setTimeout(resolve, 1100));
+			expect(panel.shownPage).to.equal('service');
+			const before = sent.length;
+			await tap(panel, 50, -32);
+			expect(sent.length).to.equal(before);
+		});
+
+		it('does nothing before the second is over', async () => {
+			const { panel } = setup({ longPressPage: 'service', getPage: () => service });
+			await panel.handleMqtt('tele/nspanel_dev/RESULT', result('dn~p2~50~-32'));
+			await tap(panel, 50, -32);
+			await new Promise(resolve => setTimeout(resolve, 1100));
 			expect(panel.shownPage).to.equal('');
 		});
 	});

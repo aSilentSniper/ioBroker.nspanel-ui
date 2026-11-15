@@ -45,6 +45,7 @@ export default function BackupEditor(props: Props): React.JSX.Element {
 					summary,
 				),
 				ok: t('Importieren'),
+				safe: true,
 				run: () => {
 					props.onImport(Object.entries(settings));
 					setText('');

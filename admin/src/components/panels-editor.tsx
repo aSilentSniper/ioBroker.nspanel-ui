@@ -133,6 +133,7 @@ export default function PanelsEditor(props: PanelsEditorProps): React.JSX.Elemen
 								'Tasmota lädt die neue Version selbst von ota.tasmota.com und startet neu (1 bis 2 Minuten). Das Panel bitte nicht vom Strom trennen.',
 							),
 			ok: t('Aktualisieren'),
+			safe: true,
 			run: () => {
 				setMessage('');
 				void ask('update', { panel: selected.id, what }).then(answer =>

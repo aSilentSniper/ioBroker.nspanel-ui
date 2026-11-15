@@ -5,7 +5,14 @@
 import { join } from 'node:path';
 import * as utils from '@iobroker/adapter-core';
 import { connect, type MqttClient } from 'mqtt';
-import { brokerFromInstance, brokerSource, instanceProblem, type BrokerTarget, type MqttInstance } from './lib/broker';
+import {
+	brokerFromInstance,
+	brokerSource,
+	instanceProblem,
+	needsPassword,
+	type BrokerTarget,
+	type MqttInstance,
+} from './lib/broker';
 import { demoDepartures, DEMO_SHUTTERS, demoShutterStep, DEMO_STATES, demoValues, isDevServer } from './lib/demo';
 import { DEVICE_COUNT, latestTasmota, tasmotaUpgradeCommand, type UpdateKind } from './lib/device';
 import { PanelRuntime } from './lib/panel-runtime';
@@ -158,7 +165,8 @@ class NspanelUi extends utils.Adapter {
 					ssl: native.ssl === true,
 					url: native.url as string,
 					user: native.user as string,
-					pass: typeof native.pass === 'string' && native.pass ? this.decrypt(native.pass) : '',
+					// ioBroker keeps the password of another instance from us (protectedNative): our own copy
+					pass: this.config.mqttPassword,
 					host: object.common.host,
 					enabled: object.common.enabled,
 				}
@@ -167,6 +175,11 @@ class NspanelUi extends utils.Adapter {
 		if (problem || !instance) {
 			this.log.error(`MQTT adapter ${id}: ${problem}`);
 			return undefined;
+		}
+		if (needsPassword(instance) && !instance.pass) {
+			this.log.warn(
+				`MQTT adapter ${id} asks for a login (user "${instance.user}"): enter its password under Connection, ioBroker does not hand it to other adapters`,
+			);
 		}
 		const host = await this.getForeignObjectAsync(`system.host.${instance.host}`);
 		const addresses = ((host?.common as { address?: string[] } | undefined)?.address ?? []).map(String);

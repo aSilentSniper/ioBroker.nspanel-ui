@@ -19,7 +19,8 @@ export type PanelEvent =
 	| { type: 'nav'; direction: string }
 	| { type: 'wake' }
 	| { type: 'bad'; command: string }
-	| { type: 'press' }
+	/** finger down; since HMI 0.5.0 with the place, so a long press acts while the finger is still down */
+	| { type: 'press'; page?: string; x?: number; y?: number }
 	| { type: 'unknown'; text: string };
 
 export type ThemeRole = 'bg' | 'tile' | 'tileAlt' | 'text' | 'muted' | 'accent' | 'ok' | 'warn' | 'info';
@@ -91,8 +92,8 @@ export function onAccentColor(accent: string): string {
 	return luminance(accent) > 0.18 ? INK_ON_COLOR : DEFAULT_THEME.text;
 }
 
-/** contrast text needs on the panel (WCAG AA for normal text) */
-export const MIN_TEXT_CONTRAST = 4.5;
+/** contrast text needs on the panel: WCAG AA for large text, the notes on the panel are bold (Violett tested readable) */
+export const MIN_TEXT_CONTRAST = 3;
 
 /**
  * Relative luminance of a color (WCAG).
@@ -207,7 +208,11 @@ export function parseEvent(text: string): PanelEvent {
 		return { type: 'wake' };
 	}
 	if (fields[0] === 'dn') {
-		return { type: 'press' };
+		const x = Number(fields[2]);
+		const y = Number(fields[3]);
+		return fields.length >= 4 && Number.isInteger(x) && Number.isInteger(y)
+			? { type: 'press', page: fields[1], x, y }
+			: { type: 'press' };
 	}
 	if (fields[0] === 'bad') {
 		return { type: 'bad', command: fields[1] ?? '' };
@@ -261,3 +266,6 @@ export function nextBatch(messages: string[]): { batch: string[]; rest: string[]
 export function sendPayload(messages: string[]): string {
 	return JSON.stringify({ m: messages });
 }
+
+/** the back arrow reacts left of this x (design), wider than drawn: fingers land right of the arrow */
+export const BACK_TAP_WIDTH = 120;

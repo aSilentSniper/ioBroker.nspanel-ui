@@ -10,6 +10,8 @@ interface Props {
 	onChange: (name: string | undefined) => void;
 	/** fixed pictures offered before the symbols; with them there is no choice for no symbol */
 	pictures?: Picture[];
+	/** with pictures: back to the picture the page has by default, without an own picture or symbol */
+	reset?: Picture;
 }
 
 interface Picture {
@@ -27,7 +29,7 @@ interface Picture {
  * @param props current symbol and change handler
  */
 export default function SymbolPicker(props: Props): React.JSX.Element {
-	const { label, value, none, onChange, pictures } = props;
+	const { label, value, none, onChange, pictures, reset } = props;
 	const picture = value ? undefined : pictures?.find(entry => entry.on);
 	const [open, setOpen] = useState(false);
 	const [search, setSearch] = useState('');
@@ -61,6 +63,20 @@ export default function SymbolPicker(props: Props): React.JSX.Element {
 						<>
 							<small>{t('Bilder des Panel-Menüs')}</small>
 							<div className="ns-symbol-grid">
+								{reset && (
+									<button
+										type="button"
+										title={reset.label}
+										aria-label={reset.label}
+										className={`ns-symbol-reset${reset.on && !value ? ' on' : ''}`}
+										onClick={() => {
+											reset.choose();
+											setOpen(false);
+										}}
+									>
+										{reset.node}
+									</button>
+								)}
 								{pictures.map(entry => (
 									<button
 										key={entry.name}

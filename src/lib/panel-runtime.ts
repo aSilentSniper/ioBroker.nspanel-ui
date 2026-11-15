@@ -21,6 +21,7 @@ import {
 	relayCommand,
 	statusRequests,
 	type PanelStatus,
+	oneShotClear,
 } from './device';
 import { parseRooms, PLAIN_ROOMS, type RoomConfig, type RoomTileConfig, type RoomView } from './floorplan';
 import { isNight } from './night';
@@ -384,7 +385,7 @@ export class PanelRuntime {
 	 */
 	public async sendOnce(topic: string, payload: string): Promise<void> {
 		await this.host.publish(topic, payload);
-		this.adapter.setTimeout(() => void this.host.publish(topic, ''), ONE_SHOT_CLEAR_MS);
+		this.adapter.setTimeout(() => void this.host.publish(topic, oneShotClear(topic)), ONE_SHOT_CLEAR_MS);
 	}
 
 	/** The MQTT connection came up. */
@@ -413,6 +414,8 @@ export class PanelRuntime {
 		await this.requestStatus();
 		// the buzzer of the panel needs a frequency; Tasmota keeps this, sending it again changes nothing
 		await this.sendOnce(`cmnd/${this.entry.topic}/SetOption111`, '1');
+		// an empty Buzzer left in the broker by older versions beeps after every reconnect; 0 is quiet
+		await this.host.publish(`cmnd/${this.entry.topic}/Buzzer`, oneShotClear(`cmnd/${this.entry.topic}/Buzzer`));
 		// buttons at once or with multi-press; Tasmota keeps it, so it is set on every start
 		const immediate = immediateButtonsCommand(this.entry.topic, this.entry.buttonsImmediate);
 		await this.sendOnce(immediate.topic, immediate.payload);

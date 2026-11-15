@@ -10,6 +10,7 @@ import {
 	sendPayload,
 	themeMessage,
 	timeMessage,
+	BACK_TAP_WIDTH,
 } from './protocol';
 import { drawnHeaderMessage, drawnTapAt, FONT, isBackTap, themeOf, type DrawnPage, type DrawnTap } from './draw';
 import {
@@ -29,6 +30,7 @@ import {
 	PIN_LOCK_MS,
 	PIN_MISSING,
 	pinMessages,
+	pinMissingPage,
 	pinStateMessage,
 	pinTapAt,
 	PIN_TRIES,
@@ -267,6 +269,10 @@ export class Panel {
 	private pinLockedUntil = 0;
 	/** when the finger went down, for the long press */
 	private pressedAt = 0;
+	/** waits for a long press while the finger is down (HMI 0.5.0) */
+	private pressTimer: ReturnType<typeof setTimeout> | undefined;
+	/** the long press acted already, the lifted finger does nothing more */
+	private longDone = false;
 	/** the network page shows its big QR code */
 	private networkQr = false;
 	/** player of the music page, behind the last one all of them */
@@ -410,6 +416,20 @@ export class Panel {
 				break;
 			case 'press':
 				this.pressedAt = Date.now();
+				this.longDone = false;
+				if (this.pressTimer) {
+					clearTimeout(this.pressTimer);
+					this.pressTimer = undefined;
+				}
+				// HMI 0.5.0 says where the finger is: a long press acts after a second, not only when it is lifted
+				if (event.x !== undefined && event.y !== undefined && event.page && this.longPressCounts()) {
+					const touch = { type: 'xy' as const, page: event.page, x: event.x, y: event.y };
+					this.pressTimer = setTimeout(() => {
+						this.pressTimer = undefined;
+						this.longDone = true;
+						void this.handleTouch(touch, true);
+					}, LONG_PRESS_MS);
+				}
 				break;
 			case 'bad':
 				// the driver asks for the model with "connect"; the display does not know that one, it is no damage
@@ -428,33 +448,17 @@ export class Panel {
 				}
 				break;
 			case 'xy': {
-				const long = this.heldLong();
-				if (this.sleeping) {
-					// night without wake time: the panel stays dark
+				if (this.pressTimer) {
+					clearTimeout(this.pressTimer);
+					this.pressTimer = undefined;
+				}
+				if (this.longDone) {
+					// the long press already acted while the finger was down
+					this.longDone = false;
+					this.pressedAt = 0;
 					break;
 				}
-				if (this.page === 'saver') {
-					// any touch ends the screensaver (the same full-screen hotspot sends it)
-					this.openStart();
-					await this.sendPage();
-				} else if (this.page === 'pin' && event.page === ROOM_PAGE_ID) {
-					await this.handlePinTap(event.x + PLAN_LEFT, event.y + PLAN_TOP);
-				} else if (this.page === 'detail' && event.page === ROOM_PAGE_ID) {
-					await this.handleDetailTap(event.x + PLAN_LEFT, event.y + PLAN_TOP);
-				} else if (this.page === 'plan' && event.page === PLAN_PAGE_ID) {
-					if (long && this.isTitleOfPlan(event.x + PLAN_LEFT, event.y)) {
-						this.enterPage(this.options.longPressPage ?? '', 'plan');
-						await this.sendPage();
-						break;
-					}
-					await this.handlePlanTap(event.x + PLAN_LEFT - PLAN_ORIGIN, event.y);
-				} else if (this.page === 'room' && event.page === ROOM_PAGE_ID) {
-					await this.handleRoomTap(event.x + PLAN_LEFT, event.y + PLAN_TOP, long);
-				} else if (this.page === 'menu' && event.page === ROOM_PAGE_ID) {
-					await this.handleMenuTap(event.x + PLAN_LEFT, event.y + PLAN_TOP);
-				} else if (this.page === 'page' && event.page === ROOM_PAGE_ID) {
-					await this.handleOwnPageTap(event.x + PLAN_LEFT, event.y + PLAN_TOP, long);
-				}
+				await this.handleTouch(event, this.heldLong());
 				break;
 			}
 			case 'nav':
@@ -597,7 +601,11 @@ export class Panel {
 			await this.sendPage();
 			return;
 		}
-		if (this.options.pinSet?.() === false || Date.now() < this.pinLockedUntil) {
+		if (this.options.pinSet?.() === false) {
+			// the hint page instead of the keypad: only the back arrow does something
+			return;
+		}
+		if (Date.now() < this.pinLockedUntil) {
 			await this.send([pinStateMessage(this.pinView())]);
 			return;
 		}
@@ -967,14 +975,14 @@ export class Panel {
 			return;
 		}
 		if (view.kind === 'departures') {
-			if (x < 76 && y < 60) {
+			if (x < BACK_TAP_WIDTH && y < 60) {
 				await this.goBack();
 			}
 			return;
 		}
 		if (view.kind === 'boxes') {
 			const button = view.page.button;
-			if (x < 76 && y < 60) {
+			if (x < BACK_TAP_WIDTH && y < 60) {
 				await this.goBack();
 			} else if (
 				button &&
@@ -993,6 +1001,46 @@ export class Panel {
 		} else if (tap === 'done') {
 			this.options.onPageAction?.(this.ownPage, { kind: 'done' });
 		}
+	}
+
+	/**
+	 * A touch, short or long.
+	 *
+	 * @param event where the finger was
+	 * @param long the finger stayed down for a second
+	 */
+	private async handleTouch(event: { type: 'xy'; page: string; x: number; y: number }, long: boolean): Promise<void> {
+		if (this.sleeping) {
+			// night without wake time: the panel stays dark
+			return;
+		}
+		if (this.page === 'saver') {
+			// any touch ends the screensaver (the same full-screen hotspot sends it)
+			this.openStart();
+			await this.sendPage();
+		} else if (this.page === 'pin' && event.page === ROOM_PAGE_ID) {
+			await this.handlePinTap(event.x + PLAN_LEFT, event.y + PLAN_TOP);
+		} else if (this.page === 'detail' && event.page === ROOM_PAGE_ID) {
+			await this.handleDetailTap(event.x + PLAN_LEFT, event.y + PLAN_TOP);
+		} else if (this.page === 'plan' && event.page === PLAN_PAGE_ID) {
+			if (long && this.isTitleOfPlan(event.x + PLAN_LEFT, event.y)) {
+				this.enterPage(this.options.longPressPage ?? '', 'plan');
+				await this.sendPage();
+				return;
+			}
+			await this.handlePlanTap(event.x + PLAN_LEFT - PLAN_ORIGIN, event.y);
+		} else if (this.page === 'room' && event.page === ROOM_PAGE_ID) {
+			await this.handleRoomTap(event.x + PLAN_LEFT, event.y + PLAN_TOP, long);
+		} else if (this.page === 'menu' && event.page === ROOM_PAGE_ID) {
+			await this.handleMenuTap(event.x + PLAN_LEFT, event.y + PLAN_TOP);
+		} else if (this.page === 'page' && event.page === ROOM_PAGE_ID) {
+			await this.handleOwnPageTap(event.x + PLAN_LEFT, event.y + PLAN_TOP, long);
+		}
+	}
+
+	/** Pages where a long press does something of its own: the plan title, tiles, shutters. */
+	private longPressCounts(): boolean {
+		return this.page === 'plan' || this.page === 'room' || this.page === 'page';
 	}
 
 	/** Did the finger stay down for a while? Every lifted finger asks once. */
@@ -1087,6 +1135,19 @@ export class Panel {
 		if (this.page === 'pin') {
 			const pinTitle =
 				this.pin?.action?.title ?? this.options.getPage?.(this.pin?.target ?? '')?.page.title ?? '';
+			if (this.options.pinSet?.() === false) {
+				// no keypad that cannot work: a hint that can be read from a distance
+				const page = pinMissingPage(themeOf(this.options.accent), pinTitle);
+				await this.send([
+					themeMessage(this.options.accent),
+					dimMessage(this.options.dimActive ?? 100),
+					timeMessage(new Date()),
+					pageMessage('fp', page.title, '', ROOM_PAGE_ID),
+					drawnHeaderMessage(page),
+					...page.groups.flat(),
+				]);
+				return;
+			}
 			await this.send([
 				themeMessage(this.options.accent),
 				dimMessage(this.options.dimActive ?? 100),

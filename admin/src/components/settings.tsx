@@ -54,7 +54,13 @@ import NumberField from './number-field';
 import Switch from './switch';
 import PasswordField from './password-field';
 import { decimal, t } from '../../../src/lib/i18n';
-import { brokerSource, describeInstance, instanceProblem, type MqttInstance } from '../../../src/lib/broker';
+import {
+	brokerSource,
+	describeInstance,
+	instanceProblem,
+	needsPassword,
+	type MqttInstance,
+} from '../../../src/lib/broker';
 
 interface WeatherDay {
 	iconId: string;
@@ -325,6 +331,7 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 						type: object.native.type,
 						port: object.native.port,
 						url: object.native.url,
+						user: object.native.user,
 						enabled: (object.common as { enabled?: boolean }).enabled,
 					})),
 				),
@@ -696,6 +703,19 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 							</small>
 						)}
 					</label>
+					{needsPassword(chosenInstance) && (
+						<PasswordField
+							label={t('Passwort für Benutzer „%s“', chosenInstance?.user ?? '')}
+							value={native.mqttPassword ?? ''}
+							onChange={value => onChange('mqttPassword', value)}
+						>
+							<small>
+								{t(
+									'Dasselbe wie im MQTT-Adapter. ioBroker gibt das Passwort eines anderen Adapters nicht heraus, deshalb steht es hier noch einmal.',
+								)}
+							</small>
+						</PasswordField>
+					)}
 				</div>
 			) : (
 				<div className="ns-fields">
@@ -904,7 +924,7 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 						{t('⚠ Als Schrift auf den Kacheln schwer lesbar (')}
 						{decimal(accentContrast.toFixed(1))}
 						{t(
-							':1, empfohlen ab 4,5:1). Das betrifft Hinweise wie „Fällt aus“ oder Verspätungen. Eine hellere Farbe ist am Panel besser zu lesen.',
+							':1, empfohlen ab 3:1). Das betrifft Hinweise wie „Fällt aus“ oder Verspätungen. Eine hellere Farbe ist am Panel besser zu lesen.',
 						)}
 					</p>
 				)}

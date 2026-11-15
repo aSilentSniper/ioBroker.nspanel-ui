@@ -565,7 +565,20 @@ export const EN: Record<string, string> = {
 	Verbergen: 'Hide',
 	'Falsch, noch %s %s': 'Wrong, %s %s left',
 	'Gesperrt: noch %s Min.': 'Locked: %s min. left',
-	'Sperre nach %s Fehlern': 'Locked after %s errors',
+	'KEINE PIN GESETZT': 'NO PIN SET',
+	'in %s': 'in %s',
+	'um %s': 'at %s',
+	jetzt: 'now',
+	erledigt: 'done',
+	morgen: 'tomorrow',
+	heute: 'today',
+	'Passwort für Benutzer „%s“': 'Password for user “%s”',
+	'Dasselbe wie im MQTT-Adapter. ioBroker gibt das Passwort eines anderen Adapters nicht heraus, deshalb steht es hier noch einmal.':
+		'The same as in the MQTT adapter. ioBroker never hands out the password of another adapter, so it is entered here again.',
+	'Standard: %s': 'Default: %s',
+	'Gesperrt, bis im Admin unter „Anzeige“ eine PIN gesetzt ist.':
+		'Locked until a PIN is set in the admin under “Display”.',
+	'Sperre nach %s Fehlern': 'Locks after %s wrong tries',
 	Versuch: 'try',
 	Versuche: 'tries',
 	'Anzeige oben rechts: Verbunden oder Kein Auto': 'Top right: connected or no car',
@@ -785,8 +798,8 @@ export const EN: Record<string, string> = {
 	': fehlt': ': missing',
 	': gewollt offline': ': offline on purpose',
 	': offen': ': open',
-	':1, empfohlen ab 4,5:1). Das betrifft Hinweise wie „Fällt aus“ oder Verspätungen. Eine hellere Farbe ist am Panel besser zu lesen.':
-		':1, recommended from 4.5:1). This affects notes like “Cancelled” or delays. A lighter color is easier to read on the panel.',
+	':1, empfohlen ab 3:1). Das betrifft Hinweise wie „Fällt aus“ oder Verspätungen. Eine hellere Farbe ist am Panel besser zu lesen.':
+		':1, recommended from 3:1). This affects notes like “Cancelled” or delays. A lighter color is easier to read on the panel.',
 	'Adresse des ioBroker-Servers': 'Address of the ioBroker server',
 	'Aktive Kacheln und Markierungen. Text und Symbole darauf wechseln automatisch zwischen hell und dunkel. Die Boot-Animation bleibt orange, bis der Adapter sich zum ersten Mal meldet.':
 		'Active tiles and highlights. Text and symbols on them switch between light and dark by themselves. The boot animation stays orange until the adapter reports for the first time.',

@@ -16,7 +16,8 @@ export interface MqttInstance {
 	/** broker address of a client */
 	url?: string;
 	user?: string;
-	/** encrypted in the instance; the adapter decrypts it before it connects */
+	/** the password of the instance: ioBroker never hands it to another adapter (protectedNative), so this
+	 * adapter keeps its own copy in its settings */
 	pass?: string;
 	/** host the instance runs on */
 	host?: string;
@@ -73,6 +74,15 @@ export function brokerFromInstance(instance: MqttInstance, sameHost: boolean, ho
 		password: instance.pass ?? '',
 		selfSigned: ssl,
 	};
+}
+
+/**
+ * The instance asks for a login: then the password has to be entered in this adapter too.
+ *
+ * @param instance settings of the instance
+ */
+export function needsPassword(instance: MqttInstance | undefined): boolean {
+	return !!instance?.user?.trim();
 }
 
 /**
