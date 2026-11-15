@@ -880,7 +880,10 @@ html {
 	color: var(--text);
 	font: inherit;
 	text-align: left;
-	cursor: default;
+	cursor: pointer;
+}
+.ns .ns-panel-row:hover {
+	border-color: var(--accent);
 }
 .ns .ns-panel-row.on {
 	border-color: var(--accent);

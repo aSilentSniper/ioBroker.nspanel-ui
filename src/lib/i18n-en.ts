@@ -511,8 +511,8 @@ export const EN: Record<string, string> = {
 	Anzeige: 'Display',
 	Grundriss: 'Floor plan',
 	' (aktuell)': ' (current)',
-	' Welches Panel du bearbeitest, wählst du oben im Kopf. Ob ein Bereich eigene Einstellungen hat, stellst du im Bereich selbst ein.':
-		' You choose the panel you edit at the top. Whether an area has its own settings is set in the area itself.',
+	' Klick auf ein Panel, um es zu bearbeiten (oder oben im Kopf). Ob ein Bereich eigene Einstellungen hat, stellst du im Bereich selbst ein.':
+		' Click a panel to edit it (or choose it at the top). Whether an area has its own settings is set in the area itself.',
 	'%s von „%s“ aktualisieren?': 'Update %s of “%s”?',
 	'(Wert single, double, triple oder long) und': '(value single, double, triple or long) and',
 	'(schaltbar). Wer will, koppelt hier eine Taste an ein Relais und/oder einen beliebigen Datenpunkt. Die Taste und die Geste (kurz, doppelt, lang) gelten für beides.':

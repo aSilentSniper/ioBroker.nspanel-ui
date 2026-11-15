@@ -206,15 +206,17 @@ export default function PanelsEditor(props: PanelsEditorProps): React.JSX.Elemen
 					{t('Alle Panels dieser Instanz teilen sich die MQTT-Verbindung.')}
 					{panels.length > 1 &&
 						t(
-							' Welches Panel du bearbeitest, wählst du oben im Kopf. Ob ein Bereich eigene Einstellungen hat, stellst du im Bereich selbst ein.',
+							' Klick auf ein Panel, um es zu bearbeiten (oder oben im Kopf). Ob ein Bereich eigene Einstellungen hat, stellst du im Bereich selbst ein.',
 						)}
 				</p>
 				<div className="ns-panels">
 					{panels.map(panel => (
-						<div
+						<button
+							type="button"
 							key={panel.id}
 							className={`ns-panel-row${panel.id === selected.id ? ' on' : ''}`}
 							aria-current={panel.id === selected.id ? 'true' : undefined}
+							onClick={() => props.onSelect(panel.id)}
 						>
 							<span className={`ns-dot${status[panel.id]?.online ? ' ok' : ''}`} />
 							<b>{panel.name || panel.id}</b>
@@ -228,7 +230,7 @@ export default function PanelsEditor(props: PanelsEditorProps): React.JSX.Elemen
 										: online(status[panel.id])}
 								</small>
 							)}
-						</div>
+						</button>
 					))}
 				</div>
 				<div className="ns-actions">
