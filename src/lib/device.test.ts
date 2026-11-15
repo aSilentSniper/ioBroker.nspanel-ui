@@ -177,9 +177,9 @@ describe('device', () => {
 
 	it('links the setup guide in the language of the admin', () => {
 		setLanguage('de');
-		expect(setupGuideUrl()).to.match(/#einrichtung-deutsch$/);
+		expect(setupGuideUrl()).to.match(/\/docs\/de\/README\.md#einrichtung$/);
 		setLanguage('en');
-		expect(setupGuideUrl()).to.match(/#setup-english$/);
+		expect(setupGuideUrl()).to.match(/ioBroker\.nspanel-ui#setup$/);
 		setLanguage('de');
 	});
 

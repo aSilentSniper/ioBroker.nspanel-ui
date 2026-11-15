@@ -269,10 +269,10 @@ export function setupSteps(
 	);
 }
 
-/** the setup guide in the README, in the language of the admin */
+/** the setup guide in the language of the admin: the README in English, docs/de in German */
 export function setupGuideUrl(): string {
 	const readme = 'https://github.com/aSilentSniper/ioBroker.nspanel-ui';
-	return language() === 'de' ? `${readme}#einrichtung-deutsch` : `${readme}#setup-english`;
+	return language() === 'de' ? `${readme}/blob/main/docs/de/README.md#einrichtung` : `${readme}#setup`;
 }
 
 /**
