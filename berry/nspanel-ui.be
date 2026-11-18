@@ -20,7 +20,7 @@ import mqtt
 
 class NspUi
   # --- Einstellungen -------------------------------------------------
-  static VER = "0.1.3"
+  static VER = "0.1.4"
   static PIN_RX = 17        # ESP32-RX  <- Display-TX   (NSPanel EU)
   static PIN_TX = 16        # ESP32-TX  -> Display-RX
   static BAUD = 115200
@@ -53,6 +53,7 @@ class NspUi
 
     # Tasten und Relais getrennt: eine Taste schaltet kein Relais von allein, sie meldet nur ihre Aktion per MQTT
     tasmota.cmd("SetOption73 1")
+    self.fix_temp()
     tasmota.add_driver(self)
     # MQTT-Verbindung weg: das Display zeigt sofort die Warteseite (nicht erst nach der Zeitueberwachung)
     tasmota.add_rule("MQTT#Disconnected", def () self.queue = [] self.inflight = 0 if self.flash_mode == 0 self.tx("offline") end end)
@@ -68,6 +69,29 @@ class NspUi
     tasmota.set_timer(4000, def () self.send_offline() end)
     tasmota.set_timer(3000, def () self.probe() end)
     log("NSP: Treiber " + self.VER + " gestartet", 2)
+  end
+
+  # --- Temperaturfuehler -----------------------------------------------
+  # NTC am ADC des NSPanel: ohne diese Kennwerte meldet Tasmota Unsinn (z. B. 4 Grad am Schreibtisch).
+  # Nur bei einem Temperatur-ADC (Typ 2) und nur, wenn die Werte abweichen: einmal gesetzt, bleibt es so.
+  def fix_temp()
+    var r = tasmota.cmd("AdcParam1")
+    if !isinstance(r, map)
+      return
+    end
+    var p = nil
+    for k: r.keys()
+      if string.find(k, "AdcParam") == 0
+        p = r[k]
+      end
+    end
+    if !isinstance(p, list) || size(p) < 4 || p[0] != 2
+      return
+    end
+    if p[1] != 11200 || p[2] != 10000 || p[3] != 3950
+      log("NSP: Temperaturfuehler: AdcParam1 2,11200,10000,3950", 2)
+      tasmota.cmd("AdcParam1 2,11200,10000,3950")
+    end
   end
 
   # --- MQTT-Topic ------------------------------------------------------
