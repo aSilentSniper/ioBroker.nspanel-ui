@@ -383,7 +383,9 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 		})),
 		brokerFrom,
 	);
-	const setupMissing = steps.some(step => step.state === 'bad');
+	// a stopped adapter is no missing setup: the header says so, broker and panels are simply unknown
+	const stopped = running === false;
+	const setupMissing = !stopped && steps.some(step => step.state === 'bad');
 	// first start or something is missing: open on "Verbindung" with the checklist, once
 	const startChosen = useRef(false);
 	useEffect(() => {
@@ -558,6 +560,14 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 			<p className="ns-hint">
 				{t('Der MQTT-Broker, über den Adapter und Panels (Tasmota) miteinander sprechen.')}
 			</p>
+			{stopped && (
+				<div className="ns-setup">
+					<h3 className="ns-title">{t('Adapter läuft nicht')}</h3>
+					<p className="ns-hint">
+						{t('Die Instanz unter „Instanzen“ starten. Bis dahin sind Broker und Panels unbekannt.')}
+					</p>
+				</div>
+			)}
 			{setupMissing && (
 				<div className="ns-setup">
 					<h3 className="ns-title">{t('Einrichtung: Das fehlt noch')}</h3>

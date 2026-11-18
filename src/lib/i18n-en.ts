@@ -1023,6 +1023,8 @@ export const EN: Record<string, string> = {
 	offline: 'offline',
 	'%s bis %s': '%s to %s',
 	'Touch messen': 'Measure touch',
+	'Die Instanz unter „Instanzen“ starten. Bis dahin sind Broker und Panels unbekannt.':
+		'Start the instance under “Instances”. Until then, broker and panels are unknown.',
 	'Mitte des Kreuzes antippen': 'Tap the centre of the cross',
 	'Ausgleich unter Panels eintragen': 'Enter the correction under Panels',
 	'Streuung ±%s px': 'Spread ±%s px',
