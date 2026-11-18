@@ -18,7 +18,7 @@ import EditorHeader from './editor-header';
 import IdField from './id-field';
 import NumberField from './number-field';
 import TextField from './text-field';
-import PanelHeader from './panel-header';
+import PanelHeader, { PANEL_NUMBER_FONT } from './panel-header';
 import { t } from '../../../src/lib/i18n';
 
 interface Props {
@@ -308,10 +308,12 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 														{symbolGlyph(view.icon)}
 													</text>
 												)}
+												{/* like the panel: Barlow 48 in a box from y + 32, or 32 from y + 42 */}
 												<text
 													x={x + 12}
-													y={y + (view.buttons > 0 ? 70 : 66)}
-													fontSize={isBigValue(view) ? 38 : 26}
+													y={y + (isBigValue(view) ? 70 : 68)}
+													style={{ fontFamily: PANEL_NUMBER_FONT }}
+													fontSize={isBigValue(view) ? 48 : 32}
 													fontWeight={800}
 													fill={roleColor}
 												>
