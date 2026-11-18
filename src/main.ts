@@ -368,6 +368,13 @@ class NspanelUi extends utils.Adapter {
 				driver: this.updates?.shippedDriver ?? '',
 				tasmota: this.tasmotaLatest,
 			});
+		} else if (message.command === 'touchTest') {
+			const { panel } = message.message as { panel: string };
+			const runtime = this.runtimes.find(entry => entry.entry.id === panel);
+			if (runtime) {
+				await runtime.startTouchTest();
+			}
+			reply(runtime ? { ok: true } : { error: 'Panel läuft nicht' });
 		} else if (message.command === 'update') {
 			const { panel, what } = message.message as { panel: string; what: UpdateKind };
 			try {

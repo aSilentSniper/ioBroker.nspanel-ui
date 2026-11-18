@@ -59,6 +59,7 @@ import {
 } from './shutterpage';
 import { trashHeaderMessage, trashMessages, trashTapAt, type TrashPage } from './trashpage';
 import { weatherMessages, type WeatherView } from './weather';
+import { TOUCH_DETAIL, TOUCH_TARGETS, touchResult, touchTestPage, type TouchPoint } from './touchtest';
 import { t } from './i18n';
 
 export const PLAN_PAGE_ID = 'p2';
@@ -181,6 +182,8 @@ export interface PanelOptions {
 	longPressPage?: string;
 	/** the panel said hello: versions of its display software */
 	onHello?: (tftVersion: string, model: string) => void;
+	/** added to every tap, in design pixels: the touch of some panels sits a little off */
+	touchShift?: { x: number; y: number };
 	log?: {
 		debug(msg: string): void;
 		warn(msg: string): void;
@@ -287,6 +290,8 @@ export class Panel {
 	private detail = '';
 	/** where a detail page goes back to */
 	private detailFrom: Snapshot | undefined;
+	/** taps of the touch measurement so far */
+	private touchTaps: TouchPoint[] = [];
 
 	/** @param options connections to the outside world */
 	public constructor(options: PanelOptions) {
@@ -690,7 +695,7 @@ export class Panel {
 	 * @param key which detail
 	 */
 	public async showDetail(key: string): Promise<void> {
-		if (!this.options.getDetail?.(key) || (this.page === 'detail' && this.detail === key)) {
+		if (!this.detailPage(key) || (this.page === 'detail' && this.detail === key)) {
 			return;
 		}
 		if (this.page !== 'detail') {
@@ -724,10 +729,52 @@ export class Panel {
 
 	/** Redraws what changed on the detail page. */
 	public async sendDetail(): Promise<void> {
-		const page = this.page === 'detail' ? this.options.getDetail?.(this.detail) : undefined;
+		const page = this.page === 'detail' ? this.detailPage(this.detail) : undefined;
 		if (page) {
 			await this.sendDrawn(`detail:${this.detail}`, page);
 		}
+	}
+
+	/**
+	 * Content of a detail page; the touch measurement belongs to the panel itself.
+	 *
+	 * @param key which detail
+	 */
+	private detailPage(key: string): DrawnPage | undefined {
+		return key === TOUCH_DETAIL
+			? touchTestPage(themeOf(this.options.accent), this.touchTaps)
+			: this.options.getDetail?.(key);
+	}
+
+	/** Shows five crosses one after the other and then how far the taps were off. */
+	public async startTouchTest(): Promise<void> {
+		this.touchTaps = [];
+		if (this.page === 'detail' && this.detail === TOUCH_DETAIL) {
+			await this.sendPage();
+			return;
+		}
+		await this.showDetail(TOUCH_DETAIL);
+	}
+
+	/**
+	 * A tap on the touch measurement, without correction.
+	 *
+	 * @param x design x
+	 * @param y design y
+	 */
+	private async touchTestTap(x: number, y: number): Promise<void> {
+		if (this.touchTaps.length < TOUCH_TARGETS.length) {
+			this.touchTaps.push({ x, y });
+			const result = this.touchTaps.length === TOUCH_TARGETS.length ? touchResult(this.touchTaps) : undefined;
+			if (result) {
+				this.options.log?.debug(
+					`Touch measured: taps ${JSON.stringify(this.touchTaps)}, off by x ${result.dx} y ${result.dy}, spread ${result.spread}`,
+				);
+			}
+		} else if (drawnTapAt(this.detailPage(TOUCH_DETAIL)!, x, y)?.action === 'again') {
+			this.touchTaps = [];
+		}
+		await this.sendDetail();
 	}
 
 	/**
@@ -737,6 +784,14 @@ export class Panel {
 	 * @param y screen y
 	 */
 	private async handleDetailTap(x: number, y: number): Promise<void> {
+		if (this.detail === TOUCH_DETAIL) {
+			if (isBackTap(x, y)) {
+				await this.closeDetail();
+			} else {
+				await this.touchTestTap(x, y);
+			}
+			return;
+		}
 		const page = this.options.getDetail?.(this.detail);
 		if (!page) {
 			return;
@@ -1006,14 +1061,17 @@ export class Panel {
 	/**
 	 * A touch, short or long.
 	 *
-	 * @param event where the finger was
+	 * @param raw where the finger was, before the correction
 	 * @param long the finger stayed down for a second
 	 */
-	private async handleTouch(event: { type: 'xy'; page: string; x: number; y: number }, long: boolean): Promise<void> {
+	private async handleTouch(raw: { type: 'xy'; page: string; x: number; y: number }, long: boolean): Promise<void> {
 		if (this.sleeping) {
 			// night without wake time: the panel stays dark
 			return;
 		}
+		// the measurement needs the taps as they come, everything else gets the correction
+		const shift = this.page === 'detail' && this.detail === TOUCH_DETAIL ? undefined : this.options.touchShift;
+		const event = shift ? { ...raw, x: raw.x + shift.x, y: raw.y + shift.y } : raw;
 		if (this.page === 'saver') {
 			// any touch ends the screensaver (the same full-screen hotspot sends it)
 			this.openStart();
@@ -1114,7 +1172,7 @@ export class Panel {
 			return;
 		}
 		if (this.page === 'detail') {
-			const page = this.options.getDetail?.(this.detail);
+			const page = this.detailPage(this.detail);
 			if (page) {
 				await this.send([
 					themeMessage(this.options.accent),

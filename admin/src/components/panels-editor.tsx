@@ -148,6 +148,19 @@ export default function PanelsEditor(props: PanelsEditorProps): React.JSX.Elemen
 			},
 		});
 
+	const measureTouch = (): void => {
+		setMessage('');
+		void ask('touchTest', { panel: selected.id }).then(answer =>
+			setMessage(
+				!answer
+					? t('Keine Antwort: Läuft der Adapter? Neue Panels vorher speichern.')
+					: answer.error
+						? t('Fehler: %s', answer.error)
+						: '',
+			),
+		);
+	};
+
 	const shown = status[selected.id] ?? {};
 	const progress = updateProgress(shown.flash);
 	// the serial bridge: the simulator takes its HMI from the Nextion Editor
@@ -311,6 +324,23 @@ export default function PanelsEditor(props: PanelsEditorProps): React.JSX.Elemen
 						/>
 						<small>{t('Der Fühler sitzt hinter dem Display und misst zu viel, z. B. -2.')}</small>
 					</label>
+					{(['touchX', 'touchY'] as const).map(key => (
+						<label
+							key={key}
+							className="ns-field"
+						>
+							{key === 'touchX' ? t('Touch-Ausgleich X (px)') : t('Touch-Ausgleich Y (px)')}
+							<NumberField
+								value={selected[key] ?? 0}
+								min={-40}
+								max={40}
+								onCommit={value => edit({ [key]: value || undefined })}
+							/>
+							<small>
+								{t('Wird zu jedem Tap addiert. „Touch messen“ unter Status zeigt den Wert am Panel.')}
+							</small>
+						</label>
+					))}
 				</div>
 			</div>
 
@@ -347,6 +377,20 @@ export default function PanelsEditor(props: PanelsEditorProps): React.JSX.Elemen
 								{updateRow('tasmota')}
 							</tr>
 						)}
+						<tr>
+							<th>{t('Touch')}</th>
+							<td>{t('5 Kreuze am Panel antippen, danach steht dort der Ausgleich.')}</td>
+							<td>
+								<button
+									type="button"
+									className="ns-btn"
+									disabled={shown.online !== true || props.stopped}
+									onClick={measureTouch}
+								>
+									{t('Touch messen')}
+								</button>
+							</td>
+						</tr>
 					</tbody>
 				</table>
 				{progress && (

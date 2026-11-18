@@ -319,6 +319,7 @@ export class PanelRuntime {
 			},
 			// online follows the connection watch: a hello repeated by the broker says nothing
 			onHello: (tft, model) => void this.setStatus({ tft, model }),
+			touchShift: { x: Number(entry.touchX) || 0, y: Number(entry.touchY) || 0 },
 			publish: host.publish,
 			getRooms: () => this.rooms.map(room => this.roomViewOf(room)),
 			getRoomPage: index =>
@@ -1100,6 +1101,13 @@ export class PanelRuntime {
 		if (status.flash === UPDATE_DONE) {
 			this.adapter.setTimeout(() => void this.setStatus({ flash: '' }), DONE_SHOWN_MS);
 		}
+	}
+
+	/** Shows the touch measurement on the panel, from the admin. */
+	public async startTouchTest(): Promise<void> {
+		this.restartIdleTimer();
+		this.restartHomeTimer();
+		await this.panel.startTouchTest();
 	}
 
 	/**

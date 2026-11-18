@@ -1022,4 +1022,16 @@ export const EN: Record<string, string> = {
 	online: 'online',
 	offline: 'offline',
 	'%s bis %s': '%s to %s',
+	'Touch messen': 'Measure touch',
+	'Mitte des Kreuzes antippen': 'Tap the centre of the cross',
+	'Ausgleich unter Panels eintragen': 'Enter the correction under Panels',
+	'Streuung ±%s px': 'Spread ±%s px',
+	NOCHMAL: 'AGAIN',
+	'Touch-Ausgleich X (px)': 'Touch correction X (px)',
+	'Touch-Ausgleich Y (px)': 'Touch correction Y (px)',
+	'Wird zu jedem Tap addiert. „Touch messen“ unter Status zeigt den Wert am Panel.':
+		'Added to every tap. “Measure touch” under Status shows the value on the panel.',
+	Touch: 'Touch',
+	'5 Kreuze am Panel antippen, danach steht dort der Ausgleich.':
+		'Tap 5 crosses on the panel, then it shows the correction.',
 };

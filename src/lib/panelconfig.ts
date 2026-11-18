@@ -82,6 +82,9 @@ export interface PanelEntry {
 	buttonsImmediate?: boolean;
 	/** added to the temperature sensor of the panel, it sits behind the display and reads high */
 	tempOffset?: number;
+	/** added to every tap in pixels, from the touch measurement */
+	touchX?: number;
+	touchY?: number;
 	/** own settings by area; an area that is missing uses the shared settings */
 	own: Partial<Record<PanelGroup, Native>>;
 }
