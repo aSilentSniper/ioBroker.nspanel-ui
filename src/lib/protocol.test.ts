@@ -14,6 +14,7 @@ import {
 	parseResult,
 	sendPayload,
 	plainText,
+	swipeOf,
 	themeMessage,
 	timeMessage,
 } from './protocol';
@@ -110,6 +111,23 @@ describe('protocol', () => {
 
 	it('packs messages for NspSend', () => {
 		expect(sendPayload(['a', 'b'])).to.equal('{"m":["a","b"]}');
+	});
+
+	it('reads where the finger was lifted and knows a swipe', () => {
+		expect(parseEvent('xy~p4~100~50~20~55')).to.deep.equal({
+			type: 'xy',
+			page: 'p4',
+			x: 100,
+			y: 50,
+			endX: 20,
+			endY: 55,
+		});
+		expect(parseEvent('xy~p4~100~50')).to.deep.equal({ type: 'xy', page: 'p4', x: 100, y: 50 });
+		expect(swipeOf({ x: 300, y: 100, endX: 120, endY: 110 })).to.equal(1);
+		expect(swipeOf({ x: 100, y: 100, endX: 300, endY: 90 })).to.equal(-1);
+		expect(swipeOf({ x: 100, y: 100, endX: 130, endY: 100 })).to.equal(0);
+		expect(swipeOf({ x: 100, y: 100, endX: 200, endY: 200 })).to.equal(0);
+		expect(swipeOf({ x: 100, y: 100 })).to.equal(0);
 	});
 
 	it('replaces typographic characters the panel fonts do not have', () => {

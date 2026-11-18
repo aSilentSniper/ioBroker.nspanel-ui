@@ -15,7 +15,8 @@ export type PanelEvent =
 			slot: number;
 			action: string;
 	  }
-	| { type: 'xy'; page: string; x: number; y: number }
+	/** a lifted finger; since HMI 0.6.0 also where it was lifted, for swiping */
+	| { type: 'xy'; page: string; x: number; y: number; endX?: number; endY?: number }
 	| { type: 'nav'; direction: string }
 	| { type: 'wake' }
 	| { type: 'bad'; command: string }
@@ -201,7 +202,11 @@ export function parseEvent(text: string): PanelEvent {
 		const x = Number(fields[2]);
 		const y = Number(fields[3]);
 		if (Number.isInteger(x) && Number.isInteger(y)) {
-			return { type: 'xy', page: fields[1], x, y };
+			const endX = Number(fields[4]);
+			const endY = Number(fields[5]);
+			return fields.length >= 6 && Number.isInteger(endX) && Number.isInteger(endY)
+				? { type: 'xy', page: fields[1], x, y, endX, endY }
+				: { type: 'xy', page: fields[1], x, y };
 		}
 	}
 	if (fields[0] === 'wake') {
@@ -287,6 +292,31 @@ export function plainText(text: string): string {
  */
 export function sendPayload(messages: string[]): string {
 	return JSON.stringify({ m: messages.map(plainText) });
+}
+
+/** a swipe moves the finger at least this far sideways, and clearly more sideways than up or down */
+const SWIPE_MIN = 60;
+
+/**
+ * Was the touch a swipe to the side?
+ *
+ * @param touch where the finger went down and where it was lifted
+ * @param touch.x x where the finger went down
+ * @param touch.y y where the finger went down
+ * @param touch.endX x where it was lifted (HMI 0.6.0)
+ * @param touch.endY y where it was lifted
+ * @returns 1 for the next page (finger moved left), -1 for the one before, 0 for no swipe
+ */
+export function swipeOf(touch: { x: number; y: number; endX?: number; endY?: number }): -1 | 0 | 1 {
+	if (touch.endX === undefined || touch.endY === undefined) {
+		return 0;
+	}
+	const dx = touch.endX - touch.x;
+	const dy = touch.endY - touch.y;
+	if (Math.abs(dx) < SWIPE_MIN || Math.abs(dx) < 2 * Math.abs(dy)) {
+		return 0;
+	}
+	return dx < 0 ? 1 : -1;
 }
 
 /** the back arrow reacts left of this x (design), wider than drawn: fingers land right of the arrow */

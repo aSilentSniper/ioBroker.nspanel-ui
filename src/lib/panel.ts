@@ -8,6 +8,7 @@ import {
 	parseEvent,
 	parseResult,
 	sendPayload,
+	swipeOf,
 	themeMessage,
 	timeMessage,
 	BACK_TAP_WIDTH,
@@ -70,6 +71,9 @@ const PLAN_LEFT = 16;
 const PLAN_TOP = 64;
 /** left edge of the drawing area of the floor plan on the screen (design x) */
 const PLAN_ORIGIN = 20;
+/** chip in the header of the menu (x 324..450 like on every page), the arrow at its right end */
+const MENU_CHIP_LEFT = 324;
+const MENU_CHIP_ARROW = 418;
 
 export type PageName = 'plan' | 'saver' | 'room' | 'menu' | 'page' | 'pin' | 'detail';
 
@@ -461,6 +465,12 @@ export class Panel {
 					// the long press already acted while the finger was down
 					this.longDone = false;
 					this.pressedAt = 0;
+					break;
+				}
+				// swiping turns the pages of the menu (HMI 0.6.0 says where the finger was lifted)
+				if (this.page === 'menu' && !this.sleeping && swipeOf(event) !== 0) {
+					this.pressedAt = 0;
+					await this.turnMenuPage(swipeOf(event));
 					break;
 				}
 				await this.handleTouch(event, this.heldLong());
@@ -885,9 +895,14 @@ export class Panel {
 	private menuMessages(): string[] {
 		const { entries, pages } = this.menuTiles();
 		const theme = themeOf(this.options.accent);
+		// with more than one page the chip shows where you are and turns the page, like a button
+		const chip = pages > 1 ? `${this.menuPage + 1}/${pages}` : '';
+		const arrow = symbolGlyph('chevron-right');
 		return [
-			'rm~hdr~SEITEN~',
-			`mn~dots~${pages}~${this.menuPage}`,
+			`rm~hdr~${t('SEITEN')}~${chip}`,
+			...(chip && arrow
+				? [`dr~t~${MENU_CHIP_ARROW}~16~28~30~${theme.text}~${theme.tile}~${FONT.mdi}~1~${arrow}`]
+				: []),
 			...entries.flatMap((entry, slot) => {
 				const glyph = entry.symbol ? symbolGlyph(entry.symbol) : undefined;
 				const color = entry.attention ? theme.onAccent : theme.text;
@@ -904,6 +919,20 @@ export class Panel {
 	}
 
 	/**
+	 * Shows the next or the previous page of the menu, round and round.
+	 *
+	 * @param step 1 for the next page, -1 for the one before
+	 */
+	private async turnMenuPage(step: number): Promise<void> {
+		const { pages } = this.menuTiles();
+		if (pages < 2) {
+			return;
+		}
+		this.menuPage = (this.menuPage + step + pages) % pages;
+		await this.sendPage();
+	}
+
+	/**
 	 * Tap on the menu.
 	 *
 	 * @param x screen x
@@ -911,9 +940,8 @@ export class Panel {
 	 */
 	private async handleMenuTap(x: number, y: number): Promise<void> {
 		const { entries, tiles, pages } = this.menuTiles();
-		if (pages > 1 && x >= 400 && y < 60) {
-			this.menuPage = (this.menuPage + 1) % pages;
-			await this.sendPage();
+		if (pages > 1 && x >= MENU_CHIP_LEFT && y < 60) {
+			await this.turnMenuPage(1);
 			return;
 		}
 		const tap = roomTapAt(tiles, x, y);

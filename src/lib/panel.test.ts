@@ -325,6 +325,43 @@ describe('Panel room page', () => {
 			expect(sent[0][0]).to.include('1.300');
 		});
 
+		it('turns the menu pages with the chip and by swiping', async () => {
+			const sent: string[][] = [];
+			const entries = Array.from({ length: 8 }, (_, i) => ({
+				id: `s${i}`,
+				name: `Seite ${i}`,
+				icon: 0,
+				status: '',
+				attention: false,
+			}));
+			const panel = new Panel({
+				topic: 'nspanel_dev',
+				publish: (_topic, payload) => {
+					sent.push((JSON.parse(payload) as { m: string[] }).m);
+					return Promise.resolve();
+				},
+				getRooms: () => ROOMS,
+				onRoomTap: () => undefined,
+				getMenu: () => entries,
+				floors: ['EG'],
+			});
+			const shows = (name: string): boolean => sent[sent.length - 1].some(line => line.includes(name));
+			await panel.handleMqtt('tele/nspanel_dev/RESULT', result('xy~p2~420~-30'));
+			expect(sent[sent.length - 1]).to.include('rm~hdr~SEITEN~1/2');
+			expect(shows('SEITE 0')).to.equal(true);
+			// the chip turns the page
+			await panel.handleMqtt('tele/nspanel_dev/RESULT', result('xy~p4~330~-40'));
+			expect(sent[sent.length - 1]).to.include('rm~hdr~SEITEN~2/2');
+			expect(shows('SEITE 6')).to.equal(true);
+			// a swipe to the right goes back, it is no tap on a tile
+			await panel.handleMqtt('tele/nspanel_dev/RESULT', result('xy~p4~60~60~200~70'));
+			expect(panel.currentPage).to.equal('menu');
+			expect(sent[sent.length - 1]).to.include('rm~hdr~SEITEN~1/2');
+			// a short move stays a tap
+			await panel.handleMqtt('tele/nspanel_dev/RESULT', result('xy~p4~60~60~80~62'));
+			expect(panel.currentPage).to.equal('menu');
+		});
+
 		it('goes back to the menu, then to the floor plan', async () => {
 			const { panel } = own();
 			await panel.handleMqtt('tele/nspanel_dev/RESULT', result('xy~p2~420~-30'));
