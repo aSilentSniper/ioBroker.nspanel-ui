@@ -20,7 +20,7 @@ import mqtt
 
 class NspUi
   # --- Einstellungen -------------------------------------------------
-  static VER = "0.1.2"
+  static VER = "0.1.3"
   static PIN_RX = 17        # ESP32-RX  <- Display-TX   (NSPanel EU)
   static PIN_TX = 16        # ESP32-TX  -> Display-RX
   static BAUD = 115200
@@ -461,13 +461,30 @@ class NspUi
     if want > 4096
       want = 4096
     end
+    # schwaches WLAN: stockt der Download 3 s, neu verbinden und ab der fehlenden Stelle weiterladen
     var tries = 0
-    while size(self.flash_buf) < want && tries < 100
+    var resumes = 0
+    while size(self.flash_buf) < want && resumes <= 5
       if self.flash_tcp.available() > 0
         self.flash_buf += self.flash_tcp.readbytes(want - size(self.flash_buf))
-      else
+        tries = 0
+      elif tries < 60
         tasmota.delay(50)
         tries += 1
+      else
+        resumes += 1
+        tries = 0
+        if resumes <= 5
+          var keep = self.flash_buf
+          var off = self.flash_written + size(keep)
+          log("NSP: Download stockt, weiter ab " + str(off) + " Bytes", 2)
+          if self.open_url(off) == nil
+            self.flash_buf = keep + self.flash_buf
+          else
+            self.flash_buf = keep
+          end
+          self.flash_last = tasmota.millis()
+        end
       end
     end
     if size(self.flash_buf) < want
