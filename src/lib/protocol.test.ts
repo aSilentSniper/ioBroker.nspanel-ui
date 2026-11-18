@@ -13,6 +13,7 @@ import {
 	parseEvent,
 	parseResult,
 	sendPayload,
+	plainText,
 	themeMessage,
 	timeMessage,
 } from './protocol';
@@ -109,5 +110,12 @@ describe('protocol', () => {
 
 	it('packs messages for NspSend', () => {
 		expect(sendPayload(['a', 'b'])).to.equal('{"m":["a","b"]}');
+	});
+
+	it('replaces typographic characters the panel fonts do not have', () => {
+		expect(plainText('unter „Anzeige“ – under “Display”… it’s')).to.equal(
+			'unter "Anzeige" - under "Display"... it\'s',
+		);
+		expect(plainText('Küche 21,5 °C')).to.equal('Küche 21,5 °C');
 	});
 });

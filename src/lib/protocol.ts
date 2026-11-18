@@ -258,13 +258,35 @@ export function nextBatch(messages: string[]): { batch: string[]; rest: string[]
 	return { batch: messages.slice(0, count), rest: messages.slice(count) };
 }
 
+/** typographic characters outside Latin-1: the driver would show "?" for them */
+const PLAIN: Record<string, string> = {
+	'„': '"',
+	'“': '"',
+	'”': '"',
+	'‚': "'",
+	'‘': "'",
+	'’': "'",
+	'–': '-',
+	'—': '-',
+	'…': '...',
+};
+
+/**
+ * Replaces typographic characters the panel fonts (ISO-8859-1) do not have.
+ *
+ * @param text text for the panel
+ */
+export function plainText(text: string): string {
+	return text.replace(/[„“”‚‘’–—…]/g, char => PLAIN[char]);
+}
+
 /**
  * Packs messages for cmnd/<panel>/NspSend.
  *
  * @param messages messages in the order they should be sent
  */
 export function sendPayload(messages: string[]): string {
-	return JSON.stringify({ m: messages });
+	return JSON.stringify({ m: messages.map(plainText) });
 }
 
 /** the back arrow reacts left of this x (design), wider than drawn: fingers land right of the arrow */
