@@ -45,6 +45,10 @@ describe('protocol', () => {
 		expect(onAccentColor('#FF6B2C')).to.equal('#111111');
 		expect(onAccentColor('#FFD60A')).to.equal('#111111');
 		expect(onAccentColor('#1E3A8A')).to.equal('#F2F3F5');
+		// saturated violet and blue get white, they look darker on the panel than they measure
+		expect(onAccentColor('#8B5CF6')).to.equal('#F2F3F5');
+		expect(onAccentColor('#3B82F6')).to.equal('#F2F3F5');
+		expect(onAccentColor('#34C759')).to.equal('#111111');
 	});
 
 	it('accepts only real colors as accent', () => {

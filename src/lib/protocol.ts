@@ -86,11 +86,13 @@ export function normalizeAccent(accent: unknown): string {
 
 /**
  * Color of text and symbols on the accent color: dark on bright colors, light on dark ones.
+ * The limit sits higher than the even split by contrast (0.18): saturated red, pink, blue and violet look darker
+ * on the panel than they measure, white reads better on them (photo of 22.11.2026).
  *
  * @param accent color like "#FF6B2C"
  */
 export function onAccentColor(accent: string): string {
-	return luminance(accent) > 0.18 ? INK_ON_COLOR : DEFAULT_THEME.text;
+	return luminance(accent) > 0.3 ? INK_ON_COLOR : DEFAULT_THEME.text;
 }
 
 /** contrast text needs on the panel: WCAG AA for large text, the notes on the panel are bold (Violett tested readable) */
