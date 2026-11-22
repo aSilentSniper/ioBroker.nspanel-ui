@@ -20,7 +20,7 @@ import mqtt
 
 class NspUi
   # --- Einstellungen -------------------------------------------------
-  static VER = "0.1.4"
+  static VER = "0.1.5"
   static PIN_RX = 17        # ESP32-RX  <- Display-TX   (NSPanel EU)
   static PIN_TX = 16        # ESP32-TX  -> Display-RX
   static BAUD = 115200
@@ -53,7 +53,8 @@ class NspUi
 
     # Tasten und Relais getrennt: eine Taste schaltet kein Relais von allein, sie meldet nur ihre Aktion per MQTT
     tasmota.cmd("SetOption73 1")
-    self.fix_temp()
+    # Sensoren sind erst nach ein paar Sekunden da
+    tasmota.set_timer(10000, def () self.fix_temp() end)
     tasmota.add_driver(self)
     # MQTT-Verbindung weg: das Display zeigt sofort die Warteseite (nicht erst nach der Zeitueberwachung)
     tasmota.add_rule("MQTT#Disconnected", def () self.queue = [] self.inflight = 0 if self.flash_mode == 0 self.tx("offline") end end)
@@ -73,8 +74,13 @@ class NspUi
 
   # --- Temperaturfuehler -----------------------------------------------
   # NTC am ADC des NSPanel: ohne diese Kennwerte meldet Tasmota Unsinn (z. B. 4 Grad am Schreibtisch).
-  # Nur bei einem Temperatur-ADC (Typ 2) und nur, wenn die Werte abweichen: einmal gesetzt, bleibt es so.
+  # Tasmota antwortet {"AdcParam1":[38,32000,10000,3350,0]}: GPIO, dann die drei Kennwerte.
+  # Nur wenn Tasmota einen ADC-Temperaturfuehler meldet und die Werte abweichen: einmal gesetzt, bleibt es so.
   def fix_temp()
+    var sensors = tasmota.read_sensors()
+    if sensors == nil || string.find(sensors, '"ANALOG":{"Temperature') < 0
+      return
+    end
     var r = tasmota.cmd("AdcParam1")
     if !isinstance(r, map)
       return
@@ -85,11 +91,11 @@ class NspUi
         p = r[k]
       end
     end
-    if !isinstance(p, list) || size(p) < 4 || p[0] != 2
+    if !isinstance(p, list) || size(p) < 4
       return
     end
     if p[1] != 11200 || p[2] != 10000 || p[3] != 3950
-      log("NSP: Temperaturfuehler: AdcParam1 2,11200,10000,3950", 2)
+      log("NSP: Temperaturfuehler: AdcParam1 2,11200,10000,3950 (war " + str(p) + ")", 2)
       tasmota.cmd("AdcParam1 2,11200,10000,3950")
     end
   end
