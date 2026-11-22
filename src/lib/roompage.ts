@@ -18,24 +18,10 @@ import { decimal, t } from './i18n';
 const SYMBOL_SIZE = 32;
 const SYMBOL_RIGHT = 8;
 const SYMBOL_TOP = 40;
-/** room of the value on the panel (box of 118 px from x + 12), beside a symbol up to 4 px before it */
-const VALUE_ROOM = 118;
-const ROOM_BESIDE_SYMBOL = 86;
-/** widths in the big font (Barlow Condensed 48 px), measured; other letters about 23 */
-const BIG_WIDTH: Record<string, number> = {
-	' ': 10,
-	',': 11,
-	'.': 11,
-	I: 11,
-	1: 14,
-	':': 14,
-	'-': 16,
-	'°': 17,
-	7: 20,
-	M: 27,
-	W: 34,
-	'%': 37,
-};
+/** letters of the big value: up to here in the big font, with a symbol beside it one less */
+const BIG_LETTERS = 5;
+/** a longer value needs the room of the symbol */
+const LETTERS_WITH_SYMBOL = 7;
 
 export type StateValue = string | number | boolean | null;
 type Value = StateValue | undefined;
@@ -652,25 +638,7 @@ export function roomHeaderMessage(page: RoomPage): string {
  * @param tile what the tile shows
  */
 export function isBigValue(tile: PageTile): boolean {
-	return bigWidth(tile.big) <= (keepsSymbol(tile) ? ROOM_BESIDE_SYMBOL : VALUE_ROOM);
-}
-
-/**
- * Estimated width of a value in the big font; the small font (32 px) takes two thirds.
- *
- * @param text the value
- */
-export function bigWidth(text: string): number {
-	return [...text.toUpperCase()].reduce((sum, letter) => sum + (BIG_WIDTH[letter] ?? 23), 0);
-}
-
-/**
- * Does the symbol stay? Only if the value fits beside it, at least in the small font.
- *
- * @param tile what the tile shows
- */
-function keepsSymbol(tile: PageTile): boolean {
-	return !!tile.icon && (bigWidth(tile.big) * 2) / 3 <= ROOM_BESIDE_SYMBOL;
+	return tile.big.length <= (tile.icon ? BIG_LETTERS - 1 : BIG_LETTERS);
 }
 
 /**
@@ -680,7 +648,7 @@ function keepsSymbol(tile: PageTile): boolean {
  * @returns left and top on the screen, nothing if it stays without symbol
  */
 export function symbolPlace(tile: PageTile): { x: number; y: number; size: number } | undefined {
-	if (!keepsSymbol(tile)) {
+	if (!tile.icon || tile.big.length > LETTERS_WITH_SYMBOL) {
 		return undefined;
 	}
 	const [x, y, w] = tileRect(tile.slot);

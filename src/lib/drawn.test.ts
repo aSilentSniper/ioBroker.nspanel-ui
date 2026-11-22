@@ -225,15 +225,9 @@ describe('tile details', () => {
 		expect(roomContentMessages({ title: '', chip: '', tiles: [{ ...tile, big: 'UNTEN' }] }, THEME)[0]).to.match(
 			/~S$/,
 		);
-		// measured in the big font: 22° is 61 px wide, 100% and OBEN over 90 px, beside the symbol are 86
-		expect(roomContentMessages({ title: '', chip: '', tiles: [{ ...tile, big: '22°' }] }, THEME)[0]).to.match(
+		expect(roomContentMessages({ title: '', chip: '', tiles: [{ ...tile, big: 'OBEN' }] }, THEME)[0]).to.match(
 			/~L$/,
 		);
-		for (const big of ['100%', 'OBEN']) {
-			const messages = roomContentMessages({ title: '', chip: '', tiles: [{ ...tile, big }] }, THEME);
-			expect(messages[0], big).to.match(/~S$/);
-			expect(messages, big).to.have.length(2);
-		}
 		expect(
 			roomContentMessages({ title: '', chip: '', tiles: [{ ...tile, big: 'FERNSEHER' }] }, THEME),
 		).to.have.length(1);

@@ -308,12 +308,12 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 														{symbolGlyph(view.icon)}
 													</text>
 												)}
-												{/* like the panel: Barlow 48 in a box from y + 32, or 32 from y + 42 */}
+												{/* like the panel: Barlow 48 or 32; Nextion counts the line height, the letters are 1.2 times smaller */}
 												<text
 													x={x + 12}
 													y={y + (isBigValue(view) ? 70 : 68)}
 													style={{ fontFamily: PANEL_NUMBER_FONT }}
-													fontSize={isBigValue(view) ? 48 : 32}
+													fontSize={isBigValue(view) ? 40 : 27}
 													fontWeight={800}
 													fill={roleColor}
 												>
