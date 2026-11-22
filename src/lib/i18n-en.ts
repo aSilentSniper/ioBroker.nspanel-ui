@@ -329,8 +329,8 @@ export const EN: Record<string, string> = {
 	HINWEIS: 'NOTICE',
 	'Alarm (auch nachts)': 'Alarm (also at night)',
 	'Das Panel zeigt diese Meldung dann nicht mehr.': 'The panel will no longer show this notice.',
-	'Eine Meldung legt sich über das Panel, bis jemand OK tippt. Regeln lösen sie aus, sobald ein Datenpunkt die Bedingung erreicht. Skripte schreiben Text oder JSON in panels.&lt;id&gt;.notify, der Summer hängt an panels.&lt;id&gt;.buzzer.':
-		'A notice covers the panel until someone taps OK. Rules trigger it as soon as a datapoint meets the condition. Scripts write text or JSON to panels.&lt;id&gt;.notify, the buzzer is panels.&lt;id&gt;.buzzer.',
+	'Eine Meldung legt sich über das Panel, bis jemand OK tippt. Regeln lösen sie aus, sobald ein Datenpunkt die Bedingung erreicht. Skripte schreiben Text oder JSON in panels.<id>.notify, der Summer hängt an panels.<id>.buzzer.':
+		'A notice covers the panel until someone taps OK. Rules trigger it as soon as a datapoint meets the condition. Scripts write text or JSON to panels.<id>.notify, the buzzer is panels.<id>.buzzer.',
 	Hinweis: 'Notice',
 	'Noch keine Regel. Eine Regel zeigt eine Meldung am Panel, zum Beispiel „Fenster offen“ oder „Waschmaschine fertig“.':
 		'No rule yet. A rule shows a notice on the panel, for example “Window open” or “Washing machine done”.',

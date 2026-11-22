@@ -76,7 +76,7 @@ export default function NoticeEditor(props: Props): React.JSX.Element {
 			<h2>{t('Meldungen')}</h2>
 			<p className="ns-hint">
 				{t(
-					'Eine Meldung legt sich über das Panel, bis jemand OK tippt. Regeln lösen sie aus, sobald ein Datenpunkt die Bedingung erreicht. Skripte schreiben Text oder JSON in panels.&lt;id&gt;.notify, der Summer hängt an panels.&lt;id&gt;.buzzer.',
+					'Eine Meldung legt sich über das Panel, bis jemand OK tippt. Regeln lösen sie aus, sobald ein Datenpunkt die Bedingung erreicht. Skripte schreiben Text oder JSON in panels.<id>.notify, der Summer hängt an panels.<id>.buzzer.',
 				)}
 			</p>
 			{rules.length === 0 && (
