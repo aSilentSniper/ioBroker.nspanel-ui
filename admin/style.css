@@ -969,19 +969,69 @@ html {
 	border-collapse: collapse;
 	font-size: var(--text-m);
 }
+/* every row as high as a row with a button, all buttons as wide as the widest one */
+.ns .ns-status-table tr + tr > * {
+	border-top: 1px solid var(--line);
+}
+.ns .ns-status-table th,
+.ns .ns-status-table td {
+	height: 48px;
+	padding: var(--space-1) 0;
+	vertical-align: middle;
+}
 .ns .ns-status-table th {
-	width: min(160px, 30%);
-	padding: 6px var(--space-3) 6px 0;
+	width: 160px;
+	padding-right: var(--space-3);
 	color: var(--muted);
 	font-weight: 600;
 	text-align: left;
 }
 .ns .ns-status-table td {
-	padding: 6px 0;
 	color: var(--text);
 }
 .ns .ns-status-table td:last-child {
-	text-align: right;
+	width: 1%;
+	padding-left: var(--space-3);
+	white-space: nowrap;
+}
+.ns .ns-status-table td:last-child .ns-btn {
+	width: 100%;
+}
+.ns .ns-status-table td:last-child .ns-reason {
+	white-space: normal;
+}
+/* narrow: the label above, value and button side by side below it */
+@media (max-width: 600px) {
+	.ns .ns-status-table tr {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		align-items: center;
+		column-gap: var(--space-3);
+		padding: var(--space-2) 0;
+	}
+	.ns .ns-status-table tr + tr {
+		border-top: 1px solid var(--line);
+	}
+	.ns .ns-status-table tr + tr > * {
+		border-top: 0;
+	}
+	.ns .ns-status-table th,
+	.ns .ns-status-table td {
+		height: auto;
+		padding: 0;
+	}
+	.ns .ns-status-table th {
+		grid-column: 1 / -1;
+		width: auto;
+		font-size: var(--text-s);
+	}
+	.ns .ns-status-table td:last-child {
+		width: auto;
+		padding-left: 0;
+	}
+	.ns .ns-status-table td:last-child:empty {
+		display: none;
+	}
 }
 .ns .ns-status-table em {
 	color: var(--accent);
