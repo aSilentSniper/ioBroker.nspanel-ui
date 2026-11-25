@@ -17,7 +17,7 @@ import { demoDepartures, DEMO_SHUTTERS, demoShutterStep, DEMO_STATES, demoValues
 import { DEVICE_COUNT, latestTasmota, tasmotaUpgradeCommand, type UpdateKind } from './lib/device';
 import { PanelRuntime } from './lib/panel-runtime';
 import { panelPath, panelProblems, panelsOf, settingsFor } from './lib/panelconfig';
-import { setLanguage } from './lib/i18n';
+import { setLanguage, t } from './lib/i18n';
 import { HMI_VERSION } from './lib/protocol';
 import { addressFor, DRIVER_FILE, driverCommand, TFT_FILE, tftCommand, UpdateServer } from './lib/updates';
 
@@ -371,10 +371,8 @@ class NspanelUi extends utils.Adapter {
 		} else if (message.command === 'touchTest') {
 			const { panel } = message.message as { panel: string };
 			const runtime = this.runtimes.find(entry => entry.entry.id === panel);
-			if (runtime) {
-				await runtime.startTouchTest();
-			}
-			reply(runtime ? { ok: true } : { error: 'Panel läuft nicht' });
+			const error = runtime ? await runtime.startTouchTest() : t('Panel läuft nicht');
+			reply(error ? { error } : { ok: true });
 		} else if (message.command === 'update') {
 			const { panel, what } = message.message as { panel: string; what: UpdateKind };
 			try {

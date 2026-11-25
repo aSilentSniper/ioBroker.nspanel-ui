@@ -1103,11 +1103,24 @@ export class PanelRuntime {
 		}
 	}
 
-	/** Shows the touch measurement on the panel, from the admin. */
-	public async startTouchTest(): Promise<void> {
+	/**
+	 * Shows the touch measurement on the panel, from the admin.
+	 *
+	 * @returns why it cannot start now, or undefined
+	 */
+	public async startTouchTest(): Promise<string | undefined> {
+		// a notice stays until somebody saw it, its timer would close the measurement
+		if (this.panel.shownDetail === NOTICE_DETAIL) {
+			return t('Am Panel steht eine Meldung. Erst bestätigen, dann Touch messen.');
+		}
+		// at night the panel stays dark
+		if (this.panel.isNight) {
+			return t('Am Panel ist Nachtruhe. Touch messen geht erst danach.');
+		}
 		this.restartIdleTimer();
 		this.restartHomeTimer();
 		await this.panel.startTouchTest();
+		return undefined;
 	}
 
 	/**

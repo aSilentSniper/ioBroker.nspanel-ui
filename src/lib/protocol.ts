@@ -84,19 +84,23 @@ export function normalizeAccent(accent: unknown): string {
 		: DEFAULT_THEME.accent;
 }
 
+/** contrast text needs on the panel: WCAG AA for large text, the notes on the panel are bold (Violett tested readable) */
+export const MIN_TEXT_CONTRAST = 3;
+
 /**
  * Color of text and symbols on the accent color: dark on bright colors, light on dark ones.
- * The limit sits higher than the even split by contrast (0.18): saturated red, pink, blue and violet look darker
- * on the panel than they measure, white reads better on them (photo of 22.11.2026).
+ * Light wins as soon as it reaches MIN_TEXT_CONTRAST, not only when it has the higher contrast:
+ * saturated red, pink, blue and violet look darker on the panel than they measure, white reads better on them
+ * (photo of 22.11.2026). Below that limit (e.g. orange #F26B1D) the higher contrast decides.
  *
  * @param accent color like "#FF6B2C"
  */
 export function onAccentColor(accent: string): string {
-	return luminance(accent) > 0.3 ? INK_ON_COLOR : DEFAULT_THEME.text;
+	const light = contrastRatio(accent, DEFAULT_THEME.text);
+	return light >= MIN_TEXT_CONTRAST || light > contrastRatio(accent, INK_ON_COLOR)
+		? DEFAULT_THEME.text
+		: INK_ON_COLOR;
 }
-
-/** contrast text needs on the panel: WCAG AA for large text, the notes on the panel are bold (Violett tested readable) */
-export const MIN_TEXT_CONTRAST = 3;
 
 /**
  * Relative luminance of a color (WCAG).

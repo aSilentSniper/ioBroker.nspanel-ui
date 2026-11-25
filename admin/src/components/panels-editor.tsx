@@ -150,15 +150,17 @@ export default function PanelsEditor(props: PanelsEditorProps): React.JSX.Elemen
 
 	const measureTouch = (): void => {
 		setMessage('');
-		void ask('touchTest', { panel: selected.id }).then(answer =>
-			setMessage(
-				!answer
-					? t('Keine Antwort: Läuft der Adapter? Neue Panels vorher speichern.')
-					: answer.error
-						? t('Fehler: %s', answer.error)
-						: '',
-			),
-		);
+		ask('touchTest', { panel: selected.id })
+			.then(answer =>
+				setMessage(
+					!answer
+						? t('Keine Antwort: Läuft der Adapter? Neue Panels vorher speichern.')
+						: answer.error
+							? t('Fehler: %s', answer.error)
+							: '',
+				),
+			)
+			.catch(() => setMessage(t('Keine Antwort: Läuft der Adapter? Neue Panels vorher speichern.')));
 	};
 
 	const shown = status[selected.id] ?? {};

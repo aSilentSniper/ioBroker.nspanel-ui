@@ -49,6 +49,11 @@ describe('protocol', () => {
 		expect(onAccentColor('#8B5CF6')).to.equal('#F2F3F5');
 		expect(onAccentColor('#3B82F6')).to.equal('#F2F3F5');
 		expect(onAccentColor('#34C759')).to.equal('#111111');
+		// white on this orange reaches only 2.7:1, dark ink is clearly better
+		expect(onAccentColor('#F26B1D')).to.equal('#111111');
+		for (const accent of ['#EF4444', '#EC4899', '#8B5CF6', '#3B82F6', '#1E3A8A']) {
+			expect(contrastRatio(accent, onAccentColor(accent))).to.be.at.least(MIN_TEXT_CONTRAST);
+		}
 	});
 
 	it('accepts only real colors as accent', () => {

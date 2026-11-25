@@ -1250,7 +1250,7 @@ export class Panel {
 				themeMessage(this.options.accent),
 				dimMessage(this.options.dimActive ?? 100),
 				timeMessage(new Date()),
-				pageMessage('fp', 'SEITEN', '', ROOM_PAGE_ID),
+				pageMessage('fp', t('SEITEN'), '', ROOM_PAGE_ID),
 				header,
 				...content,
 			]);

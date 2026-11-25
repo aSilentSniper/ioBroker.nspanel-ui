@@ -20,7 +20,7 @@ import mqtt
 
 class NspUi
   # --- Einstellungen -------------------------------------------------
-  static VER = "0.1.5"
+  static VER = "0.1.6"
   static PIN_RX = 17        # ESP32-RX  <- Display-TX   (NSPanel EU)
   static PIN_TX = 16        # ESP32-TX  -> Display-RX
   static BAUD = 115200
@@ -491,11 +491,16 @@ class NspUi
     if want > 4096
       want = 4096
     end
-    # schwaches WLAN: stockt der Download 3 s, neu verbinden und ab der fehlenden Stelle weiterladen
+    # schwaches WLAN: stockt der Download 3 s, neu verbinden und ab der fehlenden Stelle weiterladen.
+    # Gesamtfrist pro Block, damit Tasmota (MQTT, Watchdog) nicht minutenlang blockiert:
+    # neu verbinden nur in den ersten 10 s, nach 20 s ist Schluss.
+    var start = tasmota.millis()
     var tries = 0
     var resumes = 0
-    while size(self.flash_buf) < want && resumes <= 5
-      if self.flash_tcp.available() > 0
+    while size(self.flash_buf) < want && resumes <= 5 && tasmota.millis() - start < 20000
+      if self.flash_tcp == nil
+        break
+      elif self.flash_tcp.available() > 0
         self.flash_buf += self.flash_tcp.readbytes(want - size(self.flash_buf))
         tries = 0
       elif tries < 60
@@ -504,16 +509,22 @@ class NspUi
       else
         resumes += 1
         tries = 0
-        if resumes <= 5
+        if resumes <= 5 && tasmota.millis() - start < 10000
           var keep = self.flash_buf
           var off = self.flash_written + size(keep)
           log("NSP: Download stockt, weiter ab " + str(off) + " Bytes", 2)
-          if self.open_url(off) == nil
+          var err = self.open_url(off)
+          if err == nil
             self.flash_buf = keep + self.flash_buf
           else
+            # Socket zu: sonst landen Fehlerseite oder Bytes ab falscher Stelle als TFT-Daten im Display
+            log("NSP: " + err, 2)
+            self.flash_tcp.close()
             self.flash_buf = keep
           end
           self.flash_last = tasmota.millis()
+        else
+          break
         end
       end
     end

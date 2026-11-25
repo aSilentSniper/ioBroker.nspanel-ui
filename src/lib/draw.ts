@@ -1,7 +1,7 @@
 /* eslint-disable jsdoc/require-jsdoc -- self-explanatory types */
 // Pages the adapter draws itself: the panel only knows a few shapes (dr~...), so new pages need no new display software.
 import type { Rect } from './floorplan';
-import { clean, DEFAULT_THEME, hexToRgb565, onAccentColor, BACK_TAP_WIDTH } from './protocol';
+import { clean, DEFAULT_THEME, hexToRgb565, onAccentColor, plainText, BACK_TAP_WIDTH } from './protocol';
 
 export type StateValue = string | number | boolean | null;
 export type Getter = (id: string) => StateValue | undefined;
@@ -109,8 +109,10 @@ export function lettersFor(width: number, font: Font): number {
  * @param font font of the panel
  */
 export function fit(text: string, width: number, font: Font): string {
+	// measure what the panel gets: "…" becomes "..." only later, in sendPayload
+	const plain = plainText(text);
 	const letters = lettersFor(width, font);
-	return text.length <= letters ? text : `${text.slice(0, Math.max(1, letters - 1)).trimEnd()}.`;
+	return plain.length <= letters ? plain : `${plain.slice(0, Math.max(1, letters - 1)).trimEnd()}.`;
 }
 
 /**
@@ -120,7 +122,7 @@ export function fit(text: string, width: number, font: Font): string {
  * @param font font number
  */
 export function textWidth(text: string, font: Font): number {
-	return text.length * LETTER_WIDTH[font];
+	return plainText(text).length * LETTER_WIDTH[font];
 }
 
 /**

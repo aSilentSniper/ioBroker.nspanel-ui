@@ -2,6 +2,11 @@
 // The test i18n.test.ts makes sure every text in t('…') has one.
 
 export const EN: Record<string, string> = {
+	'Am Panel steht eine Meldung. Erst bestätigen, dann Touch messen.':
+		'A notice is shown on the panel. Confirm it first, then measure the touch.',
+	'Am Panel ist Nachtruhe. Touch messen geht erst danach.':
+		'The panel is in night mode. Measure the touch afterwards.',
+	'Panel läuft nicht': 'Panel is not running',
 	ABWESEND: 'AWAY',
 	ANWESEND: 'HOME',
 	'Alarmanlage aus': 'Alarm off',

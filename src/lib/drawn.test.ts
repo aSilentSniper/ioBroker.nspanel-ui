@@ -95,6 +95,9 @@ describe('drawing', () => {
 	it('shortens and wraps text', () => {
 		expect(fit('kurz', 100, 5)).to.equal('kurz');
 		expect(fit('ein viel zu langer Text', 45, 5)).to.equal('ein.');
+		// "…" turns into three dots before measuring, the panel gets no more than fits
+		const letters = fit('x'.repeat(100), 100, 5).length;
+		expect(fit(`${'a'.repeat(letters - 1)}…`, 100, 5).length).to.be.at.most(letters);
 		expect(wrap('eins zwei drei', 9, 2)).to.deep.equal(['eins zwei', 'drei']);
 	});
 
