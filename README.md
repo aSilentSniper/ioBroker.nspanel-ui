@@ -145,7 +145,13 @@ endorsed by Sonoff or ITEAD. Tasmota is an independent open source project.
 -->
 
 ### **WORK IN PROGRESS**
-* (Christian Lerch) initial release
+* (Christian Lerch) Initial release
+* (Christian Lerch) Floor plan with room tiles and several floors, own pages (room tiles, shutters, thermostat, energy and wallbox, waste collection, departures, music, guest Wi-Fi, alarm, charts, schedules, service)
+* (Christian Lerch) Notices with rules, screensaver with clock and weather, night mode, accent color
+* (Christian Lerch) Several panels per instance, hardware buttons and relays usable separately
+* (Christian Lerch) Updates of display software (resumes after Wi-Fi drops), driver and Tasmota from the admin
+* (Christian Lerch) Touch measurement and correction per panel
+* (Christian Lerch) The service page needs a PIN
 
 ## License
 MIT License
