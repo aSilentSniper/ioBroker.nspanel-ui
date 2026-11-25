@@ -1,0 +1,15 @@
+// Alle 5 s: nichts vom Adapter gehört (der Herzschlag kommt alle 30 s)? Nach 8 Takten = 40 s offline
+if(online==1)
+{
+  age++
+  if(age>=8)
+  {
+    online=0
+  }
+}
+// offline: alle 5 s melden, damit der Adapter die Seite neu schickt
+if(online==0)
+{
+  prints "hello~0.7.0~0.1~eu~480~320",0
+  printh ff ff ff
+}

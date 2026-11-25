@@ -1,0 +1,156 @@
+// tm2 (Timer auf page0, tim=100, en=1): Boot-Animation und Warteseite. Läuft nur solange kein Adapter da ist.
+// Koordinaten wie im Entwurf D, 10 px nach links (sichtbarer Bereich).
+if(online==1)
+{
+  bs=0
+}
+if(online==0)
+{
+  // Schritt 0: Bild leeren, Farbe wählen 
+  if(bs==0)
+  {
+    vis tBoot,0
+    fill 0,0,460,320,cBg
+    bc=cAccent
+  }
+  // Haus zeichnet sich (Umriss, dann Tür)
+  if(bs==1)
+  {
+    line 116,97,144,72,cText
+    line 116,98,144,73,cText
+  }
+  if(bs==2)
+  {
+    line 144,72,172,97,cText
+    line 144,73,172,98,cText
+  }
+  if(bs==3)
+  {
+    line 172,97,172,128,cText
+    line 173,97,173,128,cText
+  }
+  if(bs==4)
+  {
+    line 172,128,116,128,cText
+    line 172,129,116,129,cText
+  }
+  if(bs==5)
+  {
+    line 116,128,116,97,cText
+    line 117,128,117,97,cText
+  }
+  if(bs==6)
+  {
+    line 137,128,137,107,cText
+    line 138,128,138,107,cText
+  }
+  if(bs==7)
+  {
+    line 137,107,151,107,cText
+    line 137,108,151,108,cText
+  }
+  if(bs==8)
+  {
+    line 151,107,151,128,cText
+    line 152,107,152,128,cText
+  }
+  // Grundriss daneben füllt sich Raum für Raum
+  if(bs==9)
+  {
+    fill 214,52,66,44,cTile
+  }
+  if(bs==10)
+  {
+    fill 288,52,70,44,cTile
+  }
+  if(bs==11)
+  {
+    fill 268,104,90,44,cTile
+  }
+  if(bs==12)
+  {
+    fill 214,104,46,44,cTile
+  }
+  // Name
+  if(bs==13)
+  {
+    xstr 0,196,460,52,3,cText,cBg,1,1,1,"NSPANEL UI"
+  }
+  // Status
+  if(bs==16)
+  {
+    // Symbole der Schrift 8 statt Text, damit es in jeder Sprache stimmt: + Stecker = verbindet, Q Warnung = nicht erreichbar
+    tBoot.txt="+"
+    if(bo==1)
+    {
+      tBoot.txt="Q"
+    }
+    vis tBoot,1
+  }
+  // Warten: die Räume leuchten reihum, drei Punkte laufen
+  if(bs>=16)
+  {
+    bq=bs-16
+    bk=bq/5
+    bk=bk*5
+    if(bk==bq)
+    {
+      bp=bq/5
+      bk=bp/4
+      bk=bk*4
+      bp=bp-bk
+      fc=cTile
+      if(bp==0)
+      {
+        fc=bc
+      }
+      fill 214,52,66,44,fc
+      fc=cTile
+      if(bp==1)
+      {
+        fc=bc
+      }
+      fill 288,52,70,44,fc
+      fc=cTile
+      if(bp==2)
+      {
+        fc=bc
+      }
+      fill 268,104,90,44,fc
+      fc=cTile
+      if(bp==3)
+      {
+        fc=bc
+      }
+      fill 214,104,46,44,fc
+    }
+    bk=bq/4
+    bk=bk*4
+    if(bk==bq)
+    {
+      bp=bq/4
+      bk=bp/3
+      bk=bk*3
+      bp=bp-bk
+      fc=cTile
+      if(bp==0)
+      {
+        fc=cText
+      }
+      cirs 218,292,3,fc
+      fc=cTile
+      if(bp==1)
+      {
+        fc=cText
+      }
+      cirs 230,292,3,fc
+      fc=cTile
+      if(bp==2)
+      {
+        fc=cText
+      }
+      cirs 242,292,3,fc
+    }
+  }
+  bs++
+}

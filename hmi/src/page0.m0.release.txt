@@ -1,0 +1,18 @@
+prints "xy~",0
+prints vPage.txt,0
+prints "~",0
+covx px,vTmp.txt,0,0
+prints vTmp.txt,0
+prints "~",0
+covx py,vTmp.txt,0,0
+prints vTmp.txt,0
+// wo der Finger losließ, fürs Wischen (seit 0.6.0)
+lx=lx-6
+ly=ly-64
+prints "~",0
+covx lx,vTmp.txt,0,0
+prints vTmp.txt,0
+prints "~",0
+covx ly,vTmp.txt,0,0
+prints vTmp.txt,0
+printh ff ff ff

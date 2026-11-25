@@ -108,7 +108,7 @@ locks and alarm stay locked.
 | `src/` | Adapter (TypeScript) |
 | `admin/src/` | Admin UI (React) |
 | `docs/protocol.md` | Protocol between adapter and panel (German) |
-| `hmi/` | Compiled display software `nspanel-ui.tft`. The Nextion project is not part of the repository. |
+| `hmi/` | Display software: Nextion project `nspanel-ui.HMI`, its code as text (`hmi/src/`), fonts, symbols and the compiled `nspanel-ui.tft` |
 | `berry/` | Tasmota Berry driver |
 | `tools/serial-bridge/` | Bridge Nextion simulator ⇄ MQTT, for development without a panel |
 

@@ -23,6 +23,3 @@ admin/i18n/*/flat.txt
 build/
 admin/build/
 
-# HMI: only the compiled display software is in git (the adapter ships it), the Nextion project stays local
-hmi/*
-!hmi/nspanel-ui.tft

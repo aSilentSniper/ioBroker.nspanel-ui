@@ -1,0 +1,18 @@
+// Position beim Drücken merken, das Loslassen schickt sie an den Adapter
+px=tch0
+px=px-6
+py=tch1
+py=py-64
+// letzte Position fürs Wischen, tm0 führt sie nach, solange der Finger liegt
+lx=tch0
+ly=tch1
+// Finger geht runter, mit Seite und Position: der Adapter öffnet ein langes Drücken schon nach 1 s (seit 0.5.0)
+prints "dn~",0
+prints vPage.txt,0
+prints "~",0
+covx px,vTmp.txt,0,0
+prints vTmp.txt,0
+prints "~",0
+covx py,vTmp.txt,0,0
+prints vTmp.txt,0
+printh ff ff ff

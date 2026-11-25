@@ -1,0 +1,2048 @@
+// Finger liegt: letzte Position merken, das Loslassen meldet sie fürs Wischen (seit 0.6.0)
+if(tch0>0)
+{
+  lx=tch0
+  ly=tch1
+}
+more=1
+while(more==1)
+{
+  more=0
+  // Ende-Marker (erstes Byte 255) suchen
+  pos=0
+  need=-1
+  while(pos<usize)
+  {
+    if(u[pos]==255)
+    {
+      need=pos
+      pos=usize
+    }else
+    {
+      pos++
+    }
+  }
+  if(need>=0)
+  {
+    pos=need+3
+    if(usize>=pos)
+    {
+      vMsg.txt=""
+      if(need>0)
+      {
+        ucopy vMsg.txt,0,need,0
+      }
+      udelete pos
+      more=1
+      spstr vMsg.txt,vCmd.txt,"~",0
+      // sys2 merkt sich, ob ein Block die Nachricht kannte
+      sys2=0
+      // theme~akzent~aufAkzent (RGB565): gilt ab der nächsten Zeichnung
+      if(vCmd.txt=="theme")
+      {
+        sys2=1
+        spstr vMsg.txt,vTmp.txt,"~",1
+        covx vTmp.txt,cAccent,0,0
+        spstr vMsg.txt,vTmp.txt,"~",2
+        covx vTmp.txt,cOnAccent,0,0
+      }
+      // pg~vorlage~titel~info~seiteId
+      if(vCmd.txt=="pg")
+      {
+        sys2=1
+        spstr vMsg.txt,vTmp.txt,"~",1
+        spstr vMsg.txt,vPage.txt,"~",4
+        // Schoner verlassen: Seite neu zeichnen
+        if(sv==1)
+        {
+          if(vTmp.txt!="saver")
+          {
+            sv=0
+            // nur den Hintergrund leeren: ein Seiten-Refresh (ref 0) blockiert lange und verschluckt dabei die folgenden Nachrichten
+            fill 0,0,480,320,cBg
+          }
+        }
+        if(vTmp.txt=="saver")
+        {
+          sv=1
+          tsw m0,1
+          fill 0,0,480,320,cBg
+          fill 308,16,126,176,cTile
+          fill 292,32,158,144,cTile
+          cirs 308,32,15,cTile
+          cirs 434,32,15,cTile
+          cirs 308,176,15,cTile
+          cirs 434,176,15,cTile
+          fill 18,204,67,100,cAccent
+          fill 10,212,83,84,cAccent
+          cirs 18,212,7,cAccent
+          cirs 85,212,7,cAccent
+          cirs 18,296,7,cAccent
+          cirs 85,296,7,cAccent
+          fill 107,204,67,100,cTile
+          fill 99,212,83,84,cTile
+          cirs 107,212,7,cTile
+          cirs 174,212,7,cTile
+          cirs 107,296,7,cTile
+          cirs 174,296,7,cTile
+          fill 196,204,67,100,cTile
+          fill 188,212,83,84,cTile
+          cirs 196,212,7,cTile
+          cirs 263,212,7,cTile
+          cirs 196,296,7,cTile
+          cirs 263,296,7,cTile
+          fill 285,204,67,100,cTile
+          fill 277,212,83,84,cTile
+          cirs 285,212,7,cTile
+          cirs 352,212,7,cTile
+          cirs 285,296,7,cTile
+          cirs 352,296,7,cTile
+          fill 374,204,67,100,cTile
+          fill 366,212,83,84,cTile
+          cirs 374,212,7,cTile
+          cirs 441,212,7,cTile
+          cirs 374,296,7,cTile
+          cirs 441,296,7,cTile
+        }
+        if(vTmp.txt=="fp")
+        {
+          tsw m0,1
+        }
+      }
+      // fp~clr | fp~r~x~y~b~h~fuellung~rand~name~wert~ | fp~done
+      if(vCmd.txt=="fp")
+      {
+        sys2=1
+        spstr vMsg.txt,vTmp.txt,"~",1
+        if(vTmp.txt=="clr")
+        {
+          fill 10,64,440,240,cBg
+        }
+        // fp~hdr~titel~etagen(EG|OG)~aktive: Kopfzeile mit Titel und Etagen-Reitern
+        if(vTmp.txt=="hdr")
+        {
+          fill 0,0,480,64,cBg
+          spstr vMsg.txt,vLabel.txt,"~",3
+          spstr vMsg.txt,vTmp.txt,"~",4
+          covx vTmp.txt,ld,0,0
+          // Reiter stehen rechtsbündig vor dem Menü-Knopf, der Titel bekommt den Rest
+          ax=354
+          spstr vLabel.txt,vTmp.txt,"|",1
+          if(vTmp.txt!="")
+          {
+            ax=302
+          }
+          spstr vLabel.txt,vTmp.txt,"|",2
+          if(vTmp.txt!="")
+          {
+            ax=250
+          }
+          sy=ax-18
+          spstr vMsg.txt,vTmp.txt,"~",2
+          xstr 10,16,sy,32,1,cText,cBg,0,1,1,vTmp.txt
+          kt=0
+          while(kt<3)
+          {
+            spstr vLabel.txt,vTmp.txt,"|",kt
+            if(vTmp.txt!="")
+            {
+              fc=cTile
+              fb=cText
+              if(ld==kt)
+              {
+                fc=cAccent
+                fb=cOnAccent
+              }
+              bx=ax+6
+              ex=ax+38
+              fill bx,16,32,32,fc
+              fill ax,22,44,20,fc
+              cirs bx,22,5,fc
+              cirs ex,22,5,fc
+              cirs bx,42,5,fc
+              cirs ex,42,5,fc
+              xstr ax,16,44,32,0,fb,fc,1,1,3,vTmp.txt
+              ax=ax+52
+            }
+            kt++
+          }
+          // Menü-Knopf (drei Striche)
+          fill 412,16,32,32,cTile
+          fill 406,22,44,20,cTile
+          cirs 412,22,5,cTile
+          cirs 444,22,5,cTile
+          cirs 412,42,5,cTile
+          cirs 444,42,5,cTile
+          fill 417,26,22,3,cText
+          fill 417,31,22,3,cText
+          fill 417,36,22,3,cText
+        }
+        // fp~b~x~y~b~h~fuellung: Streifen, der die Naht zwischen zwei Rechtecken eines Raums verdeckt
+        if(vTmp.txt=="b")
+        {
+          spstr vMsg.txt,vTmp.txt,"~",2
+          covx vTmp.txt,fx,0,0
+          spstr vMsg.txt,vTmp.txt,"~",3
+          covx vTmp.txt,fy,0,0
+          spstr vMsg.txt,vTmp.txt,"~",4
+          covx vTmp.txt,fw,0,0
+          spstr vMsg.txt,vTmp.txt,"~",5
+          covx vTmp.txt,fh,0,0
+          spstr vMsg.txt,vTmp.txt,"~",6
+          covx vTmp.txt,fc,0,0
+          fx=fx+10
+          fy=fy+64
+          fill fx,fy,fw,fh,fc
+        }
+        if(vTmp.txt=="r")
+        {
+          spstr vMsg.txt,vTmp.txt,"~",2
+          covx vTmp.txt,fx,0,0
+          spstr vMsg.txt,vTmp.txt,"~",3
+          covx vTmp.txt,fy,0,0
+          spstr vMsg.txt,vTmp.txt,"~",4
+          covx vTmp.txt,fw,0,0
+          spstr vMsg.txt,vTmp.txt,"~",5
+          covx vTmp.txt,fh,0,0
+          spstr vMsg.txt,vTmp.txt,"~",6
+          covx vTmp.txt,fc,0,0
+          spstr vMsg.txt,vTmp.txt,"~",7
+          covx vTmp.txt,fb,0,0
+          fx=fx+10
+          fy=fy+64
+          fill fx,fy,fw,fh,fb
+          fx=fx+2
+          fy=fy+2
+          fw=fw-4
+          fh=fh-4
+          fill fx,fy,fw,fh,fc
+          spstr vMsg.txt,vLabel.txt,"~",8
+          spstr vMsg.txt,vTmp.txt,"~",12
+          covx vTmp.txt,kd,0,0
+          // Kachel einer Seite (Müll, Wallbox ...): Symbol oben links, Name und Status unten
+          if(kd>0)
+          {
+            spstr vMsg.txt,vTmp.txt,"~",10
+            covx vTmp.txt,ld,0,0
+            fb=cText
+            wd=cMuted
+            sy=pm+kd
+            sy=sy-1
+            if(ld==1)
+            {
+              fb=cOnAccent
+              wd=cOnAccent
+            }
+            if(fh>=64)
+            {
+              qx=fx+8
+              qy=fy+6
+              // auf der Akzentfarbe zeichnet die Icon-Schrift (Bilder haben einen festen Hintergrund)
+              if(ld==1)
+              {
+                qx=qx-2
+                qy=qy-2
+                sy=kd-1
+                substr vIco.txt,vTmp.txt,sy,1
+                xstr qx,qy,32,32,7,fb,fc,1,1,1,vTmp.txt
+              }else
+              {
+                pic qx,qy,sy
+              }
+            }
+            qx=fx+8
+            sy=fw-12
+            qy=fy+4
+            if(fh>=64)
+            {
+              qy=fy+fh
+              qy=qy-30
+            }
+            spstr vMsg.txt,vTmp.txt,"~",13
+            if(fw>=100)
+            {
+              if(fh>=88)
+              {
+                qy=fy+fh
+                qy=qy-52
+                xstr qx,qy,sy,24,4,fb,fc,0,1,1,vLabel.txt
+                qy=qy+24
+                xstr qx,qy,sy,20,5,wd,fc,0,1,1,vTmp.txt
+                vLabel.txt=""
+              }
+            }
+            if(vLabel.txt!="")
+            {
+              xstr qx,qy,sy,24,4,fb,fc,0,1,1,vLabel.txt
+              vLabel.txt=""
+            }
+          }
+          // Raum ohne Funktion (Feld 14): gedämpfte Schrift
+          kb=cText
+          spstr vMsg.txt,vTmp.txt,"~",14
+          if(vTmp.txt=="1")
+          {
+            kb=cMuted
+          }
+          spstr vMsg.txt,vTmp.txt,"~",9
+          if(vLabel.txt!="")
+          {
+            qx=fx+6
+            qy=fy+4
+            sy=fw-12
+            xstr qx,qy,sy,24,0,kb,fc,0,1,1,vLabel.txt
+            if(vTmp.txt!="")
+            {
+              qy=fy+fh
+              qy=qy-36
+              xstr qx,qy,sy,34,1,kb,fc,0,1,1,vTmp.txt
+            }
+            spstr vMsg.txt,vTmp.txt,"~",11
+            covx vTmp.txt,wd,0,0
+            qy=fy+14
+            qx=fx+fw
+            qx=qx-12
+            if(wd==1)
+            {
+              cirs qx,qy,4,cInfo
+            }
+          }
+        }
+      }
+      // rm~hdr~titel~chip: Raumseite, Kopfzeile mit Zurück-Pfeil (löscht den ganzen Bildschirm)
+      // rm~t~slot~aktiv~label~gross~unter~farbrolle~knoepfe~groesse: eine Kachel
+      if(vCmd.txt=="rm")
+      {
+        sys2=1
+        spstr vMsg.txt,vTmp.txt,"~",1
+        if(vTmp.txt=="hdr")
+        {
+          fill 0,0,480,320,cBg
+          fill 22,14,20,36,cTile
+          fill 10,26,44,12,cTile
+          cirs 22,26,11,cTile
+          cirs 42,26,11,cTile
+          cirs 22,38,11,cTile
+          cirs 42,38,11,cTile
+          line 36,24,29,32,cMuted
+          line 29,32,36,40,cMuted
+          line 37,24,30,32,cMuted
+          line 30,32,37,40,cMuted
+          spstr vMsg.txt,vTmp.txt,"~",2
+          xstr 64,14,256,36,1,cText,cBg,0,1,3,vTmp.txt
+          spstr vMsg.txt,vLabel.txt,"~",3
+          if(vLabel.txt!="")
+          {
+            fill 334,16,106,30,cTile
+            fill 324,26,126,10,cTile
+            cirs 334,26,9,cTile
+            cirs 440,26,9,cTile
+            cirs 334,36,9,cTile
+            cirs 440,36,9,cTile
+            xstr 324,16,126,30,0,cText,cTile,1,1,3,vLabel.txt
+          }
+        }
+        if(vTmp.txt=="t")
+        {
+          spstr vMsg.txt,vTmp.txt,"~",2
+          covx vTmp.txt,slot,0,0
+          fx=10
+          fy=64
+          if(slot>2)
+          {
+            fy=188
+            slot=slot-3
+          }
+          slot=slot*149
+          fx=fx+slot
+          spstr vMsg.txt,vTmp.txt,"~",3
+          covx vTmp.txt,ld,0,0
+          fc=cTile
+          fb=cMuted
+          fw=cText
+          if(ld==1)
+          {
+            fc=cAccent
+            fb=cOnAccent
+            fw=cOnAccent
+          }
+          spstr vMsg.txt,vTmp.txt,"~",7
+          if(vTmp.txt=="accent")
+          {
+            if(ld==0)
+            {
+              fw=cAccent
+            }
+          }
+          if(vTmp.txt=="ok")
+          {
+            fw=cOk
+          }
+          if(vTmp.txt=="warn")
+          {
+            fw=cWarn
+          }
+          ax=fx+16
+          bx=fx+126
+          ay=fy+16
+          by=fy+100
+          fill ax,fy,110,116,fc
+          fill fx,ay,142,84,fc
+          cirs ax,ay,15,fc
+          cirs bx,ay,15,fc
+          cirs ax,by,15,fc
+          cirs bx,by,15,fc
+          qx=fx+12
+          qy=fy+8
+          spstr vMsg.txt,vLabel.txt,"~",4
+          xstr qx,qy,126,24,0,fb,fc,0,0,3,vLabel.txt
+          spstr vMsg.txt,vLabel.txt,"~",5
+          spstr vMsg.txt,vTmp.txt,"~",9
+          if(vTmp.txt=="L")
+          {
+            qy=fy+32
+            xstr qx,qy,118,48,3,fw,fc,0,0,3,vLabel.txt
+          }else
+          {
+            qy=fy+42
+            xstr qx,qy,118,32,1,fw,fc,0,0,3,vLabel.txt
+          }
+          spstr vMsg.txt,vTmp.txt,"~",8
+          covx vTmp.txt,kd,0,0
+          spstr vMsg.txt,vLabel.txt,"~",6
+          if(kd==0)
+          {
+            if(vLabel.txt!="")
+            {
+              qy=fy+84
+              xstr qx,qy,118,24,0,fb,fc,0,0,3,vLabel.txt
+            }
+          }
+          if(kd>0)
+          {
+            kb=0
+            while(kb<2)
+            {
+              bx=fx+11
+              if(kb==1)
+              {
+                bx=fx+74
+              }
+              ay=fy+80
+              ax=bx+6
+              ex=bx+51
+              qy=ay+6
+              ey=ay+22
+              fill ax,ay,45,28,cTileAlt
+              fill bx,qy,57,16,cTileAlt
+              cirs ax,qy,5,cTileAlt
+              cirs ex,qy,5,cTileAlt
+              cirs ax,ey,5,cTileAlt
+              cirs ex,ey,5,cTileAlt
+              if(kd==1)
+              {
+                qx=bx+28
+                qy=ay+14
+                kt=0
+                while(kt<2)
+                {
+                  ey=qy+kt
+                  ax=qx-6
+                  bx=qx+6
+                  if(kb==0)
+                  {
+                    ay=ey+3
+                    by=ey-3
+                  }else
+                  {
+                    ay=ey-3
+                    by=ey+3
+                  }
+                  line ax,ay,qx,by,cText
+                  line qx,by,bx,ay,cText
+                  kt++
+                }
+              }
+              if(kd==2)
+              {
+                if(kb==0)
+                {
+                  xstr bx,ay,57,28,0,cText,cTileAlt,1,1,3,"-"
+                }else
+                {
+                  xstr bx,ay,57,28,0,cText,cTileAlt,1,1,3,"+"
+                }
+              }
+              kb++
+            }
+          }
+        }
+      }
+      // ls~c~farbe~oben~titel~unter~knopf: Müllseite, grosse Karte links
+      // ls~r~x~y~breite~farbe~name~datum~wann~gross: eine Zeile | ls~e~text: leere Liste
+      if(vCmd.txt=="ls")
+      {
+        sys2=1
+        spstr vMsg.txt,vTmp.txt,"~",1
+        if(vTmp.txt=="c")
+        {
+          spstr vMsg.txt,vTmp.txt,"~",2
+          covx vTmp.txt,fc,0,0
+          fill 26,64,160,240,fc
+          fill 10,80,192,208,fc
+          cirs 26,80,15,fc
+          cirs 186,80,15,fc
+          cirs 26,288,15,fc
+          cirs 186,288,15,fc
+          spstr vMsg.txt,vTmp.txt,"~",3
+          xstr 22,74,168,28,6,cOnAccent,fc,0,1,3,vTmp.txt
+          spstr vMsg.txt,vTmp.txt,"~",4
+          spstr vMsg.txt,vLabel.txt,"~",8
+          if(vLabel.txt=="1")
+          {
+            xstr 22,104,168,96,3,cOnAccent,fc,0,0,3,vTmp.txt
+          }else
+          {
+            xstr 22,104,168,96,1,cOnAccent,fc,0,0,3,vTmp.txt
+          }
+          spstr vMsg.txt,vTmp.txt,"~",5
+          xstr 22,204,168,36,5,cOnAccent,fc,0,0,3,vTmp.txt
+          spstr vMsg.txt,vTmp.txt,"~",6
+          if(vTmp.txt!="")
+          {
+            fill 34,248,144,44,cOnAccent
+            fill 22,260,168,20,cOnAccent
+            cirs 34,260,11,cOnAccent
+            cirs 178,260,11,cOnAccent
+            cirs 34,280,11,cOnAccent
+            cirs 178,280,11,cOnAccent
+            xstr 22,248,168,44,4,cText,cOnAccent,1,1,3,vTmp.txt
+          }
+        }
+        spstr vMsg.txt,vTmp.txt,"~",1
+        if(vTmp.txt=="r")
+        {
+          spstr vMsg.txt,vTmp.txt,"~",2
+          covx vTmp.txt,fx,0,0
+          fx=fx-10
+          spstr vMsg.txt,vTmp.txt,"~",3
+          covx vTmp.txt,fy,0,0
+          spstr vMsg.txt,vTmp.txt,"~",4
+          covx vTmp.txt,fw,0,0
+          spstr vMsg.txt,vTmp.txt,"~",5
+          covx vTmp.txt,fc,0,0
+          // Karte mit runden Ecken (Radius 14), 54 hoch
+          ax=fx+14
+          bx=fx+fw
+          bx=bx-14
+          ay=fy+14
+          by=fy+40
+          ex=fw-28
+          fill ax,fy,ex,54,cTile
+          fill fx,ay,fw,26,cTile
+          cirs ax,ay,13,cTile
+          cirs bx,ay,13,cTile
+          cirs ax,by,13,cTile
+          cirs bx,by,13,cTile
+          // Farbstreifen links
+          fill fx,ay,8,26,fc
+          qx=fx+20
+          qy=fy+5
+          // Name: Breite und Schrift kommen vom Adapter (Feld 10 und 11, seit 0.5.0), sonst 128 und Schrift 4
+          spstr vMsg.txt,vLabel.txt,"~",10
+          covx vLabel.txt,ex,0,0
+          if(ex==0)
+          {
+            ex=128
+          }
+          spstr vMsg.txt,vLabel.txt,"~",11
+          covx vLabel.txt,ey,0,0
+          if(ey==0)
+          {
+            ey=4
+          }
+          spstr vMsg.txt,vTmp.txt,"~",6
+          xstr qx,qy,ex,24,ey,cText,cTile,0,1,3,vTmp.txt
+          qy=fy+30
+          spstr vMsg.txt,vTmp.txt,"~",7
+          xstr qx,qy,128,20,5,cMuted,cTile,0,1,3,vTmp.txt
+          // wann: rechts, gross (Barlow) wenn die Liste die volle Breite hat
+          qx=fx+fw
+          qx=qx-118
+          qy=fy+7
+          spstr vMsg.txt,vTmp.txt,"~",8
+          xstr qx,qy,108,40,1,cText,cTile,2,1,3,vTmp.txt
+        }
+        spstr vMsg.txt,vTmp.txt,"~",1
+        if(vTmp.txt=="e")
+        {
+          spstr vMsg.txt,vTmp.txt,"~",2
+          xstr 10,150,440,36,1,cMuted,cBg,1,1,3,vTmp.txt
+        }
+      }
+      // ab~r~y~farbe~linie~ziel~unter~verspaetung~wann~faellt-aus: Abfahrtstafel, eine Zeile | ab~e~text: leer
+      if(vCmd.txt=="ab")
+      {
+        sys2=1
+        spstr vMsg.txt,vTmp.txt,"~",1
+        if(vTmp.txt=="r")
+        {
+          spstr vMsg.txt,vTmp.txt,"~",2
+          covx vTmp.txt,fy,0,0
+          spstr vMsg.txt,vTmp.txt,"~",3
+          covx vTmp.txt,fc,0,0
+          spstr vMsg.txt,vTmp.txt,"~",9
+          covx vTmp.txt,kd,0,0
+          fb=cText
+          fw=cMuted
+          wd=cText
+          if(kd==1)
+          {
+            fb=cMuted
+            fw=cAccent
+            wd=cMuted
+          }
+          // Zeilenkarte 448 x 54
+          ay=fy+14
+          by=fy+40
+          fill 24,fy,412,54,cTile
+          fill 10,ay,440,26,cTile
+          cirs 24,ay,13,cTile
+          cirs 436,ay,13,cTile
+          cirs 24,by,13,cTile
+          cirs 436,by,13,cTile
+          // Linien-Schild
+          ay=fy+11
+          by=fy+19
+          ex=fy+35
+          fill 28,ay,44,32,fc
+          fill 20,by,60,16,fc
+          cirs 28,by,7,fc
+          cirs 72,by,7,fc
+          cirs 28,ex,7,fc
+          cirs 72,ex,7,fc
+          spstr vMsg.txt,vTmp.txt,"~",4
+          xstr 20,ay,60,32,6,cText,fc,1,1,3,vTmp.txt
+          ay=fy+5
+          by=fy+30
+          spstr vMsg.txt,vTmp.txt,"~",5
+          xstr 92,ay,206,24,4,fb,cTile,0,1,3,vTmp.txt
+          spstr vMsg.txt,vTmp.txt,"~",6
+          xstr 92,by,206,20,5,fw,cTile,0,1,3,vTmp.txt
+          spstr vMsg.txt,vTmp.txt,"~",7
+          if(vTmp.txt!="")
+          {
+            ay=fy+15
+            xstr 300,ay,44,24,6,cAccent,cTile,2,1,3,vTmp.txt
+          }
+          ay=fy+7
+          spstr vMsg.txt,vTmp.txt,"~",8
+          xstr 346,ay,94,40,1,wd,cTile,2,1,3,vTmp.txt
+        }
+        spstr vMsg.txt,vTmp.txt,"~",1
+        if(vTmp.txt=="e")
+        {
+          spstr vMsg.txt,vTmp.txt,"~",2
+          xstr 10,150,440,36,1,cMuted,cBg,1,1,3,vTmp.txt
+        }
+        // ab~w~y~zeit~faellt_aus: nur die Minuten einer Zeile, die Karte bleibt stehen
+        spstr vMsg.txt,vTmp.txt,"~",1
+        if(vTmp.txt=="w")
+        {
+          spstr vMsg.txt,vTmp.txt,"~",2
+          covx vTmp.txt,fy,0,0
+          ay=fy+7
+          spstr vMsg.txt,vTmp.txt,"~",4
+          covx vTmp.txt,kd,0,0
+          wd=cText
+          if(kd==1)
+          {
+            wd=cMuted
+          }
+          fill 346,ay,94,40,cTile
+          spstr vMsg.txt,vTmp.txt,"~",3
+          xstr 346,ay,94,40,1,wd,cTile,2,1,1,vTmp.txt
+        }
+      }
+      // bx: Kacheln der Energie- und Wallbox-Seite
+      // bx~h~x~y~b~h~rolle~titel~wert~einheit: grosse Kachel | bx~c~x~y~b~h~titel~wert: Karte
+      // bx~r~x~y~b~titel~text~prozent: Balkenzeile | bx~k~x~y~b~h~rolle~text: Knopf
+      if(vCmd.txt=="bx")
+      {
+        sys2=1
+        kt=0
+        spstr vMsg.txt,vTmp.txt,"~",1
+        if(vTmp.txt=="h")
+        {
+          kt=1
+        }
+        if(vTmp.txt=="c")
+        {
+          kt=2
+        }
+        if(vTmp.txt=="r")
+        {
+          kt=3
+        }
+        if(vTmp.txt=="k")
+        {
+          kt=4
+        }
+        spstr vMsg.txt,vTmp.txt,"~",2
+        covx vTmp.txt,fx,0,0
+        fx=fx-10
+        spstr vMsg.txt,vTmp.txt,"~",3
+        covx vTmp.txt,fy,0,0
+        spstr vMsg.txt,vTmp.txt,"~",4
+        covx vTmp.txt,fw,0,0
+        if(kt!=3)
+        {
+          spstr vMsg.txt,vTmp.txt,"~",5
+          covx vTmp.txt,fh,0,0
+          // Farbe: Rolle 0 Akzent, 1 gruen, 2 gelb, 3 blau, 4 Kachelgrau
+          fc=cTile
+          fb=cText
+          if(kt!=2)
+          {
+            spstr vMsg.txt,vTmp.txt,"~",6
+            covx vTmp.txt,kd,0,0
+            fc=cAccent
+            fb=cOnAccent
+            if(kd==1)
+            {
+              fc=cOk
+            }
+            if(kd==2)
+            {
+              fc=cWarn
+            }
+            if(kd==3)
+            {
+              fc=cInfo
+            }
+            if(kd==4)
+            {
+              fc=cTile
+              fb=cText
+            }
+          }
+          // abgerundetes Rechteck
+          ax=fx+14
+          bx=fw-28
+          fill ax,fy,bx,fh,fc
+          ay=fy+14
+          by=fh-28
+          fill fx,ay,fw,by,fc
+          ex=fx+14
+          ey=fy+14
+          cirs ex,ey,14,fc
+          ex=fx+fw
+          ex=ex-14
+          cirs ex,ey,14,fc
+          ey=fy+fh
+          ey=ey-14
+          cirs ex,ey,14,fc
+          ex=fx+14
+          cirs ex,ey,14,fc
+        }
+        // Texte mit Vollfarben-Hintergrund (sta=1): so werden die Kanten glatt und ohne dunklen Rand gezeichnet
+        // grosse Kachel: Titel oben, Zahl unten links, Einheit unten rechts (schmaler Kasten rechts neben der Zahl)
+        if(kt==1)
+        {
+          ax=fx+14
+          bx=fw-28
+          ay=fy+10
+          spstr vMsg.txt,vTmp.txt,"~",7
+          xstr ax,ay,bx,26,6,fb,fc,0,1,1,vTmp.txt
+          ay=fy+fh
+          ay=ay-100
+          spstr vMsg.txt,vTmp.txt,"~",8
+          xstr ax,ay,bx,96,2,fb,fc,0,1,1,vTmp.txt
+          spstr vMsg.txt,vTmp.txt,"~",10
+          covx vTmp.txt,wd,0,0
+          ex=fx+fw
+          ex=ex-14
+          ex=ex-wd
+          ay=fy+fh
+          ay=ay-44
+          spstr vMsg.txt,vTmp.txt,"~",9
+          xstr ex,ay,wd,32,1,fb,fc,2,1,1,vTmp.txt
+        }
+        // Karte: kleiner Titel, darunter der Wert
+        if(kt==2)
+        {
+          ax=fx+14
+          bx=fw-28
+          ay=fy+8
+          spstr vMsg.txt,vTmp.txt,"~",6
+          xstr ax,ay,bx,20,5,cMuted,cTile,0,1,1,vTmp.txt
+          ay=fy+30
+          spstr vMsg.txt,vTmp.txt,"~",7
+          xstr ax,ay,bx,36,1,cText,cTile,0,1,1,vTmp.txt
+        }
+        // Balkenzeile: Name links, Wert rechts (je eine Haelfte), Balken darunter
+        if(kt==3)
+        {
+          // Hintergrund zuerst erneuern, damit sich die Zeile einzeln neu zeichnen laesst
+          fill fx,fy,fw,30,cTile
+          bx=fw/2
+          ex=fx+bx
+          spstr vMsg.txt,vTmp.txt,"~",5
+          xstr fx,fy,bx,20,5,cMuted,cTile,0,1,1,vTmp.txt
+          spstr vMsg.txt,vTmp.txt,"~",6
+          xstr ex,fy,bx,20,5,cText,cTile,2,1,1,vTmp.txt
+          spstr vMsg.txt,vTmp.txt,"~",7
+          covx vTmp.txt,kd,0,0
+          ay=fy+24
+          fill fx,ay,fw,6,cTileAlt
+          wd=fw*kd
+          wd=wd/100
+          if(wd>0)
+          {
+            fill fx,ay,wd,6,cText
+          }
+        }
+        // Knopf: Text mittig (Kasten innerhalb der runden Ecken)
+        if(kt==4)
+        {
+          ax=fx+14
+          bx=fw-28
+          ay=fh-32
+          ay=ay/2
+          ay=fy+ay
+          spstr vMsg.txt,vTmp.txt,"~",7
+          xstr ax,ay,bx,32,1,fb,fc,1,1,1,vTmp.txt
+        }
+      }
+      // tst: Messbild zum Prüfen von Rand und Verschiebung (rot = Displayrand, grün = 16-px-Rand)
+      // rl~bar~filter(ALLE|EG)~aktiv: Leiste der Rollo-Seite
+      // rl~t~platz~name~text~farbe~faehrt~stopp: Rollo-Kachel, ohne Name wird der Platz geleert
+      if(vCmd.txt=="rl")
+      {
+        sys2=1
+        spstr vMsg.txt,vTmp.txt,"~",1
+        if(vTmp.txt=="bar")
+        {
+          fill 24,64,412,58,cTile
+          fill 10,78,440,30,cTile
+          cirs 24,78,14,cTile
+          cirs 436,78,14,cTile
+          cirs 24,108,14,cTile
+          cirs 436,108,14,cTile
+          spstr vMsg.txt,vLabel.txt,"~",2
+          spstr vMsg.txt,vTmp.txt,"~",3
+          covx vTmp.txt,ld,0,0
+          // Filter: Platz fuer ALLE und drei Gruppen
+          kt=0
+          ax=17
+          while(kt<4)
+          {
+            spstr vLabel.txt,vTmp.txt,"|",kt
+            if(vTmp.txt!="")
+            {
+              fc=cTileAlt
+              fb=cText
+              if(ld==kt)
+              {
+                fc=cAccent
+                fb=cOnAccent
+              }
+              bx=ax+8
+              ex=ax+50
+              fill bx,71,42,44,fc
+              fill ax,79,58,28,fc
+              cirs bx,79,8,fc
+              cirs ex,79,8,fc
+              cirs bx,107,8,fc
+              cirs ex,107,8,fc
+              xstr ax,71,58,44,6,fb,fc,1,1,1,vTmp.txt
+            }
+            ax=ax+64
+            kt++
+          }
+          // alle hoch, stopp, runter
+          kt=0
+          ax=287
+          while(kt<3)
+          {
+            bx=ax+8
+            ex=ax+40
+            fill bx,71,32,44,cTileAlt
+            fill ax,79,48,28,cTileAlt
+            cirs bx,79,8,cTileAlt
+            cirs ex,79,8,cTileAlt
+            cirs bx,107,8,cTileAlt
+            cirs ex,107,8,cTileAlt
+            bx=ax+24
+            ay=93
+            kd=1
+            if(kt==1)
+            {
+              kd=3
+            }
+            if(kt==2)
+            {
+              kd=2
+            }
+            fb=cText
+            fc=cTileAlt
+            // kd: 1 hoch, 2 runter, 3 stopp; Mitte bx,ay
+            if(kd==3)
+            {
+              qx=bx-6
+              qy=ay-6
+              fill qx,qy,12,12,fb
+            }else
+            {
+              qx=bx-8
+              ex=bx+8
+              qy=ay+4
+              ey=ay-4
+              if(kd==2)
+              {
+                qy=ay-4
+                ey=ay+4
+              }
+              line qx,qy,bx,ey,fb
+              line bx,ey,ex,qy,fb
+              qy=qy+1
+              ey=ey+1
+              line qx,qy,bx,ey,fb
+              line bx,ey,ex,qy,fb
+            }
+            ax=ax+54
+            kt++
+          }
+        }
+        if(vTmp.txt=="t")
+        {
+          spstr vMsg.txt,vTmp.txt,"~",2
+          covx vTmp.txt,slot,0,0
+          fx=10
+          fy=130
+          if(slot>1)
+          {
+            fy=221
+            slot=slot-2
+          }
+          if(slot==1)
+          {
+            fx=234
+          }
+          spstr vMsg.txt,vLabel.txt,"~",3
+          if(vLabel.txt=="")
+          {
+            fill fx,fy,216,83,cBg
+          }else
+          {
+            ax=fx+14
+            fill ax,fy,188,83,cTile
+            ay=fy+14
+            fill fx,ay,216,55,cTile
+            ex=fx+14
+            ey=fy+14
+            cirs ex,ey,14,cTile
+            ex=fx+202
+            cirs ex,ey,14,cTile
+            ey=fy+69
+            cirs ex,ey,14,cTile
+            ex=fx+14
+            cirs ex,ey,14,cTile
+            qx=fx+12
+            qy=fy+10
+            xstr qx,qy,100,22,5,cMuted,cTile,0,1,1,vLabel.txt
+            spstr vMsg.txt,vTmp.txt,"~",5
+            covx vTmp.txt,kd,0,0
+            kb=cText
+            if(kd==1)
+            {
+              kb=cInfo
+            }
+            if(kd==2)
+            {
+              kb=cMuted
+            }
+            if(kd==3)
+            {
+              kb=cAccent
+            }
+            spstr vMsg.txt,vTmp.txt,"~",6
+            covx vTmp.txt,wd,0,0
+            // faehrt: kleines Dreieck vor dem Wert
+            if(wd!=0)
+            {
+              kt=0
+              while(kt<7)
+              {
+                ax=qx+kt
+                bx=qx+12
+                bx=bx-kt
+                ay=fy+46
+                if(wd==1)
+                {
+                  ay=ay+6
+                  ay=ay-kt
+                }else
+                {
+                  ay=ay+kt
+                }
+                line ax,ay,bx,ay,cAccent
+                kt++
+              }
+              qx=qx+18
+            }
+            qy=fy+34
+            spstr vMsg.txt,vTmp.txt,"~",4
+            xstr qx,qy,84,40,1,kb,cTile,0,1,1,vTmp.txt
+            spstr vMsg.txt,vTmp.txt,"~",7
+            covx vTmp.txt,ld,0,0
+            // zwei Knoepfe: hoch, runter; faehrt das Rollo und gibt es Stopp, wird runter zum Stopp
+            ay=fy+42
+            kt=0
+            while(kt<2)
+            {
+              ax=fx+114
+              if(kt==1)
+              {
+                ax=fx+164
+              }
+              fc=cTileAlt
+              fb=cText
+              kd=1
+              if(kt==1)
+              {
+                kd=2
+                if(wd!=0)
+                {
+                  if(ld==1)
+                  {
+                    kd=3
+                    fc=cAccent
+                    fb=cOnAccent
+                  }
+                }
+              }
+              bx=ax+8
+              ex=ax+36
+              qy=ay-22
+              fill bx,qy,28,44,fc
+              qy=ay-14
+              fill ax,qy,44,28,fc
+              cirs bx,qy,8,fc
+              cirs ex,qy,8,fc
+              qy=ay+14
+              cirs bx,qy,8,fc
+              cirs ex,qy,8,fc
+              bx=ax+22
+              if(kd==3)
+              {
+                qx=bx-6
+                qy=ay-6
+                fill qx,qy,12,12,fb
+              }else
+              {
+                qx=bx-8
+                ex=bx+8
+                qy=ay+4
+                ey=ay-4
+                if(kd==2)
+                {
+                  qy=ay-4
+                  ey=ay+4
+                }
+                line qx,qy,bx,ey,fb
+                line bx,ey,ex,qy,fb
+                qy=qy+1
+                ey=ey+1
+                line qx,qy,bx,ey,fb
+                line bx,ey,ex,qy,fb
+              }
+              kt++
+            }
+          }
+        }
+      }
+      // sc~st~beschriftung~wert: Statuskarte | sc~b~nummer~da~text: Knopf 0 hoch, 1 stopp, 2 runter | sc~k~titel~text: Szene
+      if(vCmd.txt=="sc")
+      {
+        sys2=1
+        spstr vMsg.txt,vTmp.txt,"~",1
+        if(vTmp.txt=="st")
+        {
+          fill 24,64,234,169,cTile
+          fill 10,78,262,141,cTile
+          cirs 24,78,14,cTile
+          cirs 258,78,14,cTile
+          cirs 24,219,14,cTile
+          cirs 258,219,14,cTile
+          // Leinwand-Symbol
+          fill 24,78,40,3,cMuted
+          fill 28,81,3,8,cMuted
+          fill 57,81,3,8,cMuted
+          fill 28,89,32,3,cMuted
+          fill 43,92,2,6,cMuted
+          spstr vMsg.txt,vTmp.txt,"~",2
+          xstr 24,116,234,20,5,cMuted,cTile,0,1,1,vTmp.txt
+          spstr vMsg.txt,vTmp.txt,"~",3
+          xstr 24,134,240,96,2,cText,cTile,0,1,1,vTmp.txt
+        }
+        if(vTmp.txt=="b")
+        {
+          spstr vMsg.txt,vTmp.txt,"~",2
+          covx vTmp.txt,kd,0,0
+          fy=kd*59
+          fy=fy+64
+          spstr vMsg.txt,vTmp.txt,"~",3
+          if(vTmp.txt!="1")
+          {
+            fill 280,fy,170,51,cBg
+          }else
+          {
+            ay=fy+10
+            by=fy+41
+            fill 290,fy,150,51,cTileAlt
+            fill 280,ay,170,31,cTileAlt
+            cirs 290,ay,10,cTileAlt
+            cirs 440,ay,10,cTileAlt
+            cirs 290,by,10,cTileAlt
+            cirs 440,by,10,cTileAlt
+            ay=fy+25
+            bx=317
+            if(kd==1)
+            {
+              qy=ay-6
+              fill 311,qy,12,12,cText
+            }else
+            {
+              qy=ay+4
+              ey=ay-4
+              if(kd==2)
+              {
+                qy=ay-4
+                ey=ay+4
+              }
+              line 309,qy,bx,ey,cText
+              line bx,ey,325,qy,cText
+              qy=qy+1
+              ey=ey+1
+              line 309,qy,bx,ey,cText
+              line bx,ey,325,qy,cText
+            }
+            // Beschriftung kommt vom Adapter (sc~b~nummer~da~text)
+            spstr vMsg.txt,vTmp.txt,"~",4
+            xstr 334,fy,110,51,6,cText,cTileAlt,0,1,1,vTmp.txt
+          }
+        }
+        if(vTmp.txt=="k")
+        {
+          spstr vMsg.txt,vLabel.txt,"~",2
+          if(vLabel.txt=="")
+          {
+            fill 10,241,440,63,cBg
+          }else
+          {
+            fill 24,241,412,63,cAccent
+            fill 10,255,440,35,cAccent
+            cirs 24,255,14,cAccent
+            cirs 436,255,14,cAccent
+            cirs 24,290,14,cAccent
+            cirs 436,290,14,cAccent
+            // Play-Symbol
+            cir 36,272,13,cOnAccent
+            cir 36,272,12,cOnAccent
+            kt=0
+            while(kt<8)
+            {
+              ax=32+kt
+              ay=265+kt
+              by=279-kt
+              line ax,ay,ax,by,cOnAccent
+              kt++
+            }
+            xstr 60,244,380,32,6,cOnAccent,cAccent,0,1,1,vLabel.txt
+            spstr vMsg.txt,vTmp.txt,"~",3
+            xstr 60,276,380,22,5,cOnAccent,cAccent,0,1,1,vTmp.txt
+          }
+        }
+      }
+      // nw: Netzwerk-Seite, Breite der linken Spalte kommt vom Adapter
+      // nw~s~breite~text~seit~zustand | nw~c~breite~platz~name~wert~einheit | nw~d~breite~name~wert
+      // nw~k~titel~netz~hinweis: Karte Gast-WLAN | nw~z~netz~text~hinweis: grosser QR-Code | nw~r~xxx~yyy~p~nnn~bits: eine QR-Zeile, die Bits stehen ab Zeichen 19 (von 0 gezählt)
+      if(vCmd.txt=="nw")
+      {
+        sys2=1
+        spstr vMsg.txt,vTmp.txt,"~",1
+        if(vTmp.txt=="r")
+        {
+          spstr vMsg.txt,vTmp.txt,"~",2
+          covx vTmp.txt,fx,0,0
+          fx=fx-10
+          spstr vMsg.txt,vTmp.txt,"~",3
+          covx vTmp.txt,fy,0,0
+          spstr vMsg.txt,vTmp.txt,"~",4
+          covx vTmp.txt,fw,0,0
+          spstr vMsg.txt,vTmp.txt,"~",5
+          covx vTmp.txt,kd,0,0
+          kt=0
+          while(kt<kd)
+          {
+            sy=kt+19
+            substr vMsg.txt,vTmp.txt,sy,1
+            if(vTmp.txt=="1")
+            {
+              fill fx,fy,fw,fw,0
+            }
+            fx=fx+fw
+            kt++
+          }
+        }
+        spstr vMsg.txt,vTmp.txt,"~",1
+        if(vTmp.txt=="k")
+        {
+          fill 296,64,140,240,cTile
+          fill 282,78,168,212,cTile
+          cirs 296,78,14,cTile
+          cirs 436,78,14,cTile
+          cirs 296,290,14,cTile
+          cirs 436,290,14,cTile
+          // WLAN-Symbol aus der Icon-Schrift
+          xstr 350,104,32,32,7,cInfo,cTile,1,1,1,"D"
+          spstr vMsg.txt,vTmp.txt,"~",2
+          xstr 282,150,168,28,6,cText,cTile,1,1,1,vTmp.txt
+          spstr vMsg.txt,vTmp.txt,"~",3
+          xstr 282,180,168,22,5,cMuted,cTile,1,1,1,vTmp.txt
+          spstr vMsg.txt,vTmp.txt,"~",4
+          xstr 282,252,168,22,5,cAccent,cTile,1,1,1,vTmp.txt
+        }
+        // grosser Code: helles Feld links, rechts der Name des Netzes
+        spstr vMsg.txt,vTmp.txt,"~",1
+        if(vTmp.txt=="z")
+        {
+          fill 10,64,440,240,cBg
+          fill 24,64,212,240,cText
+          fill 10,78,240,212,cText
+          cirs 24,78,14,cText
+          cirs 236,78,14,cText
+          cirs 24,290,14,cText
+          cirs 236,290,14,cText
+          spstr vMsg.txt,vTmp.txt,"~",2
+          xstr 266,120,184,32,6,cText,cBg,0,1,1,vTmp.txt
+          spstr vMsg.txt,vTmp.txt,"~",3
+          xstr 266,156,184,22,5,cMuted,cBg,0,1,1,vTmp.txt
+          spstr vMsg.txt,vTmp.txt,"~",4
+          xstr 266,182,184,22,5,cAccent,cBg,0,1,1,vTmp.txt
+        }
+        spstr vMsg.txt,vTmp.txt,"~",1
+        if(vTmp.txt=="s")
+        {
+          spstr vMsg.txt,vTmp.txt,"~",2
+          covx vTmp.txt,fw,0,0
+          spstr vMsg.txt,vTmp.txt,"~",5
+          covx vTmp.txt,kd,0,0
+          fc=cOk
+          fb=cOnAccent
+          if(kd==0)
+          {
+            fc=cWarn
+          }
+          if(kd==2)
+          {
+            fc=cTile
+            fb=cText
+          }
+          bx=fw-28
+          by=fw-14
+          ex=by+10
+          fill 24,64,bx,44,fc
+          fill 10,78,fw,16,fc
+          cirs 24,78,14,fc
+          cirs ex,78,14,fc
+          cirs 24,94,14,fc
+          cirs ex,94,14,fc
+          spstr vMsg.txt,vTmp.txt,"~",3
+          xstr 24,64,120,44,6,0,fc,0,1,1,vTmp.txt
+          ax=by+10
+          ax=ax-120
+          spstr vMsg.txt,vTmp.txt,"~",4
+          xstr ax,64,120,44,5,0,fc,2,1,1,vTmp.txt
+        }
+        spstr vMsg.txt,vTmp.txt,"~",1
+        if(vTmp.txt=="c")
+        {
+          spstr vMsg.txt,vTmp.txt,"~",2
+          covx vTmp.txt,fw,0,0
+          fw=fw-8
+          fw=fw/2
+          spstr vMsg.txt,vTmp.txt,"~",3
+          covx vTmp.txt,kd,0,0
+          fx=10
+          // Download blau, Upload gruen
+          kb=cInfo
+          if(kd==1)
+          {
+            fx=fw+18
+            kb=cOk
+          }
+          ax=fx+14
+          bx=fw-28
+          fill ax,116,bx,128,cTile
+          fill fx,130,fw,100,cTile
+          cirs ax,130,14,cTile
+          ex=fx+fw
+          ex=ex-14
+          cirs ex,130,14,cTile
+          cirs ax,230,14,cTile
+          cirs ex,230,14,cTile
+          qx=fx+12
+          sy=fw-24
+          // Pfeil vor der Beschriftung: Download zeigt nach unten, Upload nach oben
+          kt=0
+          while(kt<6)
+          {
+            ax=qx+kt
+            bx=qx+10
+            bx=bx-kt
+            ay=132+kt
+            if(kd==1)
+            {
+              ay=137-kt
+            }
+            line ax,ay,bx,ay,kb
+            kt++
+          }
+          ax=qx+16
+          bx=sy-16
+          spstr vMsg.txt,vTmp.txt,"~",4
+          xstr ax,124,bx,22,5,cMuted,cTile,0,1,1,vTmp.txt
+          spstr vMsg.txt,vTmp.txt,"~",5
+          xstr qx,148,sy,52,3,kb,cTile,0,1,1,vTmp.txt
+          spstr vMsg.txt,vTmp.txt,"~",6
+          xstr qx,206,sy,22,5,cMuted,cTile,0,1,1,vTmp.txt
+        }
+        spstr vMsg.txt,vTmp.txt,"~",1
+        if(vTmp.txt=="d")
+        {
+          spstr vMsg.txt,vTmp.txt,"~",2
+          covx vTmp.txt,fw,0,0
+          bx=fw-28
+          ex=fw-4
+          fill 24,252,bx,52,cTile
+          fill 10,266,fw,24,cTile
+          cirs 24,266,14,cTile
+          cirs ex,266,14,cTile
+          cirs 24,290,14,cTile
+          cirs ex,290,14,cTile
+          spstr vMsg.txt,vTmp.txt,"~",3
+          xstr 24,252,150,52,5,cMuted,cTile,0,1,1,vTmp.txt
+          ax=fw-114
+          spstr vMsg.txt,vTmp.txt,"~",4
+          xstr ax,252,110,52,1,cAccent,cTile,2,1,1,vTmp.txt
+        }
+      }
+      // mu: Musik-Seite | mu~t~titel~text~schrift | mu~p~prozent~position~laenge | mu~b~spielt | mu~s~namen~aktiv~lautstaerke
+      if(vCmd.txt=="mu")
+      {
+        sys2=1
+        spstr vMsg.txt,vTmp.txt,"~",1
+        if(vTmp.txt=="t")
+        {
+          fill 10,64,440,70,cBg
+          // langer Titel: kleinere Schrift, die Schrift-Nummer kommt vom Adapter
+          spstr vMsg.txt,vTmp.txt,"~",4
+          covx vTmp.txt,kd,0,0
+          spstr vMsg.txt,vTmp.txt,"~",2
+          xstr 10,64,440,46,kd,cText,cBg,0,1,1,vTmp.txt
+          spstr vMsg.txt,vTmp.txt,"~",3
+          xstr 10,110,440,24,4,cMuted,cBg,0,1,1,vTmp.txt
+        }
+        spstr vMsg.txt,vTmp.txt,"~",1
+        if(vTmp.txt=="p")
+        {
+          spstr vMsg.txt,vTmp.txt,"~",2
+          covx vTmp.txt,kd,0,0
+          wd=kd*44
+          wd=wd/10
+          fill 10,136,440,6,cTileAlt
+          if(wd>0)
+          {
+            fill 10,136,wd,6,cText
+          }
+          spstr vMsg.txt,vTmp.txt,"~",3
+          xstr 10,146,100,20,5,cMuted,cBg,0,1,1,vTmp.txt
+          spstr vMsg.txt,vTmp.txt,"~",4
+          xstr 350,146,100,20,5,cMuted,cBg,2,1,1,vTmp.txt
+        }
+        spstr vMsg.txt,vTmp.txt,"~",1
+        if(vTmp.txt=="b")
+        {
+          spstr vMsg.txt,vTmp.txt,"~",2
+          covx vTmp.txt,kd,0,0
+          // zurueck
+          fill 22,172,76,62,cTile
+          fill 10,184,100,38,cTile
+          cirs 22,184,12,cTile
+          cirs 98,184,12,cTile
+          cirs 22,222,12,cTile
+          cirs 98,222,12,cTile
+          fill 48,191,3,24,cText
+          // weiter
+          fill 362,172,76,62,cTile
+          fill 350,184,100,38,cTile
+          cirs 362,184,12,cTile
+          cirs 438,184,12,cTile
+          cirs 362,222,12,cTile
+          cirs 438,222,12,cTile
+          fill 409,191,3,24,cText
+          kt=0
+          while(kt<12)
+          {
+            ay=191+kt
+            by=215-kt
+            ax=53+kt
+            line ax,ay,ax,by,cText
+            ax=407-kt
+            line ax,ay,ax,by,cText
+            kt++
+          }
+          // Play oder Pause
+          fill 130,172,200,62,cAccent
+          fill 118,184,224,38,cAccent
+          cirs 130,184,12,cAccent
+          cirs 330,184,12,cAccent
+          cirs 130,222,12,cAccent
+          cirs 330,222,12,cAccent
+          if(kd==1)
+          {
+            fill 220,189,7,28,cOnAccent
+            fill 233,189,7,28,cOnAccent
+          }else
+          {
+            kt=0
+            while(kt<14)
+            {
+              ax=222+kt
+              ay=189+kt
+              by=217-kt
+              line ax,ay,ax,by,cOnAccent
+              kt++
+            }
+          }
+        }
+        spstr vMsg.txt,vTmp.txt,"~",1
+        if(vTmp.txt=="s")
+        {
+          fill 10,244,440,60,cBg
+          spstr vMsg.txt,vLabel.txt,"~",2
+          spstr vMsg.txt,vTmp.txt,"~",3
+          covx vTmp.txt,ld,0,0
+          kt=0
+          ax=10
+          while(kt<4)
+          {
+            spstr vLabel.txt,vTmp.txt,"|",kt
+            if(vTmp.txt!="")
+            {
+              bx=ax+10
+              ex=ax+68
+              fill bx,252,58,44,cTile
+              fill ax,262,78,24,cTile
+              cirs bx,262,10,cTile
+              cirs ex,262,10,cTile
+              cirs bx,286,10,cTile
+              cirs ex,286,10,cTile
+              if(ld==kt)
+              {
+                ey=ax+77
+                fill ax,262,2,24,cAccent
+                fill ey,262,2,24,cAccent
+                fill bx,252,58,2,cAccent
+                fill bx,294,58,2,cAccent
+              }
+              xstr ax,252,78,44,5,cText,cTile,1,1,1,vTmp.txt
+            }
+            ax=ax+84
+            kt++
+          }
+          // leiser, Wert, lauter
+          fill 356,252,16,44,cTile
+          fill 346,262,36,24,cTile
+          cirs 356,262,10,cTile
+          cirs 372,262,10,cTile
+          cirs 356,286,10,cTile
+          cirs 372,286,10,cTile
+          fill 357,273,14,3,cText
+          fill 424,252,16,44,cTile
+          fill 414,262,36,24,cTile
+          cirs 424,262,10,cTile
+          cirs 440,262,10,cTile
+          cirs 424,286,10,cTile
+          cirs 440,286,10,cTile
+          fill 425,273,14,3,cText
+          fill 431,267,3,14,cText
+          spstr vMsg.txt,vTmp.txt,"~",4
+          xstr 382,252,32,44,6,cText,cBg,1,1,1,vTmp.txt
+        }
+      }
+      // pn~k~titel: PIN-Tastenfeld | pn~s~ziffern~hinweis: Punkte und Hinweis
+      if(vCmd.txt=="pn")
+      {
+        sys2=1
+        spstr vMsg.txt,vTmp.txt,"~",1
+        if(vTmp.txt=="k")
+        {
+          // Schloss
+          fill 22,110,3,10,cAccent
+          fill 41,110,3,10,cAccent
+          fill 25,106,16,3,cAccent
+          fill 16,120,34,22,cAccent
+          // Titel kommt vom Adapter (pn~k~titel)
+          spstr vMsg.txt,vLabel.txt,"~",2
+          xstr 14,150,196,34,1,cText,cBg,0,1,1,vLabel.txt
+          kt=0
+          while(kt<12)
+          {
+            bp=kt/3
+            bq=bp*3
+            bq=kt-bq
+            fx=bq*80
+            fx=fx+214
+            fy=bp*74
+            fy=fy+14
+            fc=cTile
+            fb=cText
+            if(kt==9)
+            {
+              fc=cTileAlt
+            }
+            if(kt==11)
+            {
+              fc=cAccent
+              fb=cOnAccent
+            }
+            ax=fx+10
+            bx=fx+64
+            ay=fy+10
+            by=fy+58
+            fill ax,fy,54,68,fc
+            fill fx,ay,74,48,fc
+            cirs ax,ay,10,fc
+            cirs bx,ay,10,fc
+            cirs ax,by,10,fc
+            cirs bx,by,10,fc
+            sy=kt+1
+            covx sy,vTmp.txt,0,0
+            if(kt==9)
+            {
+              vTmp.txt="<"
+            }
+            if(kt==10)
+            {
+              vTmp.txt="0"
+            }
+            if(kt==11)
+            {
+              vTmp.txt="OK"
+            }
+            xstr fx,fy,74,68,1,fb,fc,1,1,1,vTmp.txt
+            kt++
+          }
+        }
+        if(vTmp.txt=="s")
+        {
+          fill 10,190,204,24,cBg
+          spstr vMsg.txt,vTmp.txt,"~",2
+          covx vTmp.txt,kd,0,0
+          kt=0
+          while(kt<4)
+          {
+            ax=kt*30
+            ax=ax+24
+            if(kt<kd)
+            {
+              cirs ax,202,9,cAccent
+            }else
+            {
+              cir ax,202,9,cMuted
+              cir ax,202,8,cMuted
+            }
+            kt++
+          }
+          spstr vMsg.txt,vTmp.txt,"~",3
+          xstr 10,268,204,24,5,cMuted,cBg,0,1,1,vTmp.txt
+        }
+      }
+      // sv: Service-Seite, vier Kacheln | sv~c~platz~titel~wert~text~stil
+      // sv~i~platz~titel~z1~z2~z3~z4 | sv~r~platz~titel~n1~s1~n2~s2 | sv~k~platz~titel~text~aktiv
+      if(vCmd.txt=="sv")
+      {
+        sys2=1
+        spstr vMsg.txt,vLabel.txt,"~",1
+        spstr vMsg.txt,vTmp.txt,"~",2
+        covx vTmp.txt,slot,0,0
+        fx=10
+        fy=64
+        if(slot>1)
+        {
+          fy=188
+          slot=slot-2
+        }
+        slot=slot*224
+        fx=fx+slot
+        // Hintergrund: gelb fuer ein bereites Update, Akzent fuer die Rueckfrage beim Neustart
+        fc=cTile
+        fb=cText
+        fw=cMuted
+        if(vLabel.txt=="c")
+        {
+          spstr vMsg.txt,vTmp.txt,"~",6
+          if(vTmp.txt=="1")
+          {
+            fc=cWarn
+            fb=cOnAccent
+            fw=cOnAccent
+          }
+        }
+        if(vLabel.txt=="k")
+        {
+          spstr vMsg.txt,vTmp.txt,"~",5
+          if(vTmp.txt=="1")
+          {
+            fc=cAccent
+            fb=cOnAccent
+            fw=cOnAccent
+          }
+        }
+        ax=fx+14
+        bx=fx+202
+        ay=fy+14
+        by=fy+102
+        fill ax,fy,188,116,fc
+        fill fx,ay,216,88,fc
+        cirs ax,ay,14,fc
+        cirs bx,ay,14,fc
+        cirs ax,by,14,fc
+        cirs bx,by,14,fc
+        qx=fx+12
+        qy=fy+8
+        if(vLabel.txt!="k")
+        {
+          spstr vMsg.txt,vTmp.txt,"~",3
+          xstr qx,qy,192,22,5,fw,fc,0,1,1,vTmp.txt
+        }
+        if(vLabel.txt=="c")
+        {
+          qy=fy+32
+          spstr vMsg.txt,vTmp.txt,"~",4
+          xstr qx,qy,192,38,1,fb,fc,0,1,1,vTmp.txt
+          qy=fy+76
+          spstr vMsg.txt,vTmp.txt,"~",5
+          xstr qx,qy,192,24,5,fw,fc,0,1,1,vTmp.txt
+        }
+        if(vLabel.txt=="i")
+        {
+          kt=0
+          while(kt<4)
+          {
+            kd=kt+4
+            qy=kt*20
+            qy=qy+fy
+            qy=qy+30
+            spstr vMsg.txt,vTmp.txt,"~",kd
+            kb=cText
+            if(kt>1)
+            {
+              kb=cMuted
+            }
+            xstr qx,qy,192,20,5,kb,fc,0,1,1,vTmp.txt
+            kt++
+          }
+        }
+        if(vLabel.txt=="r")
+        {
+          ax=fx+128
+          kt=0
+          while(kt<2)
+          {
+            qy=kt*34
+            qy=qy+fy
+            qy=qy+36
+            kd=kt*2
+            kd=kd+4
+            spstr vMsg.txt,vTmp.txt,"~",kd
+            xstr qx,qy,110,30,5,cText,fc,0,1,1,vTmp.txt
+            kd=kd+1
+            spstr vMsg.txt,vTmp.txt,"~",kd
+            kb=cMuted
+            if(vTmp.txt=="AN")
+            {
+              kb=cOk
+            }
+            xstr ax,qy,76,30,6,kb,fc,2,1,1,vTmp.txt
+            kt++
+          }
+        }
+        if(vLabel.txt=="k")
+        {
+          // Pfeil im Kreis: Kreis, oben rechts eine Luecke, darin die Pfeilspitze
+          ax=fx+28
+          ay=fy+28
+          cir ax,ay,13,fw
+          cir ax,ay,12,fw
+          cir ax,ay,11,fw
+          bx=ax+1
+          by=ay-14
+          fill bx,by,15,13,fc
+          kt=0
+          while(kt<7)
+          {
+            bx=ax+7
+            bx=bx+kt
+            by=ay-14
+            by=by+kt
+            ey=ay-1
+            ey=ey-kt
+            line bx,by,bx,ey,fw
+            kt++
+          }
+          qy=fy+50
+          spstr vMsg.txt,vTmp.txt,"~",3
+          xstr qx,qy,192,28,6,fb,fc,0,1,1,vTmp.txt
+          qy=fy+80
+          spstr vMsg.txt,vTmp.txt,"~",4
+          xstr qx,qy,192,24,5,fw,fc,0,1,1,vTmp.txt
+        }
+      }
+      // dr~f|b|l|t~...: allgemeine Formen, damit zeichnet der Adapter neue Seiten ohne neue Display-Software
+      // dr~f~x~y~b~h~farbe | dr~b~x~y~b~h~farbe~radius | dr~l~x1~y1~x2~y2~farbe | dr~t~x~y~b~h~farbe~grund~schrift~ausrichtung~text
+      if(vCmd.txt=="dr")
+      {
+        sys2=1
+        spstr vMsg.txt,vLabel.txt,"~",1
+        spstr vMsg.txt,vTmp.txt,"~",2
+        covx vTmp.txt,fx,0,0
+        fx=fx-10
+        spstr vMsg.txt,vTmp.txt,"~",3
+        covx vTmp.txt,fy,0,0
+        spstr vMsg.txt,vTmp.txt,"~",4
+        covx vTmp.txt,fw,0,0
+        spstr vMsg.txt,vTmp.txt,"~",5
+        covx vTmp.txt,fh,0,0
+        spstr vMsg.txt,vTmp.txt,"~",6
+        covx vTmp.txt,fc,0,0
+        if(vLabel.txt=="f")
+        {
+          fill fx,fy,fw,fh,fc
+        }
+        if(vLabel.txt=="l")
+        {
+          // bei Linien ist das dritte Feld ein x: auch dort gilt die Blende
+          fw=fw-10
+          line fx,fy,fw,fh,fc
+        }
+        if(vLabel.txt=="b")
+        {
+          spstr vMsg.txt,vTmp.txt,"~",7
+          covx vTmp.txt,kd,0,0
+          ax=fx+kd
+          ay=fy+kd
+          bx=fx+fw
+          bx=bx-kd
+          by=fy+fh
+          by=by-kd
+          ex=fw-kd
+          ex=ex-kd
+          ey=fh-kd
+          ey=ey-kd
+          fill ax,fy,ex,fh,fc
+          fill fx,ay,fw,ey,fc
+          cirs ax,ay,kd,fc
+          cirs bx,ay,kd,fc
+          cirs ax,by,kd,fc
+          cirs bx,by,kd,fc
+        }
+        if(vLabel.txt=="t")
+        {
+          spstr vMsg.txt,vTmp.txt,"~",7
+          covx vTmp.txt,fb,0,0
+          spstr vMsg.txt,vTmp.txt,"~",8
+          covx vTmp.txt,kd,0,0
+          spstr vMsg.txt,vTmp.txt,"~",9
+          covx vTmp.txt,kt,0,0
+          spstr vMsg.txt,vTmp.txt,"~",10
+          xstr fx,fy,fw,fh,kd,fc,fb,kt,1,1,vTmp.txt
+        }
+      }
+      if(vCmd.txt=="tst")
+      {
+        sys2=1
+        fill 0,0,480,320,cBg
+        fill 0,0,480,3,63488
+        fill 0,317,480,3,63488
+        fill 0,0,3,320,63488
+        fill 477,0,3,320,63488
+        fill 16,16,448,1,2016
+        fill 16,303,448,1,2016
+        fill 16,16,1,288,2016
+        fill 463,16,1,288,2016
+        fill 238,0,4,320,cMuted
+        fill 0,158,480,4,cMuted
+        fill 440,0,1,14,65535
+        fill 445,0,1,8,65535
+        fill 450,0,1,14,65535
+        fill 455,0,1,8,65535
+        fill 460,0,1,14,65535
+        fill 465,0,1,8,65535
+        fill 470,0,1,14,65535
+        fill 475,0,1,8,65535
+        fill 480,0,1,14,65535
+      }
+      // tstc: Farbbalken (schwarz, 3 Grau, weiß, rot, grün, blau) zum Prüfen der Farbdarstellung
+      if(vCmd.txt=="tstc")
+      {
+        sys2=1
+        fill 0,0,480,320,0
+        fill 0,0,60,320,0
+        fill 60,0,60,320,2178
+        fill 120,0,60,320,10565
+        fill 180,0,60,320,21130
+        fill 240,0,60,320,42260
+        fill 300,0,60,320,65535
+        fill 360,0,40,320,63488
+        fill 400,0,40,320,2016
+        fill 440,0,40,320,31
+      }
+      // tstd: sechs Hintergrund/Kachel-Paare zum Vergleichen (Nummer 1 = Standardpalette)
+      if(vCmd.txt=="tstd")
+      {
+        sys2=1
+        fill 0,0,80,320,2178
+        fill 10,90,60,120,6372
+        xstr 0,10,80,30,0,63390,2178,1,1,3,"1"
+        fill 80,0,80,320,2177
+        fill 90,90,60,120,6370
+        xstr 80,10,80,30,0,63390,2177,1,1,3,"2"
+        fill 160,0,80,320,2145
+        fill 170,90,60,120,6337
+        xstr 160,10,80,30,0,63390,2145,1,1,3,"3"
+        fill 240,0,80,320,4192
+        fill 250,90,60,120,6337
+        xstr 240,10,80,30,0,63390,4192,1,1,3,"4"
+        fill 320,0,80,320,2112
+        fill 330,90,60,120,6273
+        xstr 320,10,80,30,0,63390,2112,1,1,3,"5"
+        fill 400,0,80,320,0
+        fill 410,90,60,120,2144
+        xstr 400,10,80,30,0,63390,0,1,1,3,"6"
+      }
+      // mn~dots~anzahl~aktiv: Seitenpunkte im Kopf des Menüs
+      // mn~t~platz~hervor~symbol~titel~status: eine Menü-Kachel (Symbol, Titel, Status)
+      if(vCmd.txt=="mn")
+      {
+        sys2=1
+        spstr vMsg.txt,vTmp.txt,"~",1
+        if(vTmp.txt=="dots")
+        {
+          spstr vMsg.txt,vTmp.txt,"~",2
+          covx vTmp.txt,kd,0,0
+          spstr vMsg.txt,vTmp.txt,"~",3
+          covx vTmp.txt,kt,0,0
+          if(kd>1)
+          {
+            ax=kd*14
+            ax=450-ax
+            ax=ax+7
+            kb=0
+            while(kb<kd)
+            {
+              fc=cTileAlt
+              if(kb==kt)
+              {
+                fc=cText
+              }
+              cirs ax,32,4,fc
+              ax=ax+14
+              kb++
+            }
+          }
+        }
+        spstr vMsg.txt,vTmp.txt,"~",1
+        if(vTmp.txt=="t")
+        {
+          spstr vMsg.txt,vTmp.txt,"~",2
+          covx vTmp.txt,slot,0,0
+          fx=10
+          fy=64
+          if(slot>2)
+          {
+            fy=188
+            slot=slot-3
+          }
+          slot=slot*149
+          fx=fx+slot
+          spstr vMsg.txt,vTmp.txt,"~",3
+          covx vTmp.txt,ld,0,0
+          fc=cTile
+          fb=cText
+          fw=cMuted
+          sy=pm
+          if(ld==1)
+          {
+            fc=cAccent
+            fb=cOnAccent
+            fw=cOnAccent
+          }
+          spstr vMsg.txt,vTmp.txt,"~",4
+          covx vTmp.txt,wd,0,0
+          sy=sy+wd
+          ax=fx+16
+          bx=fx+126
+          ay=fy+16
+          by=fy+100
+          fill ax,fy,110,116,fc
+          fill fx,ay,142,84,fc
+          cirs ax,ay,15,fc
+          cirs bx,ay,15,fc
+          cirs ax,by,15,fc
+          cirs bx,by,15,fc
+          qx=fx+12
+          qy=fy+10
+          if(ld==1)
+          {
+            qx=qx-2
+            qy=qy-2
+            substr vIco.txt,vTmp.txt,wd,1
+            xstr qx,qy,32,32,7,fb,fc,1,1,1,vTmp.txt
+            qx=qx+2
+          }else
+          {
+            pic qx,qy,sy
+          }
+          qy=fy+42
+          spstr vMsg.txt,vLabel.txt,"~",5
+          xstr qx,qy,122,28,6,fb,fc,0,0,3,vLabel.txt
+          qy=fy+72
+          spstr vMsg.txt,vLabel.txt,"~",6
+          xstr qx,qy,122,36,5,fw,fc,0,0,3,vLabel.txt
+        }
+      }
+      // time~HH:MM~Datum~LangesDatum (gezeichnet wird nur im Schoner)
+      if(vCmd.txt=="time")
+      {
+        sys2=1
+        if(sv==1)
+        {
+          spstr vMsg.txt,vTmp.txt,"~",1
+          // Uhr in Schrift 9 (Barlow 144, seit 0.7.0): ganzer Platz zwischen Datum (bis y 52) und Vorhersage (ab y 204)
+          xstr 10,52,280,150,9,cText,cBg,0,1,1,vTmp.txt
+          spstr vMsg.txt,vTmp.txt,"~",3
+          xstr 10,16,280,36,1,cMuted,cBg,0,1,1,vTmp.txt
+        }
+      }
+      // wx~symbol~temperatur~text~gefuehlt~wind
+      if(vCmd.txt=="wx")
+      {
+        sys2=1
+        if(sv==1)
+        {
+          spstr vMsg.txt,vTmp.txt,"~",1
+          covx vTmp.txt,sy,0,0
+          sy=sy+pb
+          pic 304,26,sy
+          spstr vMsg.txt,vTmp.txt,"~",2
+          xstr 358,22,82,56,3,cText,cTile,2,1,1,vTmp.txt
+          spstr vMsg.txt,vTmp.txt,"~",3
+          xstr 304,112,136,26,0,cText,cTile,0,1,1,vTmp.txt
+          spstr vMsg.txt,vTmp.txt,"~",4
+          xstr 304,138,136,24,0,cMuted,cTile,0,1,1,vTmp.txt
+          spstr vMsg.txt,vTmp.txt,"~",5
+          xstr 304,162,136,24,0,cMuted,cTile,0,1,1,vTmp.txt
+        }
+      }
+      // fc~spalte~tag~symbol~max / min
+      if(vCmd.txt=="fc")
+      {
+        sys2=1
+        if(sv==1)
+        {
+          spstr vMsg.txt,vTmp.txt,"~",1
+          covx vTmp.txt,fh,0,0
+          fx=fh*89
+          fx=fx+10
+          fc=cTile
+          fb=cMuted
+          fw=cText
+          if(fh==0)
+          {
+            fc=cAccent
+            fb=cOnAccent
+            fw=cOnAccent
+          }
+          // Kachel innen leeren, ohne die runden Ecken zu berühren
+          fy=fx+8
+          fill fy,204,67,16,fc
+          fill fx,220,83,68,fc
+          fill fy,288,67,16,fc
+          spstr vMsg.txt,vTmp.txt,"~",2
+          xstr fx,212,83,24,0,fb,fc,1,1,3,vTmp.txt
+          spstr vMsg.txt,vTmp.txt,"~",3
+          covx vTmp.txt,sy,0,0
+          fy=fx+25
+          if(fh==0)
+          {
+            sy=sy+7
+            substr vIco.txt,vTmp.txt,sy,1
+            xstr fy,240,32,32,7,fb,fc,1,1,1,vTmp.txt
+          }else
+          {
+            sy=sy+ps
+            pic fy,240,sy
+          }
+          spstr vMsg.txt,vTmp.txt,"~",4
+          xstr fx,272,83,24,0,fw,fc,1,1,3,vTmp.txt
+        }
+      }
+      // dim~prozent
+      if(vCmd.txt=="dim")
+      {
+        sys2=1
+        spstr vMsg.txt,vTmp.txt,"~",1
+        covx vTmp.txt,fx,0,0
+        dim=fx
+      }
+      // jede Nachricht zeigt: Adapter ist da (der Zähler age wird in tm1 hochgezählt)
+      // offline: der Treiber meldet, dass die MQTT-Verbindung weg ist
+      if(vCmd.txt=="offline")
+      {
+        sys2=1
+        online=0
+      }
+      age=0
+      if(online==0)
+      {
+        // erst eine Seiten-Nachricht (pg oder fp) zeigt, dass der Adapter alles neu sendet; Uhrzeit, Farben, Abfragen des Treibers zählen nicht
+        if(vCmd.txt=="pg")
+        {
+          online=1
+          bo=1
+          vis tBoot,0
+        }
+        if(vCmd.txt=="fp")
+        {
+          online=1
+          bo=1
+          vis tBoot,0
+        }
+      }
+      // unbekannte Nachricht: unterwegs beschädigt, der Adapter zeichnet die Seite neu
+      if(sys2==0)
+      {
+        prints "bad~",0
+        prints vCmd.txt,0
+        printh ff ff ff
+      }
+      // Quittung: der Treiber schickt die nächste Nachricht erst, wenn diese fertig gezeichnet ist
+      prints "k",0
+      printh ff ff ff
+    }
+  }
+}

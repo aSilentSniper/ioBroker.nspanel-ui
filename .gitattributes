@@ -1,0 +1,4 @@
+# Nextion project and compiled display software: binary, no line ending changes, no diffs
+*.HMI binary
+*.tft binary
+*.zi binary
