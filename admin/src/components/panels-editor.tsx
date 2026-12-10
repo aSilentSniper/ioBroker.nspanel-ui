@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import type Connection from '@iobroker/adapter-react/Connection';
+import type { AdminConnection as Connection } from '@iobroker/adapter-react-v5';
 import type { PageConfig } from '../../../src/lib/pages';
 import { newPanel, panelPath, panelProblems, type PanelEntry } from '../../../src/lib/panelconfig';
 import { updateAction, updateProgress, type UpdateKind } from '../../../src/lib/device';
@@ -95,7 +95,7 @@ export default function PanelsEditor(props: PanelsEditorProps): React.JSX.Elemen
 	 */
 	function ask(command: string, data: Record<string, string>): Promise<Record<string, any> | undefined> {
 		return Promise.race([
-			socket.sendTo(adapter, command, data) as Promise<Record<string, any> | undefined>,
+			socket.sendTo<Record<string, any> | undefined>(adapter, command, data),
 			new Promise<undefined>(resolve => setTimeout(() => resolve(undefined), NO_ANSWER_MS)),
 		]);
 	}

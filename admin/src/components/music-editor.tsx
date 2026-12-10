@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import type Connection from '@iobroker/adapter-react/Connection';
+import type { AdminConnection as Connection } from '@iobroker/adapter-react-v5';
 import {
 	alexaDevices,
 	alexaPlayer,

@@ -1,24 +1,25 @@
 import React from 'react';
-import ReactDOM from 'react-dom';
-import { MuiThemeProvider } from '@material-ui/core/styles';
-import theme from '@iobroker/adapter-react/Theme';
-import Utils from '@iobroker/adapter-react/Components/Utils';
+import { createRoot } from 'react-dom/client';
+import { StyledEngineProvider, ThemeProvider } from '@mui/material/styles';
+import { Theme, Utils } from '@iobroker/adapter-react-v5';
 import App from './app';
 
 let themeName = Utils.getThemeName();
+const root = createRoot(document.getElementById('root')!);
 
 function build(): void {
-	ReactDOM.render(
-		<MuiThemeProvider theme={theme(themeName)}>
-			<App
-				adapterName="nspanel-ui"
-				onThemeChange={_theme => {
-					themeName = _theme;
-					build();
-				}}
-			/>
-		</MuiThemeProvider>,
-		document.getElementById('root'),
+	root.render(
+		<StyledEngineProvider injectFirst>
+			<ThemeProvider theme={Theme(themeName)}>
+				<App
+					adapterName="nspanel-ui"
+					onThemeChange={_theme => {
+						themeName = _theme;
+						build();
+					}}
+				/>
+			</ThemeProvider>
+		</StyledEngineProvider>,
 	);
 }
 

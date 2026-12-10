@@ -1,6 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
-import SelectID from '@iobroker/adapter-react/Dialogs/SelectID';
-import type Connection from '@iobroker/adapter-react/Connection';
+import {
+	DialogSelectID as SelectID,
+	type AdminConnection as Connection,
+	type IobTheme,
+} from '@iobroker/adapter-react-v5';
 import {
 	floorNameProblem,
 	floorNames,
@@ -77,6 +80,7 @@ interface SettingsProps {
 	socket: Connection;
 	themeName: string;
 	themeType: string;
+	theme: IobTheme;
 	adapterName: string;
 	instance: number;
 }
@@ -1333,6 +1337,7 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 					socket={props.socket}
 					themeName={props.themeName}
 					themeType={props.themeType}
+					theme={props.theme}
 					title={t('Datenpunkt wählen')}
 					selected={pick.current}
 					onClose={() => setPick(null)}

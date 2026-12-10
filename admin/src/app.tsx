@@ -1,18 +1,9 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 import React from 'react';
-import { type Theme, type StyleRules, withStyles } from '@material-ui/core/styles';
 
-import GenericApp from '@iobroker/adapter-react/GenericApp';
+import { GenericApp, I18n, type GenericAppProps, type GenericAppSettings } from '@iobroker/adapter-react-v5';
 import { setLanguage } from '../../src/lib/i18n';
 import Settings from './components/settings';
-
-// the language GenericApp read from the system settings (the import resolves to the i18n folder next to it)
-const I18n: { getLanguage: () => string } = require('@iobroker/adapter-react/i18n').default;
-import type { GenericAppProps, GenericAppSettings } from '@iobroker/adapter-react/types';
-
-const styles = (_theme: Theme): StyleRules => ({
-	root: {},
-});
 
 class App extends GenericApp {
 	constructor(props: GenericAppProps) {
@@ -59,13 +50,13 @@ class App extends GenericApp {
 	}
 
 	/**
-	 * Settings as last saved, readable. GenericApp keeps the saved ones with encrypted secrets, so every
-	 * password would count as changed; this copy is taken from what the admin showed when saving worked.
+	 * Settings as last saved, readable: taken when they are loaded and again whenever saving worked.
+	 * GenericApp keeps its own copy private.
 	 */
 	private savedPlain: Record<string, any> | undefined;
 
-	componentDidUpdate(_props: unknown, previous: { changed?: boolean }): void {
-		if (previous.changed && !this.state.changed) {
+	componentDidUpdate(_props: unknown, previous: { changed?: boolean; loaded?: boolean }): void {
+		if ((!previous.loaded && this.state.loaded) || (previous.changed && !this.state.changed)) {
 			this.savedPlain = JSON.parse(JSON.stringify(this.state.native));
 		}
 	}
@@ -82,7 +73,7 @@ class App extends GenericApp {
 				<Settings
 					native={this.state.native}
 					// nothing unsaved while ioBroker says so; otherwise compare with the readable saved settings
-					saved={this.state.changed ? (this.savedPlain ?? this.savedNative) : this.state.native}
+					saved={this.state.changed ? (this.savedPlain ?? this.state.native) : this.state.native}
 					onChange={(attr, value) => this.updateNativeValue(attr, value)}
 					onChangeMany={entries => this.updateMany(entries)}
 					socket={this.socket}
@@ -90,6 +81,7 @@ class App extends GenericApp {
 					instance={this.instance}
 					themeName={this.state.themeName}
 					themeType={this.state.themeType}
+					theme={this.state.theme}
 				/>
 				{this.renderError()}
 				{this.renderToast()}
@@ -99,4 +91,4 @@ class App extends GenericApp {
 	}
 }
 
-export default withStyles(styles)(App);
+export default App;
