@@ -9,7 +9,8 @@ class App extends GenericApp {
 	constructor(props: GenericAppProps) {
 		const extendedProps: GenericAppSettings = {
 			...props,
-			encryptedFields: ['mqttPassword', 'wifiPasswords', 'pinCode'],
+			// no encryptedFields: GenericApp takes the secrets from encryptedNative in io-package.json;
+			// naming them here too decrypts them twice on load and stores them readable on save
 			translations: {
 				en: require('./i18n/en.json'),
 				de: require('./i18n/de.json'),
