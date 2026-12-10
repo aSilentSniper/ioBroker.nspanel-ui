@@ -23,3 +23,10 @@ admin/i18n/*/flat.txt
 build/
 admin/build/
 
+
+# Interne Notizen und Werkzeuge (nur lokal)
+TODO.md
+UEBERGABE.md
+UX_AUDIT.md
+CLAUDE.md
+tools/ux-test/
