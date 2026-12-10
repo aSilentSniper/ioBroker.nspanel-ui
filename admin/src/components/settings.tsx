@@ -455,7 +455,8 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 	useEffect(() => {
 		let alive = true;
 		const ask = (): void => {
-			(props.socket.sendTo(`${props.adapterName}.${props.instance}`, 'versions', {}) as Promise<unknown>)
+			props.socket
+				.sendTo<unknown>(`${props.adapterName}.${props.instance}`, 'versions', {})
 				.then(answer => alive && answer && typeof answer === 'object' && setShipped(answer))
 				.catch(() => undefined);
 		};
