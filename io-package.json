@@ -33,15 +33,15 @@
 		"desc": {
 			"en": "Freely configurable user interface for the Sonoff NSPanel with floor plan, room pages and custom themes",
 			"de": "Frei konfigurierbare Oberfläche für das Sonoff NSPanel mit Grundriss, Raumseiten und eigenen Farben",
-			"ru": "Freely configurable user interface for the Sonoff NSPanel with floor plan, room pages and custom themes",
-			"pt": "Freely configurable user interface for the Sonoff NSPanel with floor plan, room pages and custom themes",
-			"nl": "Freely configurable user interface for the Sonoff NSPanel with floor plan, room pages and custom themes",
-			"fr": "Freely configurable user interface for the Sonoff NSPanel with floor plan, room pages and custom themes",
-			"it": "Freely configurable user interface for the Sonoff NSPanel with floor plan, room pages and custom themes",
-			"es": "Freely configurable user interface for the Sonoff NSPanel with floor plan, room pages and custom themes",
-			"pl": "Freely configurable user interface for the Sonoff NSPanel with floor plan, room pages and custom themes",
-			"uk": "Freely configurable user interface for the Sonoff NSPanel with floor plan, room pages and custom themes",
-			"zh-cn": "Freely configurable user interface for the Sonoff NSPanel with floor plan, room pages and custom themes"
+			"ru": "Свободно настраиваемый интерфейс для Sonoff NSPanel с планом этажа, страницами комнат и собственными темами",
+			"pt": "Interface de utilizador livremente configurável para o Sonoff NSPanel com planta, páginas de divisões e temas próprios",
+			"nl": "Vrij configureerbare gebruikersinterface voor het Sonoff NSPanel met plattegrond, kamerpagina's en eigen thema's",
+			"fr": "Interface utilisateur librement configurable pour le Sonoff NSPanel avec plan d'étage, pages de pièces et thèmes personnalisés",
+			"it": "Interfaccia utente liberamente configurabile per il Sonoff NSPanel con planimetria, pagine delle stanze e temi personalizzati",
+			"es": "Interfaz de usuario libremente configurable para el Sonoff NSPanel con plano de planta, páginas de habitaciones y temas propios",
+			"pl": "Swobodnie konfigurowalny interfejs użytkownika dla Sonoff NSPanel z planem piętra, stronami pomieszczeń i własnymi motywami",
+			"uk": "Вільно налаштовуваний інтерфейс для Sonoff NSPanel з планом поверху, сторінками кімнат і власними темами",
+			"zh-cn": "可自由配置的 Sonoff NSPanel 用户界面，带楼层平面图、房间页面和自定义主题"
 		},
 		"authors": ["Christian Lerch <christian.lerch@softwareschmiede-lerch.de>"],
 		"keywords": ["nspanel", "sonoff", "tasmota", "display", "touch panel", "floorplan"],
@@ -91,9 +91,10 @@
 		],
 		"globalDependencies": [
 			{
-				"admin": ">=7.0.23"
+				"admin": ">=7.6.17"
 			}
-		]
+		],
+		"nogit": true
 	},
 	"native": {
 		"mqttSource": "adapter",

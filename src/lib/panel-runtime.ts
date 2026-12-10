@@ -95,6 +95,7 @@ import {
 import { buildTrashPage, trashDoneWrites, trashIds, trashJsonId, trashStatus } from './trashpage';
 import { buildWeatherView, resolveWeather, weatherStateIds, type WeatherConfig } from './weather';
 import { decimal, t } from './i18n';
+import { adapterTimers } from './timers';
 
 const WEATHER_DEBOUNCE_MS = 2000;
 /** a second tap confirms for this long */
@@ -303,6 +304,7 @@ export class PanelRuntime {
 		);
 		this.panel = new Panel({
 			topic: entry.topic,
+			timers: adapterTimers(this.adapter),
 			getWeather: () => buildWeatherView(this.weather, id => host.values.get(id), new Date()),
 			dimActive: settings.dimActive ?? 100,
 			isProtected: id => this.isProtected(id),

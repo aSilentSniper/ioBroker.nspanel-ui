@@ -62,6 +62,7 @@ import { trashHeaderMessage, trashMessages, trashTapAt, type TrashPage } from '.
 import { weatherMessages, type WeatherView } from './weather';
 import { TOUCH_DETAIL, TOUCH_TARGETS, touchResult, touchTestPage, type TouchPoint } from './touchtest';
 import { t } from './i18n';
+import { nodeTimers, type TimerHandle, type Timers } from './timers';
 
 export const PLAN_PAGE_ID = 'p2';
 export const SAVER_PAGE_ID = 'p3';
@@ -176,6 +177,8 @@ export interface PanelOptions {
 	startPage?: string;
 	/** milliseconds between two MQTT messages to the panel */
 	sendGap?: number;
+	/** timers of the adapter, so none fires after unload (default: Node's own) */
+	timers?: Timers;
 	/** the page asks for the PIN first */
 	isProtected?: (id: string) => boolean;
 	/** false while the settings have no PIN: the keypad stays locked and says so */
@@ -248,6 +251,7 @@ function changedPart(
  */
 export class Panel {
 	private readonly options: PanelOptions;
+	private readonly timers: Timers;
 	private page: PageName = 'plan';
 	/** index of the floor shown on the floor plan */
 	private floor = 0;
@@ -277,7 +281,7 @@ export class Panel {
 	/** when the finger went down, for the long press */
 	private pressedAt = 0;
 	/** waits for a long press while the finger is down (HMI 0.5.0) */
-	private pressTimer: ReturnType<typeof setTimeout> | undefined;
+	private pressTimer: TimerHandle;
 	/** the long press acted already, the lifted finger does nothing more */
 	private longDone = false;
 	/** the network page shows its big QR code */
@@ -300,6 +304,7 @@ export class Panel {
 	/** @param options connections to the outside world */
 	public constructor(options: PanelOptions) {
 		this.options = options;
+		this.timers = options.timers ?? nodeTimers;
 		this.openStart();
 	}
 
@@ -427,13 +432,13 @@ export class Panel {
 				this.pressedAt = Date.now();
 				this.longDone = false;
 				if (this.pressTimer) {
-					clearTimeout(this.pressTimer);
+					this.timers.clearTimeout(this.pressTimer);
 					this.pressTimer = undefined;
 				}
 				// HMI 0.5.0 says where the finger is: a long press acts after a second, not only when it is lifted
 				if (event.x !== undefined && event.y !== undefined && event.page && this.longPressCounts()) {
 					const touch = { type: 'xy' as const, page: event.page, x: event.x, y: event.y };
-					this.pressTimer = setTimeout(() => {
+					this.pressTimer = this.timers.setTimeout(() => {
 						this.pressTimer = undefined;
 						this.longDone = true;
 						void this.handleTouch(touch, true);
@@ -458,7 +463,7 @@ export class Panel {
 				break;
 			case 'xy': {
 				if (this.pressTimer) {
-					clearTimeout(this.pressTimer);
+					this.timers.clearTimeout(this.pressTimer);
 					this.pressTimer = undefined;
 				}
 				if (this.longDone) {
@@ -1537,7 +1542,7 @@ export class Panel {
 		while (this.pending.length > 0) {
 			const wait = this.lastSent + gap - Date.now();
 			if (wait > 0) {
-				await new Promise(resolve => setTimeout(resolve, wait));
+				await this.timers.delay(wait);
 			}
 			const { batch, rest } = nextBatch(this.pending);
 			this.pending = rest;

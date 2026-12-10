@@ -20,6 +20,7 @@ import { panelPath, panelProblems, panelsOf, settingsFor } from './lib/panelconf
 import { setLanguage, t } from './lib/i18n';
 import { HMI_VERSION } from './lib/protocol';
 import { addressFor, DRIVER_FILE, driverCommand, TFT_FILE, tftCommand, UpdateServer } from './lib/updates';
+import { adapterTimers } from './lib/timers';
 
 const HEARTBEAT_MS = 30_000;
 /** the newest Tasmota release is looked up once a day */
@@ -89,6 +90,7 @@ class NspanelUi extends utils.Adapter {
 		this.updates = new UpdateServer(
 			{ [TFT_FILE]: join(root, 'hmi'), [DRIVER_FILE]: join(root, 'berry') },
 			Number(this.config.updatePort) || DEFAULT_UPDATE_PORT,
+			adapterTimers(this),
 		);
 
 		const panels = panelsOf(this.config);

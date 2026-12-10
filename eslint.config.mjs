@@ -19,7 +19,9 @@ export default [
 			'admin/blockly.js',
 			'**/adapter-config.d.ts',
 			'widgets/**/*.js',
-			'admin/build'
+			'admin/build',
+			'admin/.watch/',
+			'tools/ux-test/'
 		],
 	},
 	{

@@ -3,6 +3,7 @@ import { createSocket } from 'node:dgram';
 import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import { networkInterfaces } from 'node:os';
+import { nodeTimers, type TimerHandle, type Timers } from './timers';
 
 export const TFT_FILE = 'nspanel-ui.tft';
 export const DRIVER_FILE = 'nspanel-ui.be';
@@ -106,15 +107,17 @@ export function driverCommand(topic: string, baseUrl: string): { topic: string; 
 /** Serves the two update files while an update runs. */
 export class UpdateServer {
 	private server: Server | undefined;
-	private idle: NodeJS.Timeout | undefined;
+	private idle: TimerHandle;
 
 	/**
 	 * @param folders file name -> folder it lies in
 	 * @param port TCP port
+	 * @param timers timers of the adapter, so none fires after unload
 	 */
 	public constructor(
 		private readonly folders: Record<string, string>,
 		public readonly port: number,
+		private readonly timers: Timers = nodeTimers,
 	) {}
 
 	/**
@@ -175,15 +178,15 @@ export class UpdateServer {
 
 	private keepAlive(): void {
 		if (this.idle) {
-			clearTimeout(this.idle);
+			this.timers.clearTimeout(this.idle);
 		}
-		this.idle = setTimeout(() => this.stop(), IDLE_MS);
+		this.idle = this.timers.setTimeout(() => this.stop(), IDLE_MS);
 	}
 
 	/** Stops the server. */
 	public stop(): void {
 		if (this.idle) {
-			clearTimeout(this.idle);
+			this.timers.clearTimeout(this.idle);
 			this.idle = undefined;
 		}
 		this.server?.close();

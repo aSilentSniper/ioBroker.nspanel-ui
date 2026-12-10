@@ -10,6 +10,7 @@
   "homepage": "https://github.com/aSilentSniper/ioBroker.nspanel-ui",
   "license": "MIT",
   "keywords": [
+    "ioBroker",
     "nspanel",
     "sonoff",
     "tasmota",

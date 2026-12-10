@@ -1,24 +1,32 @@
 version: 2
 updates:
   - package-ecosystem: npm
-    directory: "/"
+    directories:
+      - "/"
+      - "/tools/serial-bridge"
     schedule:
       interval: monthly
-      day: 8
       time: "00:05"
       timezone: Europe/Berlin
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 15
+    cooldown:
+      default-days: 7
     assignees:
       - aSilentSniper
     versioning-strategy: increase
+    ignore:
+      # @types/node follows the oldest supported Node.js, not the newest
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: "/"
     schedule:
       interval: monthly
-      day: 8
       time: "00:05"
       timezone: Europe/Berlin
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 15
+    cooldown:
+      default-days: 7
     assignees:
       - aSilentSniper
