@@ -5,9 +5,9 @@ export type TimerHandle = unknown;
 
 /** what the classes outside the adapter need to wait */
 export interface Timers {
-	setTimeout(callback: () => void, ms: number): TimerHandle;
-	clearTimeout(timer: TimerHandle): void;
-	delay(ms: number): Promise<void>;
+	setTimeout: (callback: () => void, ms: number) => TimerHandle;
+	clearTimeout: (timer: TimerHandle) => void;
+	delay: (ms: number) => Promise<void>;
 }
 
 /** Node's timers, for code running without an adapter */

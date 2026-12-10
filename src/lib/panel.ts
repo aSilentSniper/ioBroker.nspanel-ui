@@ -1540,9 +1540,9 @@ export class Panel {
 	private async sendPending(): Promise<void> {
 		const gap = this.options.sendGap ?? SEND_GAP_MS;
 		while (this.pending.length > 0) {
-			const wait = this.lastSent + gap - Date.now();
-			if (wait > 0) {
-				await this.timers.delay(wait);
+			const waitMs = this.lastSent + gap - Date.now();
+			if (waitMs > 0) {
+				await this.timers.delay(waitMs);
 			}
 			const { batch, rest } = nextBatch(this.pending);
 			this.pending = rest;
