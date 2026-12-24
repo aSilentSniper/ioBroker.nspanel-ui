@@ -136,6 +136,10 @@ label > i[title] {
 html {
 	overflow-y: scroll;
 }
+/* adapter-react-v5 sets body { overflow: hidden } at runtime, then nothing scrolls: "html body" wins over it */
+html body {
+	overflow: visible;
+}
 
 /* ---------- Head ---------- */
 .ns-head {
