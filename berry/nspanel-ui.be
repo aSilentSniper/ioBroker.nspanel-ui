@@ -7,6 +7,7 @@
 #   Status           : tele/<topic>/RESULT    {"NspDrv":{"ver":"0.1.0","model":"NX4832T035_011","tft":"0.1.0"}}
 #   TFT-Update       : NspFlash http://<pc>:8080/nspanel-ui.tft   (Fortschritt als {"NspFlash":{"percent":n}})
 #   Tasten/Relais    : stat/<topic>/RESULT {"Button1":{"Action":"SINGLE"}}, cmnd/<topic>/POWER1 ON  (Tasten sind per SetOption73 von den Relais getrennt)
+#   Jahreszeit       : cmnd/<topic>/NspSeason 1   (Schmuck der Boot-Animation, bleibt gespeichert; 0 = keiner)
 #   Debug            : tele/<topic>/RESULT    {"NspRaw":"88"}   (alles, was kein Text ist)
 #
 # Installation: Datei unter "Konsolen > Dateisystem verwalten" hochladen und
@@ -17,10 +18,11 @@
 import string
 import json
 import mqtt
+import persist
 
 class NspUi
   # --- Einstellungen -------------------------------------------------
-  static VER = "0.1.6"
+  static VER = "0.1.8"
   static PIN_RX = 17        # ESP32-RX  <- Display-TX   (NSPanel EU)
   static PIN_TX = 16        # ESP32-TX  -> Display-RX
   static BAUD = 115200
@@ -31,7 +33,7 @@ class NspUi
   var ser, buf, queue, pumping, gap, topic, model, tft, probes
   var flash_mode, flash_state, flash_host, flash_port, flash_path, flash_size, flash_written
   var flash_tcp, flash_buf, flash_last, flash_pct
-  var inflight, sent_at, acks, wait, pump_loop
+  var inflight, sent_at, acks, wait, pump_loop, season
 
   def init()
     self.buf = bytes()
@@ -40,8 +42,9 @@ class NspUi
     self.gap = 5            # Mindestabstand in ms (Befehl NspGap <ms>); ohne Quittung zusaetzlich 0,6 ms je Zeichen
     self.topic = nil
     self.model = ""
-    self.tft = ""
+    self.tft = str(persist.find("nsp_tft", ""))     # gemerkt: beim Start ist noch kein hello da
     self.probes = 0
+    self.season = int(persist.find("nsp_season", 0))
     self.flash_mode = 0
     self.flash_buf = bytes()
     self.inflight = 0
@@ -62,12 +65,14 @@ class NspUi
     tasmota.add_cmd("Nextion", / cmd, idx, payload -> self.cmd_raw(payload))
     tasmota.add_cmd("NspFlash", / cmd, idx, payload -> self.cmd_flash(payload))
     tasmota.add_cmd("NspGap", / cmd, idx, payload -> self.cmd_gap(payload))
+    tasmota.add_cmd("NspSeason", / cmd, idx, payload -> self.cmd_season(payload))
     tasmota.add_cmd("NspInfo", / cmd, idx, payload -> self.cmd_info())
 
     # Display braucht nach dem Start einen Moment; dann nach dem Modell fragen
     # nach einem ESP-Neustart laeuft das Display weiter: sofort Warteseite zeigen, bis der Adapter da ist
-    tasmota.set_timer(1000, def () self.send_offline() end)
-    tasmota.set_timer(4000, def () self.send_offline() end)
+    # gleich danach der Anlass: so sieht man den Schmuck, bevor der Adapter die Startseite schickt
+    tasmota.set_timer(1000, def () self.send_offline() self.send_season() end)
+    tasmota.set_timer(4000, def () self.send_offline() self.send_season() end)
     tasmota.set_timer(3000, def () self.probe() end)
     log("NSP: Treiber " + self.VER + " gestartet", 2)
   end
@@ -231,6 +236,30 @@ class NspUi
       self.gap = g
     end
     tasmota.resp_cmnd('{"NspGap":' + str(self.gap) + '}')
+  end
+
+  # Anlass fuer die Boot-Animation: das Display kann sich nichts merken, also bleibt er hier gespeichert.
+  # Gespeichert wird nur eine Aenderung, das schont den Flash.
+  def cmd_season(payload)
+    if size(payload) > 0
+      var n = int(payload)
+      if n >= 0 && n <= 9 && n != self.season
+        self.season = n
+        persist.nsp_season = n
+        persist.save()
+        self.send_season()
+      end
+    end
+    tasmota.resp_cmnd('{"NspSeason":' + str(self.season) + '}')
+  end
+
+  # erst ab Display-Software 0.8.0: aeltere kennen die Nachricht nicht und melden sie als beschaedigt
+  def send_season()
+    var v = string.split(self.tft, ".")
+    if size(v) < 2 || (int(v[0]) == 0 && int(v[1]) < 8)
+      return
+    end
+    self.enqueue("sea~" + str(self.season))
   end
 
   def cmd_info()
@@ -627,8 +656,13 @@ class NspUi
       if string.find(s, "hello~") == 0
         var f = string.split(s, "~")
         if size(f) > 1
-          self.tft = f[1]
+          if self.tft != f[1]
+            self.tft = f[1]
+            persist.nsp_tft = f[1]
+            persist.save()
+          end
           self.publish_drv()
+          self.send_season()        # auch ohne WLAN und Adapter
         end
       end
       self.publish({"NspRecv": s})

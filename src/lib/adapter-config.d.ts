@@ -45,13 +45,25 @@ declare global {
 			/** backlight in percent */
 			dimActive: number;
 			dimSaver: number;
-			/** switch the backlight off at night */
+			/** switch the backlight off at night, or down to nightDim */
 			nightOff: boolean;
 			/** start and end of the night, e.g. 23:00 and 06:00 */
 			nightFrom: string;
 			nightTo: string;
 			/** seconds a touch wakes the panel at night, 0 = never */
 			nightWake: number;
+			/** backlight in percent at night, 0 = off */
+			nightDim: number;
+			/** seasonal decoration: off, by date or always the chosen occasion */
+			seasonMode: 'off' | 'auto' | 'fixed';
+			seasonFixed: import('./season').SeasonId;
+			/** occasions left out by date */
+			seasonSkipped: import('./season').SeasonId[];
+			seasonBoot: boolean;
+			seasonSaver: boolean;
+			/** fireworks at New Year, also while the night mode is on */
+			seasonMidnight: boolean;
+			seasonMidnightAtNight: boolean;
 			/** key of WEATHER_PRESETS or "custom" */
 			weatherSource: string;
 			weatherInstance: number;

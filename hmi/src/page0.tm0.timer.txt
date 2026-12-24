@@ -52,6 +52,12 @@ while(more==1)
         sys2=1
         spstr vMsg.txt,vTmp.txt,"~",1
         spstr vMsg.txt,vPage.txt,"~",4
+        // jede neue Seite beendet das Feuerwerk
+        if(zf==1)
+        {
+          zf=0
+          fill 0,0,480,320,cBg
+        }
         // Schoner verlassen: Seite neu zeichnen
         if(sv==1)
         {
@@ -108,6 +114,36 @@ while(more==1)
         {
           tsw m0,1
         }
+      }
+      // sea~nummer: Schmuck der Boot-Animation (0 keiner, 1 Weihnachten, 2 Silvester), kommt vom Treiber (seit 0.8.0)
+      if(vCmd.txt=="sea")
+      {
+        sys2=1
+        spstr vMsg.txt,vTmp.txt,"~",1
+        covx vTmp.txt,fx,0,0
+        if(fx!=ss)
+        {
+          // steht schon anderer Schmuck da: Boot-Bild neu beginnen
+          if(ss>0)
+          {
+            bs=0
+          }
+          ss=fx
+        }
+      }
+      // fw~jahr~text: Feuerwerk, läuft in tm2 bis zur nächsten Seite (seit 0.8.0)
+      if(vCmd.txt=="fw")
+      {
+        sys2=1
+        sv=0
+        zf=1
+        zk=-1
+        tsw m0,1
+        fill 0,0,480,320,cBg
+        spstr vMsg.txt,vTmp.txt,"~",1
+        xstr 80,88,300,104,2,cText,cBg,1,1,1,vTmp.txt
+        spstr vMsg.txt,vTmp.txt,"~",2
+        xstr 80,192,300,36,1,cAccent,cBg,1,1,1,vTmp.txt
       }
       // fp~clr | fp~r~x~y~b~h~fuellung~rand~name~wert~ | fp~done
       if(vCmd.txt=="fp")

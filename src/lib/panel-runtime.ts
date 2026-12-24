@@ -28,7 +28,7 @@ import { isNight } from './night';
 import { NOTICE_DETAIL, Panel, type MenuEntry, type PageAction, type PageView } from './panel';
 import { iconOf, PAGE_ICONS, parsePages, readSecrets, type AlarmMode, type PageConfig } from './pages';
 import { panelPath, type Native, type PanelEntry } from './panelconfig';
-import { normalizeAccent } from './protocol';
+import { isOlder, normalizeAccent } from './protocol';
 import { alarmIds, alarmNeedsPin, alarmStatus, alarmWrites, buildAlarmPage } from './alarmpage';
 import { buildChartPage, CHART_RANGES, chartStatus, historyPoints, parseChartJson, type ChartPoint } from './chartpage';
 import { buildClimatePage, climateIds, climateStatus, climateWrites } from './climatepage';
@@ -53,6 +53,17 @@ import {
 	scheduleStatus,
 	type ScheduleChanges,
 } from './schedulepage';
+import {
+	bootSeason,
+	FIREWORKS_TFT,
+	fireworksChangeIn,
+	fireworksDue,
+	fireworksOf,
+	saverDecoration,
+	seasonCommand,
+	seasonConfig,
+	type SeasonConfig,
+} from './season';
 import { updateTopics } from './updates';
 import { buildDeparturesPage, departuresId, departuresStatus } from './departurepage';
 import {
@@ -209,6 +220,10 @@ export interface RuntimeHost {
 	update: (panelId: string, what: 'tft' | 'driver') => Promise<void>;
 }
 
+/** heartbeat of the adapter */
+const TICK_MS = 30_000;
+const FIREWORKS_PREVIEW_MS = 5 * 60_000;
+
 /**
  * One panel with its settings: pages, datapoints, timers and states.
  * The adapter holds one of these per panel and shares the MQTT connection between them.
@@ -257,6 +272,16 @@ export class PanelRuntime {
 	/** changes of the switching times made on the panel */
 	private scheduleChanges: ScheduleChanges = {};
 	private lastMinute = '';
+	private readonly season: SeasonConfig;
+	/** what the driver was told last */
+	private seasonSent: number | undefined;
+	/** decoration of the screensaver that is drawn */
+	private decorated: boolean;
+	/** year whose fireworks were tapped away */
+	private fireworksDone = 0;
+	/** the fireworks are tried out until then */
+	private fireworksPreview = 0;
+	private fireworksTimer: ioBroker.Timeout | undefined;
 
 	/**
 	 * @param host connections to the adapter
@@ -302,16 +327,25 @@ export class PanelRuntime {
 				days: settings.weatherDays ?? [],
 			},
 		);
+		this.season = seasonConfig(settings);
+		this.decorated = !!saverDecoration(this.season, new Date());
 		this.panel = new Panel({
 			topic: entry.topic,
 			timers: adapterTimers(this.adapter),
 			getWeather: () => buildWeatherView(this.weather, id => host.values.get(id), new Date()),
+			getDecoration: () => saverDecoration(this.season, new Date()),
+			fireworksAtNight: this.season.midnightAtNight,
+			onFireworksDone: () => {
+				this.fireworksDone = new Date().getFullYear();
+				this.fireworksPreview = 0;
+			},
 			dimActive: settings.dimActive ?? 100,
 			isProtected: id => this.isProtected(id),
 			pinSet: () => isPin(this.settings.pinCode),
 			checkPin: pin => isPin(settings.pinCode) && pin === settings.pinCode,
 			longPressPage: this.pages.find(page => page.type === 'service' && page.longPress)?.id,
-			dimSaver: settings.dimSaver ?? 20,
+			dimSaver: settings.dimSaver ?? 8,
+			nightDim: Number(settings.nightDim ?? 0),
 			nightWake: Number(settings.nightWake ?? 20),
 			accent: normalizeAccent(settings.accent),
 			startPage: entry.startPage,
@@ -414,6 +448,8 @@ export class PanelRuntime {
 		await this.panel.setNight(this.nightNow(), false);
 		await this.panel.sendPage();
 		this.restartIdleTimer();
+		await this.sendSeason(true);
+		this.checkFireworks();
 		await this.requestStatus();
 		// the buzzer of the panel needs a frequency; Tasmota keeps this, sending it again changes nothing
 		await this.sendOnce(`cmnd/${this.entry.topic}/SetOption111`, '1');
@@ -500,12 +536,83 @@ export class PanelRuntime {
 				this.restartIdleTimer();
 			}
 		});
+		void this.sendSeason();
+		this.checkDecoration();
+		this.checkFireworks();
 		void this.panel.sendTime();
 		void this.runSchedules(new Date());
 		void this.showNotice();
 		this.checkPages();
 		// the minutes of the departures run on
 		void this.panel.sendOwnPage();
+	}
+
+	/**
+	 * Tells the driver the occasion of today, for the boot animation.
+	 *
+	 * @param again also if it did not change: the driver may be a new one
+	 */
+	private async sendSeason(again = false): Promise<void> {
+		const season = bootSeason(this.season, new Date());
+		if (again || season !== this.seasonSent) {
+			this.seasonSent = season;
+			const command = seasonCommand(this.entry.topic, season);
+			await this.host.publish(command.topic, command.payload);
+		}
+	}
+
+	/** The decoration comes or goes with the date: draw the screensaver anew. */
+	private checkDecoration(): void {
+		const decorated = !!saverDecoration(this.season, new Date());
+		if (decorated !== this.decorated) {
+			this.decorated = decorated;
+			if (this.panel.currentPage === 'saver') {
+				void this.panel.sendPage();
+			}
+		}
+	}
+
+	/** Starts and ends the fireworks. Between two heartbeats a timer hits midnight exactly. */
+	private checkFireworks(): void {
+		const now = new Date();
+		const change = fireworksChangeIn(now);
+		if (change <= 2 * TICK_MS && !this.fireworksTimer) {
+			this.fireworksTimer =
+				this.adapter.setTimeout(() => {
+					this.fireworksTimer = undefined;
+					this.checkFireworks();
+				}, change + 50) ?? undefined;
+		}
+		const due = fireworksDue(this.season, now, this.nightNow()) && this.fireworksDone !== now.getFullYear();
+		const shown = this.panel.currentPage === 'fireworks';
+		if (shown && !due && now.getTime() >= this.fireworksPreview) {
+			void this.panel.endFireworks();
+		} else if (!shown && due && this.knowsFireworks()) {
+			void this.panel.showFireworks(fireworksOf(now));
+		}
+	}
+
+	private knowsFireworks(): boolean {
+		return !!this.known.tft && !isOlder(this.known.tft, FIREWORKS_TFT);
+	}
+
+	/**
+	 * Tries out the fireworks from the admin.
+	 *
+	 * @returns why it does not work
+	 */
+	public async previewFireworks(): Promise<string | undefined> {
+		if (this.known.online !== true) {
+			return t('Das Panel ist offline.');
+		}
+		if (!this.knowsFireworks()) {
+			return t('Braucht die Display-Software %s.', FIREWORKS_TFT);
+		}
+		this.fireworksPreview = Date.now() + FIREWORKS_PREVIEW_MS;
+		if (await this.panel.showFireworks(fireworksOf(new Date()))) {
+			return undefined;
+		}
+		return t('Am Panel ist gerade eine andere Anzeige offen.');
 	}
 
 	/** is it night right now (switched on and inside the window)? */
@@ -1150,8 +1257,13 @@ export class PanelRuntime {
 	 * @param status new values
 	 */
 	public async setStatus(status: PanelStatus): Promise<void> {
+		// a driver that was just installed does not know the occasion yet
+		const newDriver = !!status.driver && status.driver !== this.known.driver;
 		this.ip = status.ip ?? this.ip;
 		this.known = { ...this.known, ...status };
+		if (newDriver && this.seasonSent !== undefined) {
+			await this.sendSeason(true);
+		}
 		if (status.temperature !== undefined) {
 			const offset = Number(this.entry.tempOffset) || 0;
 			status = { ...status, temperature: Math.round((status.temperature + offset) * 10) / 10 };

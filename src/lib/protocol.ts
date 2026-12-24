@@ -42,7 +42,7 @@ export const DEFAULT_THEME: Record<ThemeRole, string> = {
 export const INK_ON_COLOR = '#111111';
 
 /** HMI version this adapter expects and ships; older ones get an update offer */
-export const HMI_VERSION = '0.7.0';
+export const HMI_VERSION = '0.8.0';
 
 export const WEEKDAYS = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
 const WEEKDAYS_LONG = ['SONNTAG', 'MONTAG', 'DIENSTAG', 'MITTWOCH', 'DONNERSTAG', 'FREITAG', 'SAMSTAG'];
@@ -158,13 +158,14 @@ export function isOlder(version: string | undefined, wanted: string): boolean {
  * Builds the time message (also the heartbeat).
  *
  * @param date point in time to show
+ * @param line stands on the screensaver in place of the date
  */
-export function timeMessage(date: Date): string {
+export function timeMessage(date: Date, line?: string): string {
 	const pad = (n: number): string => String(n).padStart(2, '0');
 	const time = `${pad(date.getHours())}:${pad(date.getMinutes())}`;
 	const day = `${t(WEEKDAYS[date.getDay()])} ${pad(date.getDate())}.${pad(date.getMonth() + 1)}.`;
 	const longDay = `${t(WEEKDAYS_LONG[date.getDay()])} ${pad(date.getDate())}.${pad(date.getMonth() + 1)}.`;
-	return `time~${time}~${day}~${longDay}`;
+	return `time~${time}~${day}~${line ? clean(line) : longDay}`;
 }
 
 /**

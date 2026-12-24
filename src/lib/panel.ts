@@ -60,6 +60,7 @@ import {
 } from './shutterpage';
 import { trashHeaderMessage, trashMessages, trashTapAt, type TrashPage } from './trashpage';
 import { weatherMessages, type WeatherView } from './weather';
+import { fireworksMessage, type Fireworks, type SaverDecoration } from './season';
 import { TOUCH_DETAIL, TOUCH_TARGETS, touchResult, touchTestPage, type TouchPoint } from './touchtest';
 import { t } from './i18n';
 import { nodeTimers, type TimerHandle, type Timers } from './timers';
@@ -76,7 +77,7 @@ const PLAN_ORIGIN = 20;
 const MENU_CHIP_LEFT = 324;
 const MENU_CHIP_ARROW = 418;
 
-export type PageName = 'plan' | 'saver' | 'room' | 'menu' | 'page' | 'pin' | 'detail';
+export type PageName = 'plan' | 'saver' | 'room' | 'menu' | 'page' | 'pin' | 'detail' | 'fireworks';
 
 /** key of the detail that lies over everything until it is confirmed */
 export const NOTICE_DETAIL = 'notice';
@@ -164,11 +165,19 @@ export interface PanelOptions {
 	planTitle?: string;
 	/** current weather for the screensaver */
 	getWeather?: () => WeatherView;
+	/** seasonal decoration of the screensaver right now */
+	getDecoration?: () => SaverDecoration | undefined;
+	/** the fireworks were tapped away */
+	onFireworksDone?: () => void;
+	/** the fireworks go on when the night begins */
+	fireworksAtNight?: boolean;
 	/** backlight in percent while the panel is in use / in the screensaver */
 	dimActive?: number;
 	dimSaver?: number;
 	/** seconds a touch wakes the panel at night, 0 = it stays dark */
 	nightWake?: number;
+	/** backlight in percent at night, 0 = off */
+	nightDim?: number;
 	/** the user touched the panel (restarts the idle timer) */
 	onActivity?: () => void;
 	/** accent color like "#FF6B2C" */
@@ -298,6 +307,8 @@ export class Panel {
 	private detail = '';
 	/** where a detail page goes back to */
 	private detailFrom: Snapshot | undefined;
+	/** year and text of the fireworks */
+	private fireworks: Fireworks | undefined;
 	/** taps of the touch measurement so far */
 	private touchTaps: TouchPoint[] = [];
 
@@ -332,7 +343,7 @@ export class Panel {
 
 	/** Comes back to the start page (nobody used the panel for a while). */
 	public async goHome(): Promise<void> {
-		if (this.page !== 'saver' && !this.atStart) {
+		if (this.page !== 'saver' && this.page !== 'fireworks' && !this.atStart) {
 			this.openStart();
 			await this.sendPage();
 		}
@@ -350,7 +361,7 @@ export class Panel {
 		return [`tele/${this.options.topic}/RESULT`, `tele/${this.options.topic}/LWT`];
 	}
 
-	/** is it night (backlight off)? */
+	/** is it night (backlight off or very low)? */
 	public get isNight(): boolean {
 		return this.night;
 	}
@@ -361,7 +372,7 @@ export class Panel {
 	}
 
 	/**
-	 * Switches the night on or off. At night the screensaver is shown with the backlight off.
+	 * Switches the night on or off. At night the screensaver is shown with the backlight off or very low.
 	 *
 	 * @param on night yes or no
 	 * @param send draw the page right away (not before the connection is up)
@@ -371,6 +382,9 @@ export class Panel {
 			return;
 		}
 		this.night = on;
+		if (on && this.page === 'fireworks' && this.options.fireworksAtNight) {
+			return;
+		}
 		if (on) {
 			this.page = 'saver';
 		}
@@ -456,7 +470,9 @@ export class Panel {
 				}
 				break;
 			case 'wake':
-				if (this.page === 'saver' && !this.sleeping) {
+				if (this.page === 'fireworks') {
+					await this.tapFireworks();
+				} else if (this.page === 'saver' && !this.sleeping) {
 					this.openStart();
 					await this.sendPage();
 				}
@@ -1095,6 +1111,10 @@ export class Panel {
 	 * A touch, short or long.
 	 *
 	 * @param raw where the finger was, before the correction
+	 * @param raw.type
+	 * @param raw.page
+	 * @param raw.x
+	 * @param raw.y
 	 * @param long the finger stayed down for a second
 	 */
 	private async handleTouch(raw: { type: 'xy'; page: string; x: number; y: number }, long: boolean): Promise<void> {
@@ -1105,7 +1125,9 @@ export class Panel {
 		// the measurement needs the taps as they come, everything else gets the correction
 		const shift = this.page === 'detail' && this.detail === TOUCH_DETAIL ? undefined : this.options.touchShift;
 		const event = shift ? { ...raw, x: raw.x + shift.x, y: raw.y + shift.y } : raw;
-		if (this.page === 'saver') {
+		if (this.page === 'fireworks') {
+			await this.tapFireworks();
+		} else if (this.page === 'saver') {
 			// any touch ends the screensaver (the same full-screen hotspot sends it)
 			this.openStart();
 			await this.sendPage();
@@ -1172,7 +1194,8 @@ export class Panel {
 
 	/** Switches to the screensaver (idle timer ran out). */
 	public async showSaver(): Promise<void> {
-		if (this.page === 'saver') {
+		// the fireworks stay until somebody taps
+		if (this.page === 'saver' || this.page === 'fireworks') {
 			return;
 		}
 		// the screensaver means nobody is here: protected pages ask again
@@ -1182,10 +1205,48 @@ export class Panel {
 		await this.sendPage();
 	}
 
+	/**
+	 * Shows the fireworks, but not over a notice or the keypad.
+	 *
+	 * @param fireworks year and text
+	 * @returns false if something more important is shown
+	 */
+	public async showFireworks(fireworks: Fireworks): Promise<boolean> {
+		if (this.page === 'detail' || this.page === 'pin') {
+			return false;
+		}
+		this.fireworks = fireworks;
+		this.page = 'fireworks';
+		await this.sendPage();
+		return true;
+	}
+
+	/** Ends the fireworks by themselves: nobody is here, so the screensaver follows. */
+	public async endFireworks(): Promise<void> {
+		if (this.page === 'fireworks') {
+			this.page = 'saver';
+			await this.sendPage();
+		}
+	}
+
+	/** A touch ends the fireworks; at night without wake time the panel goes dark again. */
+	private async tapFireworks(): Promise<void> {
+		this.options.onFireworksDone?.();
+		if (this.night && !((this.options.nightWake ?? 0) > 0)) {
+			this.page = 'saver';
+		} else {
+			this.openStart();
+		}
+		await this.sendPage();
+	}
+
 	/** Redraws the weather (only while the screensaver is shown). */
 	public async sendWeather(): Promise<void> {
 		if (this.page === 'saver' && this.options.getWeather) {
-			await this.send(weatherMessages(this.options.getWeather()));
+			await this.send([
+				...weatherMessages(this.options.getWeather()),
+				...(this.options.getDecoration?.()?.caps ?? []),
+			]);
 		}
 	}
 
@@ -1194,13 +1255,25 @@ export class Panel {
 		this.lastPageSent = Date.now();
 		this.shown = undefined;
 		if (this.page === 'saver') {
+			const decoration = this.options.getDecoration?.();
 			// the time must come after the page switch, the panel only draws it on the screensaver
 			await this.send([
 				themeMessage(this.options.accent),
-				dimMessage(this.night ? 0 : (this.options.dimSaver ?? 20)),
+				dimMessage(this.night ? (this.options.nightDim ?? 0) : (this.options.dimSaver ?? 8)),
 				pageMessage('saver', '', '', SAVER_PAGE_ID),
-				timeMessage(new Date()),
+				timeMessage(new Date(), decoration?.line),
 				...(this.options.getWeather ? weatherMessages(this.options.getWeather()) : []),
+				...(decoration?.caps ?? []),
+			]);
+			return;
+		}
+		if (this.page === 'fireworks' && this.fireworks) {
+			// the display draws them on its own until the next page comes
+			await this.send([
+				themeMessage(this.options.accent),
+				dimMessage(this.options.dimActive ?? 100),
+				pageMessage('fw', '', '', SAVER_PAGE_ID),
+				fireworksMessage(this.fireworks),
 			]);
 			return;
 		}
@@ -1517,7 +1590,7 @@ export class Panel {
 
 	/** Sends the clock, which is also the heartbeat. */
 	public async sendTime(): Promise<void> {
-		await this.send([timeMessage(new Date())]);
+		await this.send([timeMessage(new Date(), this.options.getDecoration?.()?.line)]);
 	}
 
 	/** messages waiting for their turn, and the running send */

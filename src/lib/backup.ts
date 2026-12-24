@@ -3,7 +3,7 @@
 // What is imported is checked completely before a single setting changes.
 import { parseRooms } from './floorplan';
 import { parsePages } from './pages';
-import { GROUP_NAMES, PANEL_GROUPS, panelsOf, type Native } from './panelconfig';
+import { GROUP_NAMES, PANEL_GROUPS, panelsOf, SEASON_KEYS, type Native } from './panelconfig';
 import { t } from './i18n';
 
 const FORMAT = 'nspanel-ui-backup';
@@ -11,9 +11,10 @@ const VERSION = 1;
 const BACKUP_KEYS: string[] = [
 	'panels',
 	'panelLanguage',
+	...SEASON_KEYS,
 	...GROUP_NAMES.flatMap(group => [...PANEL_GROUPS[group].keys]),
 ];
-const NUMBER_KEYS = ['saverTimeout', 'homeAfter', 'dimActive', 'dimSaver', 'nightWake', 'weatherInstance'];
+const NUMBER_KEYS = ['saverTimeout', 'homeAfter', 'dimActive', 'dimSaver', 'nightWake', 'nightDim', 'weatherInstance'];
 const LIST_KEYS = {
 	get floors(): string {
 		return t('Etagen');
@@ -23,6 +24,9 @@ const LIST_KEYS = {
 	},
 	get weatherDays(): string {
 		return t('Wetter');
+	},
+	get seasonSkipped(): string {
+		return t('Jahreszeiten');
 	},
 };
 

@@ -51,6 +51,7 @@ function setup(
 		dimSaver?: number;
 		dimActive?: number;
 		nightWake?: number;
+		nightDim?: number;
 		accent?: string;
 		startPage?: string;
 		getPage?: (id: string) => PageView | undefined;
@@ -60,6 +61,9 @@ function setup(
 		pinSet?: () => boolean;
 		longPressPage?: string;
 		onHello?: (tft: string, model: string) => void;
+		getDecoration?: () => { caps: string[]; line?: string } | undefined;
+		onFireworksDone?: () => void;
+		fireworksAtNight?: boolean;
 	} = {},
 ): {
 	panel: Panel;
@@ -402,6 +406,14 @@ describe('Panel floor plan updates', () => {
 });
 
 describe('Panel night', () => {
+	it('stays on a little if the settings say so', async () => {
+		const { panel, sent } = setup({ nightDim: 1 });
+		await panel.setNight(true);
+		expect(sent[0]).to.include('dim~1');
+		await panel.setNight(false);
+		expect(sent[1]).to.include('dim~8');
+	});
+
 	it('shows the screensaver with the backlight off', async () => {
 		const { panel, sent } = setup({ dimSaver: 20 });
 		await panel.setNight(true);
@@ -763,5 +775,54 @@ describe('Panel night', () => {
 		const { panel } = setup({ getPage: () => undefined });
 		await panel.showPage('weg');
 		expect(panel.currentPage).to.equal('plan');
+	});
+
+	describe('season', () => {
+		const NEW_YEAR = { year: 2027, text: 'FROHES NEUES JAHR' };
+
+		it('puts the snow after every weather and the greeting in place of the date', async () => {
+			const { panel, sent } = setup({ getDecoration: () => ({ caps: ['dr~b~1'], line: 'FROHE WEIHNACHTEN' }) });
+			await panel.showSaver();
+			expect(sent[0].find(m => m.startsWith('time~'))).to.match(/~FROHE WEIHNACHTEN$/);
+			expect(sent[0][sent[0].length - 1]).to.equal('dr~b~1');
+			await panel.sendWeather();
+			expect(sent[1][sent[1].length - 1]).to.equal('dr~b~1');
+		});
+
+		it('keeps the fireworks until a tap, the idle timers do not end them', async () => {
+			let done = 0;
+			const { panel, sent } = setup({ onFireworksDone: () => done++ });
+			expect(await panel.showFireworks(NEW_YEAR)).to.equal(true);
+			expect(sent[0]).to.include.members(['dim~100', 'pg~fw~~~p3', 'fw~2027~FROHES NEUES JAHR']);
+			await panel.showSaver();
+			await panel.goHome();
+			expect(panel.currentPage).to.equal('fireworks');
+			await panel.handleMqtt('tele/nspanel_dev/RESULT', result('xy~p3~100~100'));
+			expect(panel.currentPage).to.equal('plan');
+			expect(done).to.equal(1);
+		});
+
+		it('ends the fireworks with the screensaver when nobody taps', async () => {
+			const { panel } = setup();
+			await panel.showFireworks(NEW_YEAR);
+			await panel.endFireworks();
+			expect(panel.currentPage).to.equal('saver');
+		});
+
+		it('lets the night end the fireworks, unless they may stay', async () => {
+			const dark = setup();
+			await dark.panel.showFireworks(NEW_YEAR);
+			await dark.panel.setNight(true);
+			expect(dark.panel.currentPage).to.equal('saver');
+
+			const { panel, sent } = setup({ fireworksAtNight: true });
+			await panel.showFireworks(NEW_YEAR);
+			await panel.setNight(true);
+			expect(panel.currentPage).to.equal('fireworks');
+			// without wake time a tap makes the panel dark again
+			await panel.handleMqtt('tele/nspanel_dev/RESULT', result('xy~p3~100~100'));
+			expect(panel.currentPage).to.equal('saver');
+			expect(sent[sent.length - 1]).to.include('dim~0');
+		});
 	});
 });

@@ -375,6 +375,11 @@ class NspanelUi extends utils.Adapter {
 			const runtime = this.runtimes.find(entry => entry.entry.id === panel);
 			const error = runtime ? await runtime.startTouchTest() : t('Panel läuft nicht');
 			reply(error ? { error } : { ok: true });
+		} else if (message.command === 'fireworks') {
+			const { panel } = message.message as { panel: string };
+			const runtime = this.runtimes.find(entry => entry.entry.id === panel);
+			const error = runtime ? await runtime.previewFireworks() : t('Panel läuft nicht');
+			reply(error ? { error } : { ok: true });
 		} else if (message.command === 'update') {
 			const { panel, what } = message.message as { panel: string; what: UpdateKind };
 			try {

@@ -25,6 +25,8 @@ own display software and Tasmota driver.
   alarm, charts, schedules and a service page
 - **Notices** from any datapoint, with rules
 - **Screensaver** with clock and weather, night mode, accent color of your choice
+- **Seasons:** boot animation and screensaver decorated for Christmas and New Year, fireworks at midnight (can be
+  switched off)
 - **Several panels** in one instance, each with its own or shared floor plan, pages and display settings
 - **Hardware buttons and relays** usable separately, coupled to any datapoint
 - **Updates from the admin:** display software, driver and Tasmota
@@ -152,6 +154,7 @@ endorsed by Sonoff or ITEAD. Tasmota is an independent open source project.
 * (Christian Lerch) Updates of display software (resumes after Wi-Fi drops), driver and Tasmota from the admin
 * (Christian Lerch) Touch measurement and correction per panel
 * (Christian Lerch) The service page needs a PIN
+* (Christian Lerch) Seasons: decorated boot animation and screensaver at Christmas and New Year, fireworks at midnight
 
 ## License
 MIT License

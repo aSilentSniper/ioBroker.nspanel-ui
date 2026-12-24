@@ -1,5 +1,6 @@
 // tm2 (Timer auf page0, tim=100, en=1): Boot-Animation und Warteseite. Läuft nur solange kein Adapter da ist.
 // Koordinaten wie im Entwurf D, 10 px nach links (sichtbarer Bereich).
+zm=0
 if(online==1)
 {
   bs=0
@@ -12,6 +13,8 @@ if(online==0)
     vis tBoot,0
     fill 0,0,460,320,cBg
     bc=cAccent
+    zk=-1
+    zf=0
   }
   // Haus zeichnet sich (Umriss, dann Tür)
   if(bs==1)
@@ -99,6 +102,31 @@ if(online==0)
       bk=bp/4
       bk=bk*4
       bp=bp-bk
+      // mit Schmuck leuchten die Räume in eigenen Farben: Rot, Grün, Gold oder Gold, Blau
+      if(zk>=0)
+      {
+        bc=11499
+        if(bp==0)
+        {
+          bc=55652
+        }
+        if(bp==2)
+        {
+          bc=60807
+        }
+        if(ss==2)
+        {
+          bc=60807
+          if(bp==1)
+          {
+            bc=24159
+          }
+          if(bp==3)
+          {
+            bc=24159
+          }
+        }
+      }
       fc=cTile
       if(bp==0)
       {
@@ -152,5 +180,348 @@ if(online==0)
       cirs 242,292,3,fc
     }
   }
+  // Schmuck der Jahreszeit (seit 0.8.0): erst wenn das normale Bild steht. Der Treiber schickt den Anlass nach dem ersten hello
+  if(ss>0)
+  {
+    if(bs>=20)
+    {
+      zk++
+      // Hut fällt in vier Schritten aufs Dach
+      if(zk<4)
+      {
+        zy=0
+        if(zk==1)
+        {
+          zy=4
+        }
+        if(zk==2)
+        {
+          zy=13
+        }
+        if(zk==3)
+        {
+          zy=21
+        }
+        // Bilder: je Anlass erst das fertige Haus, dann der Hut
+        zn=ss-1
+        zn=zn*2
+        zn=zn+pj
+        zn=zn+1
+        fill 108,0,84,71,cBg
+        pic 108,zy,zn
+      }
+      if(zk==4)
+      {
+        zn=ss-1
+        zn=zn*2
+        zn=zn+pj
+        fill 108,0,84,14,cBg
+        pic 96,14,zn
+      }
+      // Weihnachten: Schnee auf den Räumen
+      if(ss==1)
+      {
+        if(zk==5)
+        {
+          fill 216,47,62,5,cText
+          fill 214,49,66,3,cText
+          fill 290,47,66,5,cText
+          fill 288,49,70,3,cText
+          fill 270,99,86,5,cText
+          fill 268,101,90,3,cText
+          fill 216,99,42,5,cText
+          fill 214,101,46,3,cText
+        }
+        // Flocken fallen nur über leerem Hintergrund, jede in ihrer Spalte: alte Stelle löschen, neue zeichnen
+        if(zk>=6)
+        {
+          zi=0
+          while(zi<sn)
+          {
+            // Spalte: 7 links vom Haus, eine zwischen Haus und Räumen, der Rest rechts
+            zx=zi*14
+            zx=zx+8
+            if(zi==7)
+            {
+              zx=200
+            }
+            if(zi>7)
+            {
+              zx=zi-8
+              zx=zx*14
+              zx=zx+370
+            }
+            // za Starthöhe, zb Tempo (2 bis 4 Punkte je Schritt)
+            za=zi*zi
+            za=za*29
+            zb=zi*71
+            za=za+zb
+            zb=zi/3
+            zb=zb*3
+            zb=zi-zb
+            zb=zb+2
+            // zm=0 alte Stelle, zm=1 neue Stelle
+            zm=0
+            while(zm<2)
+            {
+              zc=zk+zm
+              zc=zc*zb
+              zc=zc+za
+              zd=zc/185
+              zd=zd*185
+              zc=zc-zd
+              // leichtes Pendeln: -1, 0 oder 1
+              zd=zc/14
+              ze=zd/3
+              ze=ze*3
+              zd=zd-ze
+              zd=zd+zx
+              zc=zc+1
+              if(zm==0)
+              {
+                zd=zd-3
+                fill zd,zc,5,5,cBg
+              }
+              if(zm==1)
+              {
+                ze=zi/2
+                ze=ze*2
+                if(ze==zi)
+                {
+                  zd=zd-2
+                  zc=zc+1
+                  fill zd,zc,3,3,cText
+                }else
+                {
+                  zd=zd-1
+                  zc=zc+2
+                  cirs zd,zc,2,cText
+                }
+              }
+              zm++
+            }
+            zi++
+          }
+          zm=0
+        }
+      }
+      // Silvester: Raketen steigen abwechselnd links und rechts, eine alle 16 Schritte
+      if(ss==2)
+      {
+        if(zk>=6)
+        {
+          zn=zk-6
+          zi=zn/16
+          zc=zi*16
+          zn=zn-zc
+          zc=zi/4
+          zc=zc*4
+          zi=zi-zc
+          zx=50
+          zy=62
+          fc=65185
+          if(zi==1)
+          {
+            zx=410
+            zy=66
+            fc=24159
+          }
+          if(zi==2)
+          {
+            zx=48
+            zy=54
+            fc=64209
+          }
+          if(zi==3)
+          {
+            zx=408
+            zy=58
+            fc=44749
+          }
+          if(zn<7)
+          {
+            za=zx-1
+            zb=7-zn
+            zb=zb*18
+            zb=zb+zy
+            if(zn>0)
+            {
+              fill za,zb,3,10,cBg
+            }
+            zb=zb-18
+            if(zn<6)
+            {
+              fill za,zb,3,10,cText
+            }
+          }
+          // Schritt 6 bis 10: Rakete platzt, gezeichnet wird unten
+          zn=zn-6
+          if(zn>=0)
+          {
+            if(zn<5)
+            {
+              zm=1
+            }
+          }
+        }
+      }
+    }
+  }
   bs++
+}
+// Feuerwerk um Mitternacht (seit 0.8.0): alle 200 ms ein Bild, zwei Raketen zeitlich versetzt
+if(zf==1)
+{
+  if(online==0)
+  {
+    zf=0
+  }else
+  {
+    zk++
+    zm=zk/2
+    zm=zm*2
+    if(zm==zk)
+    {
+      zm=2
+    }else
+    {
+      zm=0
+    }
+  }
+}
+// Funken zeichnen: zm=wie viele Raketen, zn=Bild 0 bis 4, Mitte zx,zy, Farbe fc
+while(zm>0)
+{
+  if(zf==1)
+  {
+    // zc=laufende Nummer der Rakete: gerade und ungerade starten vier Bilder versetzt, jede dauert acht
+    zn=zk/2
+    if(zm==1)
+    {
+      zn=zn+4
+    }
+    zc=zn/8
+    za=zc*8
+    zn=zn-za
+    zc=zc*2
+    zc=zc+zm
+    za=zc/5
+    za=za*5
+    zi=zc-za
+    zx=60
+    zy=48
+    if(zi==1)
+    {
+      zx=400
+      zy=50
+    }
+    if(zi==2)
+    {
+      zx=120
+      zy=272
+    }
+    if(zi==3)
+    {
+      zx=230
+      zy=44
+    }
+    if(zi==4)
+    {
+      zx=340
+      zy=272
+    }
+    za=zc/4
+    za=za*4
+    zi=zc-za
+    fc=65185
+    if(zi==1)
+    {
+      fc=24159
+    }
+    if(zi==2)
+    {
+      fc=64209
+    }
+    if(zi==3)
+    {
+      fc=44749
+    }
+  }
+  // vier Ringe mit Radius 8, 16, 24, 32: der neue groß, der vorige klein, ältere löschen
+  zi=0
+  while(zi<4)
+  {
+    // zc: 0 nichts, 1 löschen, 2 klein, 3 groß
+    zc=0
+    za=zn-zi
+    if(za==0)
+    {
+      zc=3
+    }
+    if(za==1)
+    {
+      zc=2
+    }
+    if(za==2)
+    {
+      zc=1
+    }
+    if(zn>=4)
+    {
+      zc=0
+      if(zi>=2)
+      {
+        zc=1
+      }
+    }
+    if(zn>4)
+    {
+      zc=0
+    }
+    if(zc>0)
+    {
+      zd=zi+1
+      zd=zd*8
+      ze=zd*7
+      ze=ze/10
+      kd=fc
+      if(zc<3)
+      {
+        kd=cBg
+      }
+      kt=2
+      // zb=1: erst die großen Punkte löschen, dann (klein) nachzeichnen
+      zb=1
+      while(zb>0)
+      {
+        ax=zx+zd
+        cirs ax,zy,kt,kd
+        ax=zx-zd
+        cirs ax,zy,kt,kd
+        ay=zy+zd
+        cirs zx,ay,kt,kd
+        ay=zy-zd
+        cirs zx,ay,kt,kd
+        ax=zx+ze
+        ay=zy+ze
+        cirs ax,ay,kt,kd
+        ay=zy-ze
+        cirs ax,ay,kt,kd
+        ax=zx-ze
+        cirs ax,ay,kt,kd
+        ay=zy+ze
+        cirs ax,ay,kt,kd
+        zb=0
+        if(zc==2)
+        {
+          zc=0
+          zb=1
+          kt=1
+          kd=fc
+        }
+      }
+    }
+    zi++
+  }
+  zm=zm-1
 }

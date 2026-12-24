@@ -855,6 +855,11 @@ export const EN: Record<string, string> = {
 	'NSPanel UI': 'NSPanel UI',
 	Nachtabschaltung: 'Night mode',
 	'Nachtabschaltung benutzen': 'Use night mode',
+	'Ganz leicht an lassen': 'Keep it on very dimly',
+	'Statt ganz auszugehen, zeigt das Display nachts schwach den Schoner.':
+		'Instead of turning off, the display dimly shows the screensaver at night.',
+	'Helligkeit nachts (%)': 'Brightness at night (%)',
+	'1 = so schwach wie möglich': '1 = as dim as possible',
 	'Name der Etage (max. 4 Zeichen)': 'Name of the floor (max. 4 characters)',
 	'Nicht gespeichert: Das Panel zeigt Änderungen erst nach „Speichern“.':
 		'Not saved: the panel shows changes only after “Save”.',
@@ -917,8 +922,8 @@ export const EN: Record<string, string> = {
 		'New here? The guide explains Tasmota, broker, driver and display software step by step:',
 	'Einrichtung ↗': 'Setup guide ↗',
 	'Zurück zur Startseite nach (Sekunden)': 'Back to the start page after (seconds)',
-	'Zwischen den beiden Uhrzeiten ist die Anzeige aus. Ein Antippen weckt das Panel kurz auf, die Tasten und Relais laufen weiter.':
-		'Between the two times the display is off. A tap wakes the panel briefly; buttons and relays keep working.',
+	'Zwischen den beiden Uhrzeiten ist die Anzeige aus oder ganz schwach an. Ein Antippen weckt das Panel kurz auf, die Tasten und Relais laufen weiter.':
+		'Between the two times the display is off or very dim. A tap wakes the panel briefly; buttons and relays keep working.',
 	'leer = automatisch': 'empty = automatic',
 	'nicht gespeichert': 'not saved',
 	'z. B. 06:00': 'e.g. 06:00',
@@ -1042,4 +1047,37 @@ export const EN: Record<string, string> = {
 	Touch: 'Touch',
 	'5 Kreuze am Panel antippen, danach steht dort der Ausgleich.':
 		'Tap 5 crosses on the panel, then it shows the correction.',
+	// seasonal decoration
+	Weihnachten: 'Christmas',
+	Silvester: "New Year's Eve",
+	'1.12. bis 6.1.': 'Dec 1 to Jan 6',
+	'31.12. und 1.1., geht vor': 'Dec 31 and Jan 1, takes precedence',
+	'GUTEN RUTSCH': "NEW YEAR'S EVE",
+	'FROHES NEUES JAHR': 'HAPPY NEW YEAR',
+	'FROHE WEIHNACHTEN': 'MERRY CHRISTMAS',
+	'NOCH %s MAL SCHLAFEN': '%s MORE SLEEPS',
+	Jahreszeiten: 'Seasons',
+	'Schmückt Boot-Animation und Schoner. Gilt für alle Panels.':
+		'Decorates the boot animation and the screensaver. Applies to all panels.',
+	Aus: 'Off',
+	'Automatisch nach Datum': 'Automatic by date',
+	'Fest gewählt': 'Always the same',
+	'Das Panel sieht das ganze Jahr gleich aus.': 'The panel looks the same all year.',
+	'Der Adapter wählt den Anlass nach dem Datum.': 'The adapter picks the occasion by date.',
+	'Der gewählte Anlass bleibt, bis du ihn änderst.': 'The chosen occasion stays until you change it.',
+	Anlass: 'Occasion',
+	Wo: 'Where',
+	'Boot-Animation': 'Boot animation',
+	Schoner: 'Screensaver',
+	'Schnee auf den Kacheln, dazu Countdown und Grüße': 'Snow on the tiles, plus countdown and greetings',
+	'Feuerwerk um Mitternacht': 'Fireworks at midnight',
+	'Am 1.1. ab 0 Uhr, bis jemand das Panel antippt, höchstens bis 6 Uhr. Braucht die Display-Software %s.':
+		'On January 1 from midnight until somebody taps the panel, 6 am at the latest. Needs display software %s.',
+	'Feuerwerk auch bei Nachtabschaltung': 'Fireworks also in night mode',
+	'Das Display geht dafür auch nachts so hell an wie in Benutzung.':
+		'The display turns on for it even at night, as bright as in use.',
+	'Feuerwerk am Panel ansehen': 'Show fireworks on the panel',
+	'Läuft auf „%s“, bis du es antippst, höchstens 5 Minuten.': 'Runs on “%s” until you tap it, 5 minutes at most.',
+	'Braucht die Display-Software %s.': 'Needs display software %s.',
+	'Am Panel ist gerade eine andere Anzeige offen.': 'The panel is showing something else right now.',
 };

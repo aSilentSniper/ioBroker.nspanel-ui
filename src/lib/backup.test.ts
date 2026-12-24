@@ -22,6 +22,8 @@ const NATIVE = {
 	saverTimeout: 60,
 	noticeRules: [{ id: 'a.0.b', when: 'true', title: 'HINWEIS' }],
 	weatherSource: 'pirate-weather',
+	seasonMode: 'fixed',
+	seasonSkipped: ['silvester'],
 	panels: [
 		{ id: 'panel1', name: 'Flur', topic: 'flur', own: {} },
 		{ id: 'panel2', name: 'Bad', topic: 'bad', own: { pages: { pages: serializePages(PAGES) } } },
@@ -37,6 +39,8 @@ describe('backup', () => {
 		expect(parsed.settings?.accent).to.equal('#FF6B2C');
 		expect(parsed.settings?.noticeRules).to.have.length(1);
 		expect(parsed.settings?.weatherSource).to.equal('pirate-weather');
+		expect(parsed.settings?.seasonMode).to.equal('fixed');
+		expect(parsed.settings?.seasonSkipped).to.deep.equal(['silvester']);
 		expect(parsed.settings?.panels).to.have.length(2);
 		expect(parsed.summary).to.equal('1 Kachel, 2 Seiten, 2 Panels');
 	});

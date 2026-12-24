@@ -31,6 +31,7 @@ export const PANEL_GROUPS = {
 			'nightFrom',
 			'nightTo',
 			'nightWake',
+			'nightDim',
 			'noticeRules',
 		],
 	},
@@ -259,11 +260,22 @@ export function panelProblems(panels: PanelEntry[]): Record<string, string> {
 	return problems;
 }
 
+/** seasonal decoration: the same for all panels */
+export const SEASON_KEYS = [
+	'seasonMode',
+	'seasonFixed',
+	'seasonSkipped',
+	'seasonBoot',
+	'seasonSaver',
+	'seasonMidnight',
+	'seasonMidnightAtNight',
+];
+
 /** settings outside the panel areas, by admin section */
 const SECTION_KEYS: Record<string, string[]> = {
 	connection: ['mqttSource', 'mqttInstance', 'mqttUrl', 'mqttUser', 'mqttPassword', 'updateHost', 'updatePort'],
 	pages: ['wifiPasswords'],
-	display: ['pinCode', 'panelLanguage'],
+	display: ['pinCode', 'panelLanguage', ...SEASON_KEYS],
 };
 
 /**

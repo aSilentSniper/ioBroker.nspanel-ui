@@ -49,6 +49,7 @@ import { symbolGlyph } from '../../../src/lib/symbols';
 import FloorplanEditor from './floorplan-editor';
 import PagesEditor from './pages-editor';
 import NoticeEditor from './notice-editor';
+import SeasonEditor from './season-editor';
 import PanelsEditor from './panels-editor';
 import BackupEditor from './backup-editor';
 import { useConfirm } from './confirm';
@@ -896,6 +897,7 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 	const accentContrast = contrastRatio(accent, DEFAULT_THEME.tile);
 	const homeAfter = Number(native.homeAfter ?? editing.homeAfter ?? 0);
 	const saverAfter = Number(native.saverTimeout ?? 0);
+	const nightDim = Number(native.nightDim ?? 0);
 	const homeNever = homeAfter > 0 && saverAfter > 0 && homeAfter >= saverAfter;
 
 	const display = (
@@ -1001,7 +1003,7 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 				<h2>{t('Nachtabschaltung')}</h2>
 				<p className="ns-hint">
 					{t(
-						'Zwischen den beiden Uhrzeiten ist die Anzeige aus. Ein Antippen weckt das Panel kurz auf, die Tasten und Relais laufen weiter.',
+						'Zwischen den beiden Uhrzeiten ist die Anzeige aus oder ganz schwach an. Ein Antippen weckt das Panel kurz auf, die Tasten und Relais laufen weiter.',
 					)}
 				</p>
 				<Switch
@@ -1009,12 +1011,30 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 					on={native.nightOff === true}
 					onChange={on => onChange('nightOff', on)}
 				/>
+				<Switch
+					label={t('Ganz leicht an lassen')}
+					help={t('Statt ganz auszugehen, zeigt das Display nachts schwach den Schoner.')}
+					on={nightDim > 0}
+					onChange={on => onChange('nightDim', on ? 1 : 0)}
+				/>
 				<div className="ns-fields">
 					{text('nightFrom', t('Aus ab (Uhrzeit)'), t('z. B. 23:00'), 'time')}
 					{text('nightTo', t('An ab (Uhrzeit)'), t('z. B. 06:00'), 'time')}
+					{nightDim > 0 &&
+						whole('nightDim', t('Helligkeit nachts (%)'), 1, 100, t('1 = so schwach wie möglich'))}
 					{whole('nightWake', t('Antippen weckt für (Sekunden)'), 0, undefined, t('0 = bleibt dunkel'))}
 				</div>
 			</div>
+			<SeasonEditor
+				native={stored}
+				panel={editing}
+				online={online[editing.id] === true}
+				unsaved={unsaved.length > 0}
+				socket={props.socket}
+				adapterName={props.adapterName}
+				instance={props.instance}
+				onChange={props.onChange}
+			/>
 			<div className="ns-card">
 				<h2>PIN</h2>
 				<p className="ns-hint">

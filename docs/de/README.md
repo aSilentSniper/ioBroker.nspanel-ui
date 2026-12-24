@@ -6,7 +6,8 @@ NSPanel UI macht das Sonoff NSPanel (EU-Version) zu einer frei gestaltbaren Bedi
 mit Kacheln, Raumseiten, Rollos, Thermostat, Energie und Wallbox, Müll, Abfahrten, Musik, Gäste-WLAN, Alarm,
 Diagramme, Schaltzeiten, Meldungen und ein Bildschirmschoner mit Wetter. Alles wird im Admin eingestellt, Datenpunkte
 sind frei wählbar. Mehrere Panels laufen in einer Instanz. Display-Software, Treiber und Tasmota lassen sich aus dem
-Admin aktualisieren.
+Admin aktualisieren. Zu Weihnachten und Silvester schmückt sich das Panel, an Neujahr gibt es ein Feuerwerk
+(abschaltbar unter **Anzeige → Jahreszeiten**).
 
 ## Einrichtung
 
