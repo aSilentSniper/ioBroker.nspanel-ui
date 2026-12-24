@@ -143,8 +143,7 @@ endorsed by Sonoff or ITEAD. Tasmota is an independent open source project.
 	Placeholder for the next version (at the beginning of the line):
 	### **WORK IN PROGRESS**
 -->
-
-### **WORK IN PROGRESS**
+### 0.1.0 (2026-12-24)
 * (Christian Lerch) Initial release
 * (Christian Lerch) Floor plan with room tiles and several floors, own pages (room tiles, shutters, thermostat, energy and wallbox, waste collection, departures, music, guest Wi-Fi, alarm, charts, schedules, service)
 * (Christian Lerch) Notices with rules, screensaver with clock and weather, night mode, accent color

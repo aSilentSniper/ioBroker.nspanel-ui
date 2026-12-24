@@ -1,169 +1,202 @@
 {
-	"common": {
-		"name": "nspanel-ui",
-		"version": "0.0.1",
-		"news": {
-			"0.0.1": {
-				"en": "initial release",
-				"de": "Erstveröffentlichung",
-				"ru": "Начальная версия",
-				"pt": "lançamento inicial",
-				"nl": "Eerste uitgave",
-				"fr": "Première version",
-				"it": "Versione iniziale",
-				"es": "Versión inicial",
-				"pl": "Pierwsze wydanie",
-				"uk": "Початкова версія",
-				"zh-cn": "首次出版"
-			}
-		},
-		"titleLang": {
-			"en": "NSPanel UI",
-			"de": "NSPanel UI",
-			"ru": "NSPanel UI",
-			"pt": "NSPanel UI",
-			"nl": "NSPanel UI",
-			"fr": "NSPanel UI",
-			"it": "NSPanel UI",
-			"es": "NSPanel UI",
-			"pl": "NSPanel UI",
-			"uk": "NSPanel UI",
-			"zh-cn": "NSPanel UI"
-		},
-		"desc": {
-			"en": "Freely configurable user interface for the Sonoff NSPanel with floor plan, room pages and custom themes",
-			"de": "Frei konfigurierbare Oberfläche für das Sonoff NSPanel mit Grundriss, Raumseiten und eigenen Farben",
-			"ru": "Свободно настраиваемый интерфейс для Sonoff NSPanel с планом этажа, страницами комнат и собственными темами",
-			"pt": "Interface de utilizador livremente configurável para o Sonoff NSPanel com planta, páginas de divisões e temas próprios",
-			"nl": "Vrij configureerbare gebruikersinterface voor het Sonoff NSPanel met plattegrond, kamerpagina's en eigen thema's",
-			"fr": "Interface utilisateur librement configurable pour le Sonoff NSPanel avec plan d'étage, pages de pièces et thèmes personnalisés",
-			"it": "Interfaccia utente liberamente configurabile per il Sonoff NSPanel con planimetria, pagine delle stanze e temi personalizzati",
-			"es": "Interfaz de usuario libremente configurable para el Sonoff NSPanel con plano de planta, páginas de habitaciones y temas propios",
-			"pl": "Swobodnie konfigurowalny interfejs użytkownika dla Sonoff NSPanel z planem piętra, stronami pomieszczeń i własnymi motywami",
-			"uk": "Вільно налаштовуваний інтерфейс для Sonoff NSPanel з планом поверху, сторінками кімнат і власними темами",
-			"zh-cn": "可自由配置的 Sonoff NSPanel 用户界面，带楼层平面图、房间页面和自定义主题"
-		},
-		"authors": ["Christian Lerch <christian.lerch@softwareschmiede-lerch.de>"],
-		"keywords": ["nspanel", "sonoff", "tasmota", "display", "touch panel", "floorplan"],
-		"licenseInformation": {
-			"type": "free",
-			"license": "MIT"
-		},
-		"platform": "Javascript/Node.js",
-		"icon": "nspanel-ui.png",
-		"enabled": true,
-		"extIcon": "https://raw.githubusercontent.com/aSilentSniper/ioBroker.nspanel-ui/main/admin/nspanel-ui.png",
-		"readme": "https://github.com/aSilentSniper/ioBroker.nspanel-ui/blob/main/README.md",
-		"loglevel": "info",
-		"tier": 3,
-		"mode": "daemon",
-		"messagebox": true,
-		"type": "visualization",
-		"compact": true,
-		"connectionType": "local",
-		"dataSource": "push",
-		"adminUI": {
-			"config": "materialize",
-			"tab": "materialize"
-		},
-		"adminTab": {
-			"name": {
-				"en": "NSPanel",
-				"de": "NSPanel",
-				"ru": "NSPanel",
-				"pt": "NSPanel",
-				"nl": "NSPanel",
-				"fr": "NSPanel",
-				"it": "NSPanel",
-				"es": "NSPanel",
-				"pl": "NSPanel",
-				"uk": "NSPanel",
-				"zh-cn": "NSPanel"
-			},
-			"icon": "nspanel-ui.svg",
-			"singleton": true
-		},
-		"eraseOnUpload": true,
-		"dependencies": [
-			{
-				"js-controller": ">=6.0.11"
-			}
-		],
-		"globalDependencies": [
-			{
-				"admin": ">=7.6.20"
-			}
-		],
-		"nogit": true
-	},
-	"native": {
-		"mqttSource": "adapter",
-		"mqttInstance": "mqtt.0",
-		"mqttUrl": "mqtt://127.0.0.1:1883",
-		"mqttUser": "",
-		"mqttPassword": "",
-		"panels": [],
-		"updateHost": "",
-		"updatePort": 8099,
-		"wifiPasswords": "",
-		"pinCode": "",
-		"accent": "#FF6B2C",
-		"panelLanguage": "",
-		"noticeRules": [],
-		"rooms": "",
-		"pages": "",
-		"floors": ["EG", "OG"],
-		"planTitle": "HAUS",
-		"saverTimeout": 60,
-		"homeAfter": 0,
-		"dimActive": 100,
-		"dimSaver": 8,
-		"nightOff": false,
-		"nightFrom": "23:00",
-		"nightTo": "06:00",
-		"nightWake": 20,
-		"nightDim": 0,
-		"seasonMode": "auto",
-		"seasonFixed": "winter",
-		"seasonSkipped": [],
-		"seasonBoot": true,
-		"seasonSaver": true,
-		"seasonMidnight": true,
-		"seasonMidnightAtNight": false,
-		"weatherSource": "pirate-weather",
-		"weatherInstance": 0,
-		"weatherTempId": "",
-		"weatherIconId": "",
-		"weatherTextId": "",
-		"weatherFeelsId": "",
-		"weatherWindId": "",
-		"weatherWindUnit": "ms",
-		"weatherDays": []
-	},
-	"protectedNative": ["mqttPassword", "wifiPasswords", "pinCode"],
-	"encryptedNative": ["mqttPassword", "wifiPasswords", "pinCode"],
-	"objects": [],
-	"instanceObjects": [
-		{
-			"_id": "info",
-			"type": "channel",
-			"common": {
-				"name": "Information"
-			},
-			"native": {}
-		},
-		{
-			"_id": "info.connection",
-			"type": "state",
-			"common": {
-				"role": "indicator.connected",
-				"name": "Device or service connected",
-				"type": "boolean",
-				"read": true,
-				"write": false,
-				"def": false
-			},
-			"native": {}
-		}
-	]
+  "common": {
+    "name": "nspanel-ui",
+    "version": "0.1.0",
+    "news": {
+      "0.1.0": {
+        "en": "Initial release\nFloor plan with room tiles and several floors, own pages (room tiles, shutters, thermostat, energy and wallbox, waste collection, departures, music, guest Wi-Fi, alarm, charts, schedules, service)\nNotices with rules, screensaver with clock and weather, night mode, accent color\nSeveral panels per instance, hardware buttons and relays usable separately\nUpdates of display software (resumes after Wi-Fi drops), driver and Tasmota from the admin\nTouch measurement and correction per panel\nThe service page needs a PIN\nSeasons: decorated boot animation and screensaver at Christmas and New Year, fireworks at midnight",
+        "de": "Erste Version\nGrundriss mit Kacheln und mehreren Etagen, eigene Seiten (Kacheln, Rollos, Thermostat, Energie und Wallbox, Müll, Abfahrten, Musik, Gäste-WLAN, Alarm, Diagramme, Schaltzeiten, Service)\nHinweise mit Regeln, Bildschirmschoner mit Uhr und Wetter, Nachtmodus, Akzentfarbe\nMehrere Panels pro Instanz, Hardware-Tasten und Relais getrennt nutzbar\nUpdates von Display-Software (läuft nach WLAN-Abbrüchen weiter), Treiber und Tasmota aus dem Admin\nTouch-Messung und -Korrektur pro Panel\nDie Service-Seite braucht eine PIN\nJahreszeiten: geschmückte Startanimation und Bildschirmschoner zu Weihnachten und Neujahr, Feuerwerk um Mitternacht",
+        "ru": "Первоначальный релиз\nПлан этажа с плиткой и несколькими этажами, собственные страницы (плитка для комнат, жалюзи, термостат, электроэнергия и настенный бокс, вывоз мусора, отъезд, музыка, гостевой Wi-Fi, сигнализация, графики, расписание, обслуживание)\nУведомления с правилами, заставка с часами и погодой, ночной режим, цвет акцента\nНапример, несколько панелей, аппаратные кнопки и реле, которые можно использовать отдельно\nОбновления программного обеспечения дисплея (возобновляется после отключения Wi-Fi), драйвера и Tasmota от администратора\nИзмерение и коррекция касания на каждой панели\nДля страницы сервиса требуется PIN-код\nВремена года: украшенная анимация загрузки и заставка на Рождество и Новый год, фейерверк в полночь",
+        "pt": "Versão inicial\nPlanta com azulejos e vários andares, páginas próprias (azulejos, persianas, termostato, energia e caixa de parede, coleta de lixo, partidas, música, Wi-Fi, alarme, mapas, horários, serviços)\nAvisos com regras, protetor de tela com relógio e clima, modo noturno, cor de destaque\nVários painéis por exemplo, botões e relés para uso separado\nAtualizações do software de tela (retoma após queda do Wi-Fi), driver e Tasmota do admin\nMedição e correção de toque por painel\nO site precisa de um PIN\nEstações: animação de arranque decorada e protetor de tela no Natal e Ano Novo, fogos à meia-noite",
+        "nl": "Eerste uitgave\nPlattegrond met kamertegels en verschillende verdiepingen, eigen pagina's (kamertegels, rolluiken, thermostaat, energie- en wallbox, afvalinzameling, vertrek, muziek, wifi voor gasten, alarm, grafieken, dienstregelingen, service)\nMededelingen met regels, screensaver met klok en weer, nachtmodus, accentkleur\nMeerdere panelen per exemplaar, hardwareknoppen en relais die afzonderlijk kunnen worden gebruikt\nUpdates van de beeldschermsoftware (wordt hervat nadat de wifi is weggevallen), het stuurprogramma en de Tasmota van de beheerder\nMeting en correctie van aanrakingen per paneel\nDe servicepagina heeft een pincode nodig\nSeizoenen: versierde opstartanimatie en screensaver met Kerstmis en Nieuwjaar, vuurwerk om middernacht",
+        "fr": "Première sortie\nPlan avec carrelage de la chambre et plusieurs étages, pages personnelles (carrelage, volets, thermostat, énergie et box murale, collecte des déchets, départs, musique, Wi-Fi, alarme, tableaux, horaires, service)\nNotices avec règles, économiseur d'écran avec horloge et météo, mode nuit, couleur accentuée\nPlusieurs panneaux par exemple, boutons et relais utilisables séparément\nMises à jour du logiciel d'affichage (reprise après la panne du Wi-Fi), du driver et de Tasmota\nMesure et correction tactiles par écran\nLa page de service a besoin d'un code\nSaisons : animation de démarrage décorée et économiseur d'écran à Noël et Nouvel An, feux d'artifice à minuit",
+        "it": "Prima versione\nPlanimetria con piastrelle e più piani, pagine proprie (piastrelle, persiane, termostato, energia e wallbox, raccolta rifiuti, partenze, musica, Wi-Fi ospiti, allarme, grafici, orari, servizio)\nAvvisi con regole, salvaschermo con orologio e meteo, modalità notte\nPiù pannelli per istanza, pulsanti e relè hardware separati\nAggiornamenti del display (riprende dopo un calo del Wi-Fi), driver e Tasmota\nMisura e correzione del tocco per pannello\nIl service richiede un PIN\nStagioni: animazione di avvio decorata e screensaver a Natale e Capodanno, fuochi d'artificio a mezzanotte",
+        "es": "Versión inicial\nPlano con baldosas y varios pisos, páginas propias (baldosas, persianas, termostato, energía y pared, recogida de residuos, salidas, música, wifi para huéspedes, alarma, gráficos, horarios, servicio)\nAvisos con reglas, salvapantallas con reloj y clima, modo noche, color de acento\nVarios paneles por ejemplo, botones de hardware y relés que se pueden usar por separado\nActualiza el software de pantalla (se reanuda tras caer el Wi-Fi), el controlador y Tasmota del administrador\nMedición y corrección táctiles por panel\nLa página de servicio necesita un PIN\nEstaciones: animación de arranque decorada y salvapantallas en Navidad y Año Nuevo, fuegos artificiales a medianoche",
+        "pl": "Pierwsze wydanie\nPlan piętra z płytkami pokojowymi i kilkoma piętrami, strony własne (kafelki pokoju, okiennice, termostat, skrzynka energetyczna i ścienna, zbiórka odpadów, odjazdy, muzyka, Wi-Fi dla gości, alarm, mapy, harmonogramy, serwis)\nPowiadomienia z zasadami, wygaszacz ekranu z zegarem i pogodą, tryb nocny, kolor akcentujący\nKilka paneli na instancję, przyciski sprzętowe i przekaźniki używane oddzielnie\nAktualizacje oprogramowania wyświetlającego (wznawiane po upadku Wi-Fi), sterownika i Tasmoty od administratora\nPomiar dotykowy i korekta na panel\nStrona usługi wymaga kodu PIN\nPory roku: ozdobiona animacja startowa i wygaszacz ekranu na Boże Narodzenie i Nowy Rok, fajerwerki o północy",
+        "uk": "Початковий випуск\nПлан поверху з плиткою кімнати та декількома поверхами, власні сторінки (плитка кімнати, жалюзі, термостат, енергія та настінна коробка, збір відходів, виїзди, музика, гостьовий Wi-Fi, сигналізація, графіки, графіки, сервіс)\nПовідомлення з правилами, заставка з годинником і погодою, нічний режим, колір акценту\nКілька панелей на екземпляр, апаратні кнопки та реле, які можна використовувати окремо\nОновлення програмного забезпечення дисплея (відновлюється після перепаду Wi-Fi), драйвера і Tasmota від адміністратора\nСенсорне вимірювання та корекція на панелі\nСторінка сервісу потребує PIN-коду\nПори року: прикрашена завантажувальна анімація і заставка на Різдво і Новий рік, феєрверк опівночі",
+        "zh-cn": "初始版本\n带有房间瓷砖和几层楼的平面图、自己的页面（房间瓷砖、百叶窗、恒温器、能源和墙箱、废物收集、出发、音乐、访客 Wi-Fi、闹钟、图表、时间表、服务）\n带有规则的通知、带有时钟和天气的屏幕保护程序、夜间模式、口音色\n每个实例有多个面板，硬件按钮和继电器可单独使用\n管理员更新显示软件（Wi-Fi 掉线后恢复）、驱动程序和 Tasmota\n每个面板的触控测量和校正\n服务页面需要 PIN\n四季：圣诞节和新年装饰过的启动动画和屏幕保护程序，午夜的烟花"
+      },
+      "0.0.1": {
+        "en": "initial release",
+        "de": "Erstveröffentlichung",
+        "ru": "Начальная версия",
+        "pt": "lançamento inicial",
+        "nl": "Eerste uitgave",
+        "fr": "Première version",
+        "it": "Versione iniziale",
+        "es": "Versión inicial",
+        "pl": "Pierwsze wydanie",
+        "uk": "Початкова версія",
+        "zh-cn": "首次出版"
+      }
+    },
+    "titleLang": {
+      "en": "NSPanel UI",
+      "de": "NSPanel UI",
+      "ru": "NSPanel UI",
+      "pt": "NSPanel UI",
+      "nl": "NSPanel UI",
+      "fr": "NSPanel UI",
+      "it": "NSPanel UI",
+      "es": "NSPanel UI",
+      "pl": "NSPanel UI",
+      "uk": "NSPanel UI",
+      "zh-cn": "NSPanel UI"
+    },
+    "desc": {
+      "en": "Freely configurable user interface for the Sonoff NSPanel with floor plan, room pages and custom themes",
+      "de": "Frei konfigurierbare Oberfläche für das Sonoff NSPanel mit Grundriss, Raumseiten und eigenen Farben",
+      "ru": "Свободно настраиваемый интерфейс для Sonoff NSPanel с планом этажа, страницами комнат и собственными темами",
+      "pt": "Interface de utilizador livremente configurável para o Sonoff NSPanel com planta, páginas de divisões e temas próprios",
+      "nl": "Vrij configureerbare gebruikersinterface voor het Sonoff NSPanel met plattegrond, kamerpagina's en eigen thema's",
+      "fr": "Interface utilisateur librement configurable pour le Sonoff NSPanel avec plan d'étage, pages de pièces et thèmes personnalisés",
+      "it": "Interfaccia utente liberamente configurabile per il Sonoff NSPanel con planimetria, pagine delle stanze e temi personalizzati",
+      "es": "Interfaz de usuario libremente configurable para el Sonoff NSPanel con plano de planta, páginas de habitaciones y temas propios",
+      "pl": "Swobodnie konfigurowalny interfejs użytkownika dla Sonoff NSPanel z planem piętra, stronami pomieszczeń i własnymi motywami",
+      "uk": "Вільно налаштовуваний інтерфейс для Sonoff NSPanel з планом поверху, сторінками кімнат і власними темами",
+      "zh-cn": "可自由配置的 Sonoff NSPanel 用户界面，带楼层平面图、房间页面和自定义主题"
+    },
+    "authors": [
+      "Christian Lerch <christian.lerch@softwareschmiede-lerch.de>"
+    ],
+    "keywords": [
+      "nspanel",
+      "sonoff",
+      "tasmota",
+      "display",
+      "touch panel",
+      "floorplan"
+    ],
+    "licenseInformation": {
+      "type": "free",
+      "license": "MIT"
+    },
+    "platform": "Javascript/Node.js",
+    "icon": "nspanel-ui.png",
+    "enabled": true,
+    "extIcon": "https://raw.githubusercontent.com/aSilentSniper/ioBroker.nspanel-ui/main/admin/nspanel-ui.png",
+    "readme": "https://github.com/aSilentSniper/ioBroker.nspanel-ui/blob/main/README.md",
+    "loglevel": "info",
+    "tier": 3,
+    "mode": "daemon",
+    "messagebox": true,
+    "type": "visualization",
+    "compact": true,
+    "connectionType": "local",
+    "dataSource": "push",
+    "adminUI": {
+      "config": "materialize",
+      "tab": "materialize"
+    },
+    "adminTab": {
+      "name": {
+        "en": "NSPanel",
+        "de": "NSPanel",
+        "ru": "NSPanel",
+        "pt": "NSPanel",
+        "nl": "NSPanel",
+        "fr": "NSPanel",
+        "it": "NSPanel",
+        "es": "NSPanel",
+        "pl": "NSPanel",
+        "uk": "NSPanel",
+        "zh-cn": "NSPanel"
+      },
+      "icon": "nspanel-ui.svg",
+      "singleton": true
+    },
+    "eraseOnUpload": true,
+    "dependencies": [
+      {
+        "js-controller": ">=6.0.11"
+      }
+    ],
+    "globalDependencies": [
+      {
+        "admin": ">=7.6.20"
+      }
+    ],
+    "nogit": true
+  },
+  "native": {
+    "mqttSource": "adapter",
+    "mqttInstance": "mqtt.0",
+    "mqttUrl": "mqtt://127.0.0.1:1883",
+    "mqttUser": "",
+    "mqttPassword": "",
+    "panels": [],
+    "updateHost": "",
+    "updatePort": 8099,
+    "wifiPasswords": "",
+    "pinCode": "",
+    "accent": "#FF6B2C",
+    "panelLanguage": "",
+    "noticeRules": [],
+    "rooms": "",
+    "pages": "",
+    "floors": [
+      "EG",
+      "OG"
+    ],
+    "planTitle": "HAUS",
+    "saverTimeout": 60,
+    "homeAfter": 0,
+    "dimActive": 100,
+    "dimSaver": 8,
+    "nightOff": false,
+    "nightFrom": "23:00",
+    "nightTo": "06:00",
+    "nightWake": 20,
+    "nightDim": 0,
+    "seasonMode": "auto",
+    "seasonFixed": "winter",
+    "seasonSkipped": [],
+    "seasonBoot": true,
+    "seasonSaver": true,
+    "seasonMidnight": true,
+    "seasonMidnightAtNight": false,
+    "weatherSource": "pirate-weather",
+    "weatherInstance": 0,
+    "weatherTempId": "",
+    "weatherIconId": "",
+    "weatherTextId": "",
+    "weatherFeelsId": "",
+    "weatherWindId": "",
+    "weatherWindUnit": "ms",
+    "weatherDays": []
+  },
+  "protectedNative": [
+    "mqttPassword",
+    "wifiPasswords",
+    "pinCode"
+  ],
+  "encryptedNative": [
+    "mqttPassword",
+    "wifiPasswords",
+    "pinCode"
+  ],
+  "objects": [],
+  "instanceObjects": [
+    {
+      "_id": "info",
+      "type": "channel",
+      "common": {
+        "name": "Information"
+      },
+      "native": {}
+    },
+    {
+      "_id": "info.connection",
+      "type": "state",
+      "common": {
+        "role": "indicator.connected",
+        "name": "Device or service connected",
+        "type": "boolean",
+        "read": true,
+        "write": false,
+        "def": false
+      },
+      "native": {}
+    }
+  ]
 }

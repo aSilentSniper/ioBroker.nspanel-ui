@@ -1,6 +1,6 @@
 {
   "name": "iobroker.nspanel-ui",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "description": "Freely configurable user interface for the Sonoff NSPanel with floor plan, room pages and custom themes",
   "author": {
     "name": "Christian Lerch",
