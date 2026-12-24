@@ -3,8 +3,6 @@
 
 [![NPM version](https://img.shields.io/npm/v/iobroker.nspanel-ui.svg)](https://www.npmjs.com/package/iobroker.nspanel-ui)
 [![Downloads](https://img.shields.io/npm/dm/iobroker.nspanel-ui.svg)](https://www.npmjs.com/package/iobroker.nspanel-ui)
-![Number of Installations](https://iobroker.live/badges/nspanel-ui-installed.svg)
-![Current version in stable repository](https://iobroker.live/badges/nspanel-ui-stable.svg)
 
 [![NPM](https://nodei.co/npm/iobroker.nspanel-ui.png?downloads=true)](https://nodei.co/npm/iobroker.nspanel-ui/)
 
