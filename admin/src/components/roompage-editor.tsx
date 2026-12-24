@@ -5,7 +5,9 @@ import { DEFAULT_THEME } from '../../../src/lib/protocol';
 import { MAX_ROOM_TILES, TILE_TYPES, type RoomTileConfig, type TileType } from '../../../src/lib/floorplan';
 import {
 	buildTile,
+	emptyIds,
 	isBigValue,
+	MULTI_TILES,
 	type PageTile,
 	symbolPlace,
 	TILE_LABELS,
@@ -16,6 +18,7 @@ import {
 import { symbolGlyph } from '../../../src/lib/symbols';
 import EditorHeader from './editor-header';
 import IdField from './id-field';
+import IdListField from './id-list-field';
 import NumberField from './number-field';
 import TextField from './text-field';
 import PanelHeader, { PANEL_NUMBER_FONT } from './panel-header';
@@ -99,8 +102,6 @@ const HINTS: Record<TileType, string> = {
 		return t('true = abgeschlossen. Antippen öffnet die Steuerung.');
 	},
 };
-
-const MULTI: TileType[] = ['light', 'socket', 'window'];
 
 /**
  * Preview of one tile with sample values, so the layout is visible without live data.
@@ -267,11 +268,6 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 											dragFrom.current = entry ? i : null;
 											setSlot(i);
 										}}
-										onClick={() => {
-											if (!entry) {
-												setTiles([...tiles, { type: 'light', slot: i }]);
-											}
-										}}
 									>
 										<rect
 											x={x}
@@ -372,7 +368,7 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 												{t('＋ Kachel')}
 											</text>
 										)}
-										{i === slot && view && (
+										{i === slot && (
 											<rect
 												x={x - 2}
 												y={y - 2}
@@ -479,47 +475,14 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 									)}
 								</label>
 							)}
-							{MULTI.includes(tile.type) ? (
-								<div className="ns-field">
-									{t('Datenpunkte')}
-									<div className="ns-chips">
-										{(tile.ids ?? []).map(id => (
-											<span
-												key={id}
-												className="ns-chip"
-												title={id}
-											>
-												<span>{id}</span>
-												<button
-													type="button"
-													title={t('Entfernen')}
-													aria-label={`${id} entfernen`}
-													onClick={() =>
-														patchTile({ ids: (tile.ids ?? []).filter(x => x !== id) })
-													}
-												>
-													×
-												</button>
-											</span>
-										))}
-										<button
-											type="button"
-											className="ns-btn"
-											onClick={() =>
-												onPick('', id =>
-													patchTile({
-														ids:
-															id && !(tile.ids ?? []).includes(id)
-																? [...(tile.ids ?? []), id]
-																: tile.ids,
-													}),
-												)
-											}
-										>
-											{t('＋ Datenpunkt')}
-										</button>
-									</div>
-								</div>
+							{MULTI_TILES.includes(tile.type) ? (
+								<IdListField
+									key={slot}
+									label={t('Datenpunkte')}
+									values={tile.ids ?? []}
+									onChange={ids => patchTile({ ids })}
+									onPick={onPick}
+								/>
 							) : (
 								idField(t('Datenpunkt'), tile.id ?? '', id => patchTile({ id }))
 							)}
@@ -769,15 +732,21 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 					) : (
 						<>
 							<p className="ns-hint">
-								{t('Platz')} {slot + 1} {t('ist leer.')}
+								{t('Platz')} {slot + 1} {t('ist leer.')} {t('Welche Kachel soll hier hin?')}
 							</p>
-							<button
-								type="button"
-								className="ns-btn"
-								onClick={() => setTiles([...tiles, { type: 'light', slot }])}
-							>
-								{t('＋ Kachel anlegen')}
-							</button>
+							<div className="ns-chips">
+								{TILE_TYPES.map(type => (
+									<button
+										key={type}
+										type="button"
+										className="ns-btn"
+										title={HINTS[type]}
+										onClick={() => setTiles([...tiles, { type, slot, ...emptyIds(type) }])}
+									>
+										{TILE_LABELS[type]}
+									</button>
+								))}
+							</div>
 						</>
 					)}
 				</div>

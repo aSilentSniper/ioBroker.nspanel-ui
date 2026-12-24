@@ -257,7 +257,9 @@ export function setupSteps(
 			return {
 				text: t('Panel „%s“ meldet sich', panel.name),
 				state: state === 'bad' && panel.confirmed ? ('skip' as const) : state,
-				todo: t('Unter Panels das Tasmota-Topic prüfen. Tasmota muss mit demselben Broker verbunden sein.'),
+				todo: t(
+					'Unter Panels das Tasmota-Topic prüfen. Tasmota muss mit demselben Broker verbunden sein, das Full Topic muss %prefix%/%topic%/ lauten.',
+				),
 				panel: panel.id,
 			};
 		}),
@@ -269,10 +271,64 @@ export function setupSteps(
 	);
 }
 
+/**
+ * What a panel still needs before it shows the interface: connection, driver, display software.
+ *
+ * @param topic Tasmota topic from the settings
+ * @param panel what the panel reports, undefined while it was not read yet
+ * @param shippedTft display software the adapter ships
+ * @returns the steps, empty when nothing is missing or nothing is known yet
+ */
+export function panelSteps(
+	topic: string,
+	panel: { online?: unknown; driver?: unknown; tft?: unknown } | undefined,
+	shippedTft: string | undefined,
+): SetupStep[] {
+	if (!panel || !('online' in panel) || (panel.driver && panel.tft)) {
+		return [];
+	}
+	const online = !!topic && panel.online === true;
+	const steps: SetupStep[] = [
+		{
+			text: t('Topic eintragen und speichern'),
+			state: topic ? 'ok' : 'bad',
+			todo: t('Es steht in Tasmota unter Einstellungen → MQTT, z. B. nspanel_flur.'),
+		},
+		{
+			text: t('Panel meldet sich'),
+			state: online ? 'ok' : topic ? 'bad' : 'wait',
+			todo: t(
+				'Tasmota muss mit demselben Broker verbunden sein und als Full Topic %prefix%/%topic%/ haben. nspanel-lovelace-ui stellt das um.',
+			),
+		},
+		{
+			text: t('Treiber aufspielen'),
+			state: panel.driver ? 'ok' : online ? 'bad' : 'wait',
+			todo: t(
+				'In Tasmota die Datei autoexec.be anlegen, einziger Inhalt: load("nspanel-ui.be"). Einen alten Treiber darin ersetzen. Dann unten bei Treiber auf den Knopf drücken.',
+			),
+		},
+		{
+			text: t('Display-Software aufspielen'),
+			state: panel.tft ? 'ok' : online && panel.driver ? 'bad' : 'wait',
+			todo: shippedTft
+				? t('Unten bei Display-Software auf den Knopf drücken. Das dauert etwa 5 Minuten.')
+				: t('Der Adapter bringt keine Datei mit.'),
+		},
+	];
+	return steps.map(step => (step.state === 'bad' ? step : { text: step.text, state: step.state }));
+}
+
 /** the setup guide in the language of the admin: the README in English, docs/de in German */
 export function setupGuideUrl(): string {
 	const readme = 'https://github.com/aSilentSniper/ioBroker.nspanel-ui';
 	return language() === 'de' ? `${readme}/blob/main/docs/de/README.md#einrichtung` : `${readme}#setup`;
+}
+
+/** the part of the guide for panels that already run something else */
+export function migrationGuideUrl(): string {
+	const readme = 'https://github.com/aSilentSniper/ioBroker.nspanel-ui';
+	return language() === 'de' ? `${readme}/blob/main/docs/de/README.md#umstieg` : `${readme}#migration`;
 }
 
 /**

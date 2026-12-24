@@ -164,13 +164,25 @@ export function tileHasSettings(tile: RoomTileConfig): boolean {
 	});
 }
 
+/** kinds of tiles with several datapoints */
+export const MULTI_TILES: readonly TileType[] = ['light', 'socket', 'window'];
+
+/**
+ * A new tile starts with an empty list: without a list, light and windows take the datapoints of the room.
+ *
+ * @param type kind of the tile
+ */
+export function emptyIds(type: TileType): Partial<RoomTileConfig> {
+	return MULTI_TILES.includes(type) ? { ids: [] } : {};
+}
+
 /**
  * Changes for a tile that gets another type.
  *
  * @param type the new type
  */
 export function withoutTypeSettings(type: TileType): Partial<RoomTileConfig> {
-	return { type, ...Object.fromEntries(TYPE_SETTINGS.map(key => [key, undefined])) };
+	return { type, ...Object.fromEntries(TYPE_SETTINGS.map(key => [key, undefined])), ...emptyIds(type) };
 }
 
 /**

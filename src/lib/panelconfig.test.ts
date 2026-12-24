@@ -115,4 +115,12 @@ describe('panelconfig', () => {
 			).to.have.members(['plan', 'panels']);
 		});
 	});
+
+	it('gives new panels the usual touch correction and leaves the others alone', () => {
+		expect(panelsOf({})[0].touchX).to.equal(-36);
+		const saved = panelsOf({ panels: [{ id: 'flur' }] });
+		expect(saved[0].touchX).to.equal(undefined);
+		expect(newPanel(saved).touchX).to.equal(-36);
+		expect(newPanel(saved, { ...saved[0], touchX: -20 }).touchX).to.equal(-20);
+	});
 });

@@ -847,6 +847,7 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 			)}
 			<FloorplanEditor
 				key={floorIndex}
+				socket={props.socket}
 				rooms={floorRooms}
 				pages={pages.pages}
 				hasPin={hasPin}

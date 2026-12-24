@@ -1,5 +1,6 @@
-import { decimal, t } from '../../../src/lib/i18n';
+import { t } from '../../../src/lib/i18n';
 import React, { useEffect, useRef, useState } from 'react';
+import type { AdminConnection as Connection } from '@iobroker/adapter-react-v5';
 import { DEFAULT_THEME, INK_ON_COLOR } from '../../../src/lib/protocol';
 import {
 	BORDER,
@@ -8,6 +9,7 @@ import {
 	PLAN_HEIGHT,
 	PLAN_WIDTH,
 	roomLabel,
+	roomTempText,
 	seamBridges,
 	type Rect,
 	type RoomConfig,
@@ -40,6 +42,7 @@ import {
 	snapMove,
 } from '../../../src/lib/editor-model';
 import IdField from './id-field';
+import IdListField from './id-list-field';
 import NumberField from './number-field';
 import Empty from './empty';
 
@@ -51,6 +54,8 @@ type Drag =
 type Tool = 'select' | 'room' | 'part';
 
 interface Props {
+	/** reads the values shown in the tiles */
+	socket: Connection;
 	rooms: RoomConfig[];
 	/** own pages a tap on a tile can open */
 	pages?: PageConfig[];
@@ -94,6 +99,34 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 	const [preview, setPreview] = useState(false);
 	const [view, setView] = useState<'plan' | 'room'>('plan');
 	const [confirm, confirmDialog] = useConfirm();
+	const [values, setValues] = useState<Record<string, unknown>>({});
+	const valueIds = [...new Set(rooms.flatMap(entry => [entry.tempId, entry.humId]).filter(id => !!id))].join('\n');
+
+	// the real temperatures, refreshed every few seconds
+	useEffect(() => {
+		let alive = true;
+		const read = (): void => {
+			for (const id of valueIds.split('\n').filter(entry => entry !== '')) {
+				props.socket
+					.getState(id)
+					.then(state => alive && setValues(old => ({ ...old, [id]: state?.val })))
+					.catch(() => alive && setValues(old => ({ ...old, [id]: undefined })));
+			}
+		};
+		read();
+		const timer = setInterval(read, 5000);
+		return () => {
+			alive = false;
+			clearInterval(timer);
+		};
+	}, [props.socket, valueIds]);
+
+	const tempOf = (entry: RoomConfig): string => (entry.tempId ? roomTempText(values[entry.tempId]) || '–' : '');
+	const humOf = (entry: RoomConfig): string => {
+		const value = entry.humId ? values[entry.humId] : undefined;
+		const known = value !== undefined && value !== null && value !== '' && Number.isFinite(Number(value));
+		return entry.humId ? (known ? `${Math.round(Number(value))} %` : '–') : '';
+	};
 
 	const point = (event: React.PointerEvent): { x: number; y: number } => {
 		const box = svgRef.current!.getBoundingClientRect();
@@ -252,9 +285,7 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 			<RoomPageEditor
 				heading={`Raumseite: ${room.name}`}
 				title={room.name}
-				chipText={[room.tempId ? `${decimal('21.5')}°` : '', room.humId ? '48 %' : '']
-					.filter(part => part !== '')
-					.join('  ')}
+				chipText={[tempOf(room), humOf(room)].filter(part => part !== '').join('  ')}
 				tiles={tilesOf(room)}
 				linkPages={props.pages ?? []}
 				hasPin={props.hasPin}
@@ -460,16 +491,21 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 												{r.name}
 											</text>
 										)}
-										{!target && label.temp && (
+										{!target && label.temp !== 'none' && (
 											<text
-												x={rx + 8}
-												y={ry + rh - 12}
-												fontSize={24}
+												x={label.temp === 'beside' ? rx + rw - 22 : rx + 8}
+												y={
+													label.temp === 'beside'
+														? ry + 24
+														: ry + rh - (label.temp === 'small' ? 9 : 12)
+												}
+												textAnchor={label.temp === 'beside' ? 'end' : undefined}
+												fontSize={label.temp === 'large' ? 24 : 18}
 												fontWeight={600}
 												fill={dim ? COLORS.muted : COLORS.text}
 												style={{ pointerEvents: 'none' }}
 											>
-												21,5°
+												{tempOf(r)}
 											</text>
 										)}
 									</g>
@@ -576,6 +612,13 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 											{t('⚠ Zu lang für diese Kachel, wird auf dem Panel abgeschnitten.')}
 										</small>
 									)}
+									{!!room.tempId &&
+										!opensOf(room).startsWith('page:') &&
+										roomLabel(room.rects.map(fitRect), room.name, true).temp === 'none' && (
+											<small className="ns-warn">
+												{t('⚠ Kein Platz für die Temperatur. Kachel größer ziehen.')}
+											</small>
+										)}
 								</label>
 								<label className="ns-field">
 									{t('Antippen im Grundriss')}
@@ -632,52 +675,13 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 									<div className="ns-fields">
 										{idField(t('Licht (Indikator, Antippen schaltet)'), 'stateId')}
 										{idField(t('Temperatur'), 'tempId')}
-										<div className="ns-field">
-											{t('Fenster offen (true = offen)')}
-											<div className="ns-chips">
-												{windowIds.map(id => (
-													<span
-														key={id}
-														className="ns-chip"
-														title={id}
-													>
-														<span>{id}</span>
-														<button
-															type="button"
-															title={t('Entfernen')}
-															aria-label={`${id} entfernen`}
-															onClick={() =>
-																onChange(
-																	patchRoom(rooms, index, {
-																		windowIds: windowIds.filter(w => w !== id),
-																	}),
-																)
-															}
-														>
-															×
-														</button>
-													</span>
-												))}
-												<button
-													type="button"
-													className="ns-btn"
-													onClick={() =>
-														onPick('', id =>
-															onChange(
-																patchRoom(rooms, index, {
-																	windowIds:
-																		id && !windowIds.includes(id)
-																			? [...windowIds, id]
-																			: windowIds,
-																}),
-															),
-														)
-													}
-												>
-													{t('＋ Fenster')}
-												</button>
-											</div>
-										</div>
+										<IdListField
+											key={room.id}
+											label={t('Fenster offen (true = offen)')}
+											values={windowIds}
+											onChange={ids => onChange(patchRoom(rooms, index, { windowIds: ids }))}
+											onPick={onPick}
+										/>
 									</div>
 								</>
 							)}

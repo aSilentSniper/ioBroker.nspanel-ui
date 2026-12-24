@@ -1,6 +1,6 @@
 /* eslint-disable jsdoc/require-jsdoc -- self-explanatory types */
 import { clean, DEFAULT_THEME, hexToRgb565 } from './protocol';
-import { t } from './i18n';
+import { decimal, t } from './i18n';
 
 /** area on the panel in pixels, see docs/protocol.md */
 export const PLAN_WIDTH = 440;
@@ -151,6 +151,18 @@ const ROOM_ON_SHARE = 0.2;
 /** smallest room that has space for the temperature */
 const TEMP_MIN_WIDTH = 72;
 const TEMP_MIN_HEIGHT = 64;
+/** lower rooms get the temperature in the smaller font below the name, very low ones beside it */
+const TEMP_SMALL_HEIGHT = 58;
+const TEMP_BESIDE_HEIGHT = 34;
+/** size of the smaller temperature, and the space it keeps free on the right for the dot of an open window */
+const TEMP_SMALL_BOX = 24;
+const TEMP_BESIDE_WIDTH = 64;
+const TEMP_BESIDE_RIGHT = 22;
+/** number of the smaller font on the panel (FONT.num24) */
+const TEMP_SMALL_FONT = 6;
+/** design position of the drawing area, for the general drawing commands */
+const DRAW_LEFT = 20;
+const DRAW_TOP = 64;
 /** rough width of a name on the panel: per character, and the margins of the rectangle */
 const NAME_CHAR_WIDTH = 11;
 const NAME_MARGIN = 16;
@@ -280,10 +292,8 @@ export function parseRooms(json: string): { rooms: RoomConfig[]; error?: string 
 						parsedTile.decimals = tile.decimals;
 					}
 					if (Array.isArray(tile.ids)) {
-						const ids = tile.ids.map(String).filter(id => id !== '');
-						if (ids.length > 0) {
-							parsedTile.ids = ids;
-						}
+						// an empty list stays: it means "none", a missing one the datapoints of the room
+						parsedTile.ids = tile.ids.map(String).filter(id => id !== '');
 					}
 					for (const key of TILE_TEXTS) {
 						if (typeof tile[key] === 'string' && tile[key] !== '') {
@@ -493,6 +503,33 @@ export function roomOnFill(accent: string): string {
 	return `#${mix.join('').toUpperCase()}`;
 }
 
+/** where the temperature of a room stands: large or small below the name, beside it, or nowhere */
+export type TempPlace = 'large' | 'small' | 'beside' | 'none';
+
+const TEMP_RANK: Record<TempPlace, number> = { large: 3, small: 2, beside: 1, none: 0 };
+
+function tempPlace([, , w, h]: Rect, name: string): TempPlace {
+	if (w >= TEMP_MIN_WIDTH && h >= TEMP_MIN_HEIGHT) {
+		return 'large';
+	}
+	if (w >= TEMP_MIN_WIDTH && h >= TEMP_SMALL_HEIGHT) {
+		return 'small';
+	}
+	const beside = name.length * NAME_CHAR_WIDTH + NAME_MARGIN / 2 + TEMP_BESIDE_WIDTH + TEMP_BESIDE_RIGHT;
+	return h >= TEMP_BESIDE_HEIGHT && w >= beside ? 'beside' : 'none';
+}
+
+/**
+ * Temperature as the floor plan shows it, e.g. "21,5°".
+ *
+ * @param value value of the datapoint
+ * @returns the text, empty if it is no number
+ */
+export function roomTempText(value: unknown): string {
+	const number = typeof value === 'string' && value.trim() !== '' ? Number(value) : value;
+	return typeof number === 'number' && Number.isFinite(number) ? `${decimal(number.toFixed(1))}°` : '';
+}
+
 /**
  * Where the text of a room goes: the rectangle with the most space for it. A rectangle that holds name and
  * temperature wins, then one that holds the name, between equals the larger one.
@@ -500,13 +537,12 @@ export function roomOnFill(accent: string): string {
  * @param rects rectangles of the room
  * @param name name of the room
  * @param hasTemp the room shows a temperature
- * @returns index of the rectangle, and whether the temperature fits into it
+ * @returns index of the rectangle, and where the temperature stands in it
  */
-export function roomLabel(rects: Rect[], name: string, hasTemp: boolean): { index: number; temp: boolean } {
-	const fitsTemp = ([, , w, h]: Rect): boolean => w >= TEMP_MIN_WIDTH && h >= TEMP_MIN_HEIGHT;
+export function roomLabel(rects: Rect[], name: string, hasTemp: boolean): { index: number; temp: TempPlace } {
 	const fitsName = ([, , w]: Rect): boolean => w >= name.length * NAME_CHAR_WIDTH + NAME_MARGIN;
 	const score = (rect: Rect): number[] => [
-		fitsName(rect) && (!hasTemp || fitsTemp(rect)) ? 1 : 0,
+		fitsName(rect) && hasTemp ? TEMP_RANK[tempPlace(rect, name)] : 0,
 		fitsName(rect) ? 1 : 0,
 		rect[2] * rect[3],
 	];
@@ -518,7 +554,7 @@ export function roomLabel(rects: Rect[], name: string, hasTemp: boolean): { inde
 			index = i;
 		}
 	});
-	return { index, temp: hasTemp && fitsTemp(rects[index]) };
+	return { index, temp: hasTemp ? tempPlace(rects[index], name) : 'none' };
 }
 
 /**
@@ -551,7 +587,7 @@ export function floorplanMessages(rooms: RoomView[], accent: string = DEFAULT_TH
 		ordered.forEach(([x, y, w, h], index) => {
 			const first = index === 0;
 			const name = first ? clean(room.name) : '';
-			const temp = first && label.temp ? clean(room.temp) : '';
+			const temp = first && label.temp === 'large' ? clean(room.temp) : '';
 			const light = first && room.active ? 1 : 0;
 			const window = first && room.window ? 1 : 0;
 			const dim = room.dim ? '~~1' : '';
@@ -560,6 +596,18 @@ export function floorplanMessages(rooms: RoomView[], accent: string = DEFAULT_TH
 		});
 		for (const [x, y, w, h] of seamBridges(room.rects)) {
 			messages.push(`fp~b~${x}~${y}~${w}~${h}~${fill}`);
+		}
+		// the panel itself only knows the large temperature: the smaller one is drawn on top of the tile
+		if (room.name && (label.temp === 'small' || label.temp === 'beside')) {
+			const [x, y, w, h] = rects[label.index];
+			const small = label.temp === 'small';
+			const left = DRAW_LEFT + x + (small ? NAME_MARGIN / 2 : w - TEMP_BESIDE_RIGHT - TEMP_BESIDE_WIDTH);
+			const top = DRAW_TOP + y + (small ? h - 4 - TEMP_SMALL_BOX : 6);
+			const width = small ? w - NAME_MARGIN : TEMP_BESIDE_WIDTH;
+			const color = hexToRgb565(room.dim ? DEFAULT_THEME.muted : DEFAULT_THEME.text);
+			messages.push(
+				`dr~t~${left}~${top}~${width}~${TEMP_SMALL_BOX}~${color}~${fill}~${TEMP_SMALL_FONT}~${small ? 0 : 2}~${clean(room.temp)}`,
+			);
 		}
 	}
 	messages.push('fp~done');

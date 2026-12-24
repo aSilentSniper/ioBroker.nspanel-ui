@@ -101,6 +101,12 @@ export function panelPath(id: string): string {
 	return `panels.${id}`;
 }
 
+/**
+ * Touch correction in x a new panel starts with: every NSPanel measured so far reports taps 36 px too far right.
+ * Panels that are already set up keep their value, a missing one means 0.
+ */
+export const DEFAULT_TOUCH_X = -36;
+
 function entryOf(data: Partial<PanelEntry> & { id: string }): PanelEntry {
 	return {
 		name: data.id,
@@ -131,6 +137,7 @@ export function panelsOf(native: Native): PanelEntry[] {
 			id: 'panel1',
 			name: t('Panel 1'),
 			topic: native.panelTopic || DEFAULT_TOPIC,
+			touchX: DEFAULT_TOUCH_X,
 			button1Target: native.button1Target ?? 'none',
 			button2Target: native.button2Target ?? 'none',
 			button1Gesture: native.button1Gesture ?? 'single',
@@ -238,7 +245,7 @@ export function newPanel(panels: PanelEntry[], from?: PanelEntry): PanelEntry {
 	const id = nextPanelId(panels);
 	return from
 		? { ...entryOf(JSON.parse(JSON.stringify(from))), id, name: t('%s Kopie', from.name), topic: '' }
-		: entryOf({ id, name: t('Panel %s', panels.length + 1) });
+		: entryOf({ id, name: t('Panel %s', panels.length + 1), touchX: DEFAULT_TOUCH_X });
 }
 
 /**

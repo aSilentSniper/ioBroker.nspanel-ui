@@ -23,7 +23,14 @@ import {
 	type PanelStatus,
 	oneShotClear,
 } from './device';
-import { parseRooms, PLAIN_ROOMS, type RoomConfig, type RoomTileConfig, type RoomView } from './floorplan';
+import {
+	parseRooms,
+	PLAIN_ROOMS,
+	type RoomConfig,
+	type RoomTileConfig,
+	type RoomView,
+	roomTempText,
+} from './floorplan';
 import { isNight } from './night';
 import { NOTICE_DETAIL, Panel, type MenuEntry, type PageAction, type PageView } from './panel';
 import { iconOf, PAGE_ICONS, parsePages, readSecrets, type AlarmMode, type PageConfig } from './pages';
@@ -105,7 +112,7 @@ import {
 } from './shutterpage';
 import { buildTrashPage, trashDoneWrites, trashIds, trashJsonId, trashStatus } from './trashpage';
 import { buildWeatherView, resolveWeather, weatherStateIds, type WeatherConfig } from './weather';
-import { decimal, t } from './i18n';
+import { t } from './i18n';
 import { adapterTimers } from './timers';
 
 const WEATHER_DEBOUNCE_MS = 2000;
@@ -1660,13 +1667,12 @@ export class PanelRuntime {
 		const values = this.host.values;
 		const light = room.stateId ? values.get(room.stateId) : undefined;
 		const temp = room.tempId ? values.get(room.tempId) : undefined;
-		const number = typeof temp === 'string' ? Number(temp) : temp;
 		return {
 			name: room.name,
 			rects: room.rects,
 			floor: room.floor ?? '',
 			active: light === true,
-			temp: typeof number === 'number' && Number.isFinite(number) ? `${decimal(number.toFixed(1))}°` : '',
+			temp: roomTempText(temp),
 			window: (room.windowIds ?? []).some(id => values.get(id) === true),
 			opens: opensOf(room),
 			dim: !roomHasFunction(room),

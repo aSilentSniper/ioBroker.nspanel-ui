@@ -35,6 +35,8 @@ own display software and Tasmota driver.
 
 ## Setup
 
+Did the panel run something else before? Then read [Migration](#migration) first.
+
 ### What you need
 
 - A Sonoff NSPanel, **EU version** (landscape, 480 × 320). The US version is not supported.
@@ -44,15 +46,15 @@ own display software and Tasmota driver.
 ### 1. Flash Tasmota
 
 Open the panel and flash Tasmota for ESP32 (`tasmota32.bin`) with the serial adapter, as described in the
-[Tasmota documentation for the NSPanel](https://tasmota.github.io/docs/NSPanel/). Apply the NSPanel template from the
-[template list](https://templates.blakadder.com/sonoff_NSPanel.html).
+[Tasmota guide for the NSPanel](https://templates.blakadder.com/sonoff_NSPanel.html). Apply the NSPanel template from
+there.
 
-Do **not** install the driver `nspanel.be` from the Tasmota documentation. This adapter brings its own driver.
+Do **not** install the driver `nspanel.be` from that guide. This adapter brings its own driver.
 
 ### 2. Connect Tasmota to the broker
 
 In Tasmota under *Configuration → MQTT*: host and port of your broker, user, password and a **topic** that is
-unique per panel, e.g. `nspanel_hall`.
+unique per panel, e.g. `nspanel_hall`. The **full topic** must be `%prefix%/%topic%/` (the default of Tasmota).
 
 ### 3. Connect the adapter
 
@@ -91,11 +93,64 @@ meanwhile. Afterwards the panel shows its start page.
 Floor plan, pages and display settings are set in the admin. Under **Display** set a PIN: without one, the service page,
 locks and alarm stay locked.
 
-### Troubleshooting
+## Migration
+
+### From nspanel-lovelace-ui
+
+Tasmota is already on the panel, so there is no soldering and no serial flashing. Pages and settings can **not** be
+taken over, you create them again in the admin.
+
+1. **Turn off the old one:** In ioBroker stop the script `NsPanelTs` of this panel; with the adapter
+   `nspanel-lovelace-ui` remove the panel there or stop the instance. Otherwise both send to the same panel. Delete the
+   script only when everything works.
+2. **Reset Tasmota:** The guides of nspanel-lovelace-ui change the full topic to `SmartHome/%topic%/%prefix%/`. With
+   that, the panel never reports here. Enter in the Tasmota console:
+   ```
+   Backlog Rule2 0; FullTopic %prefix%/%topic%/
+   ```
+   `Rule2 0` turns off the old rule for the two buttons. If you have a rule of your own there, leave that part out.
+3. **Replace the old driver:** Under *Tools → Manage File System* open the file `autoexec.be`, delete its **whole**
+   content (that is the old driver) and save only this line:
+   ```
+   load("nspanel-ui.be")
+   ```
+   If there is a file `autoexec.bec`, delete it.
+4. **In the adapter under Connection:** Choose the broker Tasmota is already connected to (see
+   [step 3](#3-connect-the-adapter)) and save.
+5. **In the adapter under Panels:**
+   - **Name:** any name, e.g. `Hall`.
+   - **Panel topic:** exactly the topic from Tasmota (console: `Topic`), e.g. `NSPanel_1`. Only this word, without
+     `mqtt.0`, `SmartHome`, `cmnd` or `tele`.
+   - Everything else can stay as it is for now. **Save.**
+   - After about a minute, *Status and update* shows *online*.
+6. **Driver:** Press the button next to *Driver* there. The panel restarts, then the version is shown.
+7. **Display software:** Press the button and wait about 5 minutes, do not unplug the panel. It overwrites the old
+   interface.
+
+**Back to nspanel-lovelace-ui:** Delete this panel in the adapter or stop the instance, then set up driver, full topic
+and display software again with the [guide of nspanel-lovelace-ui](https://github.com/joBr99/nspanel-lovelace-ui).
+
+### From the original firmware (Sonoff)
+
+- Tasmota replaces the Sonoff firmware. The panel disappears from the **eWeLink app**, along with its scenes and
+  schedules. Write down what you need beforehand.
+- **Backup:** If you may want to go back, read the memory of the ESP32 with the serial adapter before flashing (with
+  [esptool](https://docs.espressif.com/projects/esptool/en/latest/esp32/esptool/basic-commands.html)) and keep the file:
+  ```
+  esptool --port COM3 read-flash 0 ALL nspanel-original.bin
+  ```
+  Replace `COM3` with your port. The file contains your Wi-Fi password, so do not pass it on.
+- The backup does **not** contain the interface in the display. Step 6 overwrites it, and it cannot be read out.
+- Then continue with the [setup](#1-flash-tasmota) from step 1.
+
+In the adapter you set only two things under **Panels**: a **name** and the **panel topic** from Tasmota (step 2). Then
+save, and install driver and display software. The list on that page always shows the next step.
+
+## Troubleshooting
 
 | Problem | Check |
 | --- | --- |
-| Panel does not report | Same topic in Tasmota (console: `Topic`) and in the adapter? Tasmota connected to the same broker? |
+| Panel does not report | Same topic in Tasmota (console: `Topic`) and in the adapter? Full topic (console: `FullTopic`) set to `%prefix%/%topic%/`? Tasmota connected to the same broker? |
 | Update does not start | Port 8099 (setting *Port* under Connection) open in the firewall? In Docker, set *Address of the ioBroker server*. |
 | Panel stays on the waiting screen | Driver loaded? Tasmota console: `NspInfo`. |
 | Nothing arrives from the display | Swap `PIN_RX` and `PIN_TX` at the top of `nspanel-ui.be`. |
@@ -143,6 +198,13 @@ endorsed by Sonoff or ITEAD. Tasmota is an independent open source project.
 	Placeholder for the next version (at the beginning of the line):
 	### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+* (Christian Lerch) The panels page shows the next step until driver and display software are installed
+* (Christian Lerch) Floor plan: low tiles show the temperature in a smaller font, the editor shows the real values
+* (Christian Lerch) Tiles: datapoints of lights, sockets and windows can be typed in; an empty place asks for the kind of tile
+* (Christian Lerch) New panels start with a touch correction of -36 px in x
+* (Christian Lerch) Guide: migration from nspanel-lovelace-ui and from the original firmware
+
 ### 0.1.0 (2026-12-24)
 * (Christian Lerch) Initial release
 * (Christian Lerch) Floor plan with room tiles and several floors, own pages (room tiles, shutters, thermostat, energy and wallbox, waste collection, departures, music, guest Wi-Fi, alarm, charts, schedules, service)

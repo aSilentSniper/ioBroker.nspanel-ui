@@ -17,6 +17,7 @@ import {
 	immediateButtonsCommand,
 	setupGuideUrl,
 	oneShotClear,
+	panelSteps,
 	setupSteps,
 	stillConfirmed,
 	updateAction,
@@ -187,6 +188,23 @@ describe('device', () => {
 		setLanguage('en');
 		expect(setupGuideUrl()).to.match(/ioBroker\.nspanel-ui#setup$/);
 		setLanguage('de');
+	});
+
+	describe('panelSteps', () => {
+		const states = (...args: Parameters<typeof panelSteps>): string[] => panelSteps(...args).map(s => s.state);
+
+		it('leads from the topic to the display software', () => {
+			expect(states('', { online: false }, '0.8.0')).to.deep.equal(['bad', 'wait', 'wait', 'wait']);
+			expect(states('flur', { online: false }, '0.8.0')).to.deep.equal(['ok', 'bad', 'wait', 'wait']);
+			expect(states('flur', { online: true }, '0.8.0')).to.deep.equal(['ok', 'ok', 'bad', 'wait']);
+			expect(states('flur', { online: true, driver: '0.1.8' }, '0.8.0')).to.deep.equal(['ok', 'ok', 'ok', 'bad']);
+		});
+
+		it('is silent for a panel that was set up, and until the state was read', () => {
+			expect(states('flur', { online: false, driver: '0.1.8', tft: '0.8.0' }, '0.8.0')).to.deep.equal([]);
+			expect(states('flur', undefined, '0.8.0')).to.deep.equal([]);
+			expect(states('flur', { driver: undefined }, '0.8.0')).to.deep.equal([]);
+		});
 	});
 
 	describe('setupSteps', () => {

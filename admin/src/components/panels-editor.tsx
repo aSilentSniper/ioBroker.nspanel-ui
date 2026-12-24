@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import type { AdminConnection as Connection } from '@iobroker/adapter-react-v5';
 import type { PageConfig } from '../../../src/lib/pages';
 import { newPanel, panelPath, panelProblems, type PanelEntry } from '../../../src/lib/panelconfig';
-import { updateAction, updateProgress, type UpdateKind } from '../../../src/lib/device';
+import { migrationGuideUrl, panelSteps, updateAction, updateProgress, type UpdateKind } from '../../../src/lib/device';
 import { useConfirm } from './confirm';
 import IdField from './id-field';
 import NumberField from './number-field';
@@ -165,6 +165,7 @@ export default function PanelsEditor(props: PanelsEditorProps): React.JSX.Elemen
 
 	const shown = status[selected.id] ?? {};
 	const progress = updateProgress(shown.flash);
+	const steps = props.stopped ? [] : panelSteps(selected.topic, status[selected.id], shipped.tft);
 	// the serial bridge: the simulator takes its HMI from the Nextion Editor
 	const simulator = String(shown.driver ?? '').startsWith('bridge-');
 	const version = (have: string | number | boolean | null | undefined): string =>
@@ -334,8 +335,8 @@ export default function PanelsEditor(props: PanelsEditorProps): React.JSX.Elemen
 							{key === 'touchX' ? t('Touch-Ausgleich X (px)') : t('Touch-Ausgleich Y (px)')}
 							<NumberField
 								value={selected[key] ?? 0}
-								min={-40}
-								max={40}
+								min={-60}
+								max={60}
 								onCommit={value => edit({ [key]: value || undefined })}
 							/>
 							<small>
@@ -348,6 +349,44 @@ export default function PanelsEditor(props: PanelsEditorProps): React.JSX.Elemen
 
 			<div className="ns-card">
 				<h2>{t('Status und Update')}</h2>
+				{steps.length > 0 && (
+					<div className="ns-setup">
+						<h3 className="ns-title">{t('So geht es mit „%s“ weiter', selected.name || selected.id)}</h3>
+						<ol>
+							{steps.map(step => (
+								<li
+									key={step.text}
+									className={step.state}
+								>
+									<span aria-hidden="true">
+										{step.state === 'ok' ? '✓' : step.state === 'bad' ? '✕' : '…'}
+									</span>
+									<span>
+										{step.text}
+										<span className="ns-sr">
+											{step.state === 'ok'
+												? t(': erledigt')
+												: step.state === 'bad'
+													? t(': fehlt')
+													: t(': offen')}
+										</span>
+										{step.todo && <small>{step.todo}</small>}
+									</span>
+								</li>
+							))}
+						</ol>
+						<p className="ns-hint">
+							{t('Lief auf dem Panel schon etwas anderes?')}{' '}
+							<a
+								href={migrationGuideUrl()}
+								target="_blank"
+								rel="noreferrer"
+							>
+								{t('Umstieg ↗')}
+							</a>
+						</p>
+					</div>
+				)}
 				<table className="ns-status-table">
 					<tbody>
 						<tr>

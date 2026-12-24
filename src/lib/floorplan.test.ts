@@ -10,6 +10,7 @@ import {
 	nameFits,
 	parseRooms,
 	roomLabel,
+	roomTempText,
 	ROOM_ON_FILL,
 	roomOnFill,
 	seamBridges,
@@ -63,7 +64,7 @@ describe('floorplan', () => {
 		];
 
 		it('goes where name and temperature fit, not into the wider strip', () => {
-			expect(roomLabel(FLUR, 'Flur', true)).to.deep.equal({ index: 1, temp: true });
+			expect(roomLabel(FLUR, 'Flur', true)).to.deep.equal({ index: 1, temp: 'large' });
 		});
 
 		it('goes into the largest rectangle without a temperature', () => {
@@ -83,7 +84,35 @@ describe('floorplan', () => {
 				[0, 0, 100, 40],
 				[100, 0, 100, 40],
 			];
-			expect(roomLabel(rects, 'Bad', true)).to.deep.equal({ index: 0, temp: false });
+			expect(roomLabel(rects, 'Bad', true)).to.deep.equal({ index: 0, temp: 'none' });
+		});
+
+		it('makes the temperature smaller in low tiles and puts it beside the name in very low ones', () => {
+			expect(roomLabel([[0, 0, 168, 60]], 'Kinderzimmer', true).temp).to.equal('small');
+			expect(roomLabel([[0, 0, 240, 40]], 'Kinderzimmer', true).temp).to.equal('beside');
+			expect(roomLabel([[0, 0, 168, 40]], 'Kinderzimmer', true).temp).to.equal('none');
+			const room = {
+				name: 'Kind',
+				floor: '',
+				active: false,
+				temp: '21,5°',
+				window: false,
+				opens: 'room' as const,
+			};
+			const low = floorplanMessages([{ ...room, rects: [[0, 100, 168, 60]] }]);
+			expect(low[1]).to.match(/~Kind~~0~0~$/);
+			expect(low[2]).to.match(/^dr~t~28~196~152~24~\d+~6372~6~0~21,5°$/);
+			const flat = floorplanMessages([{ ...room, rects: [[0, 100, 240, 40]] }]);
+			expect(flat[2]).to.match(/^dr~t~174~170~64~24~\d+~6372~6~2~21,5°$/);
+			expect(floorplanMessages([{ ...room, temp: '', rects: [[0, 100, 168, 60]] }]).join()).not.to.contain(
+				'dr~t',
+			);
+		});
+
+		it('writes the temperature of a datapoint', () => {
+			expect(roomTempText(21.46)).to.equal('21,5°');
+			expect(roomTempText('7')).to.equal('7,0°');
+			expect([null, undefined, '', 'warm', true].map(roomTempText).join('')).to.equal('');
 		});
 
 		it('sends the rectangle with the text first', () => {

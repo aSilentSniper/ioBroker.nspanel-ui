@@ -111,8 +111,24 @@ export const EN: Record<string, string> = {
 	'Status wird gelesen …': 'Reading status …',
 	'URL, Benutzer und Passwort unten prüfen und speichern. Der Adapter verbindet sich dann neu.':
 		'Check URL, user and password below and save. The adapter then connects again.',
-	'Unter Panels das Tasmota-Topic prüfen. Tasmota muss mit demselben Broker verbunden sein.':
-		'Check the Tasmota topic under Panels. Tasmota must be connected to the same broker.',
+	'Unter Panels das Tasmota-Topic prüfen. Tasmota muss mit demselben Broker verbunden sein, das Full Topic muss %prefix%/%topic%/ lauten.':
+		'Check the Tasmota topic under Panels. Tasmota must be connected to the same broker, with the full topic %prefix%/%topic%/.',
+	'Topic eintragen und speichern': 'Enter the topic and save',
+	'Es steht in Tasmota unter Einstellungen → MQTT, z. B. nspanel_flur.':
+		'You find it in Tasmota under Configuration → MQTT, e.g. nspanel_hall.',
+	'Panel meldet sich': 'Panel reports',
+	'Tasmota muss mit demselben Broker verbunden sein und als Full Topic %prefix%/%topic%/ haben. nspanel-lovelace-ui stellt das um.':
+		'Tasmota must be connected to the same broker and have the full topic %prefix%/%topic%/. nspanel-lovelace-ui changes it.',
+	'Treiber aufspielen': 'Install the driver',
+	'In Tasmota die Datei autoexec.be anlegen, einziger Inhalt: load("nspanel-ui.be"). Einen alten Treiber darin ersetzen. Dann unten bei Treiber auf den Knopf drücken.':
+		'Create the file autoexec.be in Tasmota, its only content: load("nspanel-ui.be"). Replace an old driver in it. Then press the button next to Driver below.',
+	'Display-Software aufspielen': 'Install the display software',
+	'Unten bei Display-Software auf den Knopf drücken. Das dauert etwa 5 Minuten.':
+		'Press the button next to Display software below. This takes about 5 minutes.',
+	'⚠ Kein Platz für die Temperatur. Kachel größer ziehen.': '⚠ No space for the temperature. Make the tile larger.',
+	'So geht es mit „%s“ weiter': 'Next steps for “%s”',
+	'Lief auf dem Panel schon etwas anderes?': 'Did the panel run something else before?',
+	'Umstieg ↗': 'Migration ↗',
 	'Update fertig': 'Update done',
 	Aktualisieren: 'Update',
 	'Alarm ausgelöst (optional)': 'Alarm triggered (optional)',
@@ -230,7 +246,6 @@ export const EN: Record<string, string> = {
 	'← Grundriss': '← Floor plan',
 	'▭ Kachel zeichnen': '▭ Draw tile',
 	'⚠ Zu lang für diese Kachel, wird auf dem Panel abgeschnitten.': '⚠ Too long for this tile, cut off on the panel.',
-	'＋ Fenster': '＋ Window',
 	'＋ Teil (L-Form)': '＋ Part (L shape)',
 	Datenpunkte: 'Datapoints',
 	Entfernen: 'Remove',
@@ -743,6 +758,9 @@ export const EN: Record<string, string> = {
 	'Wiedergabe (boolean). Antippen schaltet um.': 'Playback (true/false). Tapping toggles it.',
 	'Zweite Zeile (optional)': 'Second line (optional)',
 	'ist leer.': 'is empty.',
+	'Welche Kachel soll hier hin?': 'Which tile should go here?',
+	'weiterer Datenpunkt': 'another datapoint',
+	'%s entfernen': 'Remove %s',
 	'keine (nur umschalten)': 'none (toggle only)',
 	'ohne PIN': 'without PIN',
 	'true = abgeschlossen. Antippen öffnet die Steuerung.': 'true = locked. Tapping opens the control.',

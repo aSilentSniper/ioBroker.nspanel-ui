@@ -1,4 +1,5 @@
 import { expect } from 'chai';
+import { parseRooms } from './floorplan';
 import type { RoomConfig, RoomTileConfig as RoomConfigTile } from './floorplan';
 import {
 	buildRoomPage,
@@ -11,6 +12,7 @@ import {
 	tileHasSettings,
 	tileRect,
 	tilesOf,
+	emptyIds,
 	tileWrites,
 	withoutTypeSettings,
 } from './roompage';
@@ -170,5 +172,18 @@ describe('roomHasFunction', () => {
 		expect(changed).to.deep.equal({ type: 'shutter', slot: 2, name: 'DECKE', icon: 'lamp' });
 		expect(tileHasSettings(changed)).to.equal(false);
 		expect(tileHasSettings({ type: 'light', ids: [], name: 'DECKE' })).to.equal(false);
+	});
+
+	it('leaves a new light without datapoint empty, also after saving', () => {
+		const room = {
+			...ROOM,
+			stateId: 'raum.licht',
+			tiles: [{ type: 'light' as const, slot: 0, ...emptyIds('light') }],
+		};
+		expect(tilesOf(room)[0].ids).to.deep.equal([]);
+		expect(tilesOf(parseRooms(JSON.stringify([room])).rooms[0])[0].ids).to.deep.equal([]);
+		expect(tilesOf({ ...room, tiles: [{ type: 'light' }] })[0].ids).to.deep.equal(['raum.licht']);
+		expect(withoutTypeSettings('light').ids).to.deep.equal([]);
+		expect(withoutTypeSettings('value').ids).to.equal(undefined);
 	});
 });
