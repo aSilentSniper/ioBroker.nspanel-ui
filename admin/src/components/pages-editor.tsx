@@ -847,6 +847,7 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 		return (
 			<MusicEditor
 				page={page}
+				pages={pages}
 				onPatch={patch}
 				onBack={() => setDesigning(false)}
 				onPick={onPick}

@@ -68,6 +68,9 @@ export const TILE_LABELS: Record<TileType, string> = {
 	get switch(): string {
 		return t('SCHALTER');
 	},
+	get button(): string {
+		return t('TASTER');
+	},
 	get fan(): string {
 		return t('VENTILATOR');
 	},
@@ -149,6 +152,7 @@ const TYPE_SETTINGS = [
 	'options',
 	'minutes',
 	'openId',
+	'writeValue',
 	'pin',
 ] as const satisfies readonly (keyof RoomTileConfig)[];
 
@@ -434,6 +438,16 @@ export function buildTile(
 				buttons: 0,
 			};
 		}
+		case 'button': {
+			const pressed = !!timerText?.(tile);
+			return {
+				...base,
+				big: !tile.id ? '--' : pressed ? 'OK' : t('TIPPEN'),
+				sub: tile.id ? (tile.sub ?? '') : t('kein Datenpunkt'),
+				active: pressed,
+				buttons: 0,
+			};
+		}
 		case 'fan': {
 			const on = tile.id ? get(tile.id) === true : false;
 			const speed = tile.speedId ? toNumber(get(tile.speedId)) : undefined;
@@ -630,9 +644,30 @@ export function tileWrites(tile: RoomTileConfig, part: TilePart, get: (id: strin
 		case 'switch':
 		case 'fan':
 			return tile.id && part === 'body' ? [{ id: tile.id, value: get(tile.id) !== true }] : [];
+		case 'button':
+			return tile.id && part === 'body'
+				? [{ id: tile.id, value: buttonValue(tile.writeValue, get(tile.id)) }]
+				: [];
 		default:
 			return [];
 	}
+}
+
+/**
+ * What a button writes: true, or the value from the settings in the type of the datapoint.
+ *
+ * @param text value from the settings
+ * @param now current value of the datapoint
+ */
+export function buttonValue(text: string | undefined, now: Value): StateValue {
+	if (!text || text === 'true') {
+		return true;
+	}
+	if (text === 'false') {
+		return false;
+	}
+	const number = Number(text.replace(',', '.'));
+	return typeof now === 'number' && Number.isFinite(number) ? number : text;
 }
 
 /**

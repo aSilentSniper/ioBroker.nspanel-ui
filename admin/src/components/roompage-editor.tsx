@@ -89,6 +89,9 @@ const HINTS: Record<TileType, string> = {
 	get switch(): string {
 		return t('Beliebiger Datenpunkt mit true/false, z. B. Wallbox laden. Antippen schaltet um.');
 	},
+	get button(): string {
+		return t('Für Taster und Szenen. Jedes Antippen schreibt denselben Wert, ohne umzuschalten.');
+	},
 	get fan(): string {
 		return t('An/Aus (boolean). Antippen schaltet, langes Drücken zeigt die Stufen.');
 	},
@@ -275,7 +278,7 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 											width={w}
 											height={h}
 											rx={16}
-											fill={view ? fill : 'none'}
+											fill={view ? fill : 'transparent'}
 											stroke={view ? 'none' : C.muted}
 											strokeDasharray={view ? undefined : '5 4'}
 										/>
@@ -494,7 +497,7 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 								placeholder={TILE_LABELS[tile.type]}
 								onChange={name => patchTile({ name: name || undefined })}
 							/>
-							{(tile.type === 'value' || tile.type === 'switch') && (
+							{(tile.type === 'value' || tile.type === 'switch' || tile.type === 'button') && (
 								<TextField
 									label={t('Zweite Zeile (optional)')}
 									value={tile.sub}
@@ -537,6 +540,17 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 										</select>
 									</label>
 								</>
+							)}
+							{tile.type === 'button' && (
+								<TextField
+									label={t('Geschriebener Wert (optional)')}
+									value={tile.writeValue}
+									limit={100}
+									hard
+									placeholder="true"
+									help={t('Leer = true. Auch Zahl oder Text, z. B. ein Radiosender.')}
+									onChange={value => patchTile({ writeValue: value || undefined })}
+								/>
 							)}
 							{tile.type === 'socket' &&
 								idField(t('Leistung in Watt (optional)'), tile.powerId ?? '', id =>

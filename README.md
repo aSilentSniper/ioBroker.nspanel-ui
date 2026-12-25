@@ -202,6 +202,9 @@ endorsed by Sonoff or ITEAD. Tasmota is an independent open source project.
 * (Christian Lerch) The panels page shows the next step until driver and display software are installed
 * (Christian Lerch) Floor plan: low tiles show the temperature in a smaller font, the editor shows the real values
 * (Christian Lerch) Tiles: datapoints of lights, sockets and windows can be typed in; an empty place asks for the kind of tile
+* (Christian Lerch) Music page: favorites start stations and playlists, e.g. TuneIn or Spotify on an Echo
+* (Christian Lerch) New tile "Button" for scenes and push buttons: every tap writes the same value
+* (Christian Lerch) Editor: an empty place reacts to a click anywhere, not only on its text
 * (Christian Lerch) New panels start with a touch correction of -36 px in x
 * (Christian Lerch) Guide: migration from nspanel-lovelace-ui and from the original firmware
 

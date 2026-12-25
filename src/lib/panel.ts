@@ -126,6 +126,7 @@ export type PageAction =
 	| { kind: 'shutters'; items: number[]; command: ShutterCommand }
 	| { kind: 'screen'; command: ScreenCommand }
 	| { kind: 'music'; player: number; command: MusicCommand }
+	| { kind: 'favorites'; player: number }
 	| { kind: 'service'; action: ServiceAction }
 	| { kind: 'tileLong'; slot: number }
 	| { kind: 'shutterLong'; index: number }
@@ -1027,6 +1028,8 @@ export class Panel {
 			const tap = musicTapAt(view.page, x, y);
 			if (tap?.kind === 'back') {
 				await this.goBack();
+			} else if (tap?.kind === 'favorites') {
+				this.options.onPageAction?.(this.ownPage, { kind: 'favorites', player: this.musicPlayer });
 			} else if (tap?.kind === 'select') {
 				this.musicPlayer = tap.player;
 				await this.sendOwnPage();

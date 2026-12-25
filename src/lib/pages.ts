@@ -223,6 +223,14 @@ export interface ScheduleConfig {
 	items?: ScheduleItem[];
 }
 
+/** a station or playlist: what is written where */
+export interface MusicFavorite {
+	name: string;
+	id?: string;
+	/** default true, for datapoints that only start something */
+	value?: string;
+}
+
 export interface MusicPlayerConfig {
 	/** name on the chip at the bottom */
 	name: string;
@@ -249,6 +257,8 @@ export interface MusicPlayerConfig {
 	/** set to true */
 	nextId?: string;
 	prevId?: string;
+	/** stations and playlists behind the button in the header */
+	favorites?: MusicFavorite[];
 }
 
 export interface MusicConfig {
@@ -439,6 +449,11 @@ export const DEMO_MUSIC_PAGE: PageConfig = {
 			volumeId: `nspanel-ui.0.demo.musik_laut${i + 1}`,
 			nextId: 'nspanel-ui.0.demo.musik_weiter',
 			prevId: 'nspanel-ui.0.demo.musik_zurueck',
+			favorites: ['Radio Bob', 'NDR 2', 'NDR 1', 'Metal Christmas'].map(value => ({
+				name: value,
+				id: 'nspanel-ui.0.demo.musik_sender',
+				value,
+			})),
 		})),
 	},
 };

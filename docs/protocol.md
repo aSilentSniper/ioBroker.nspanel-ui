@@ -200,7 +200,7 @@ Seite `pg~fp~<NAME>~~p4`, danach `rm`-Nachrichten. Tippen kommt als `xy~p4~x~y` 
 
 - `rm~hdr~<TITEL>~<chip>`: löscht den Bildschirm, zeichnet Zurück-Pfeil, Titel und Chip (Temperatur und Feuchte, leer = kein Chip).
 - `rm~t~<slot>~<aktiv>~<label>~<gross>~<unter>~<farbrolle>~<knoepfe>~<groesse>`: Kachel 0–5 (3 × 2, je 144 × 116 px, Abstand 8). `aktiv` 1 = Akzentfarbe, `farbrolle` = `text|accent|ok|warn` (Farbe der großen Zeile), `knoepfe` 0 = keine, 1 = Pfeile hoch/runter, 2 = − / +, `groesse` `L` = barlow48, `S` = barlow32.
-- Kachelarten: `light` (Lampen, Tippen schaltet alle), `shutter` (Pfeile setzen 100 / 0), `heating` (− / + in 0,5 °C), `music` und `screen` (Tippen schaltet um), `window` (nur Anzeige).
+- Kachelarten: `light` (Lampen, Tippen schaltet alle), `shutter` (Pfeile setzen 100 / 0), `heating` (− / + in 0,5 °C), `music` und `screen` (Tippen schaltet um), `window` (nur Anzeige), `button` (Tippen schreibt immer denselben Wert).
 
 ## Menü und Listenseite
 
@@ -236,7 +236,7 @@ Netzwerk-Seite: Kopfzeile `rm~hdr~<titel>~`.
 - `nw~z~<netz>~<text>~<hinweis>`: helles Feld für den großen QR-Code.
 - `nw~r~<x>~<y>~<punkt>~<anzahl>~<bits>`: eine Zeile des QR-Codes. x, y und anzahl dreistellig, damit die Bits ab Zeichen 19 stehen (von 0 gezählt).
 
-Musik-Seite: Kopfzeile `rm~hdr~<titel>~`.
+Musik-Seite: Kopfzeile `rm~hdr~<titel>~<chip>`, mit Favoriten ist der Chip „FAVORITEN“.
 
 - `mu~t~<titel>~<interpret · album>~<schrift>`: obere Zeilen. Lange Titel bekommen die kleinere Schrift.
 - `mu~p~<prozent>~<position>~<länge>`: Fortschritt.

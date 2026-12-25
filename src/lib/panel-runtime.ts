@@ -94,7 +94,7 @@ import {
 	tileWrites,
 	type TilePart,
 } from './roompage';
-import { buildMusicPage, musicIds, musicStatus, musicWrites } from './musicpage';
+import { buildFavorites, buildMusicPage, musicFavorites, musicIds, musicStatus, musicWrites } from './musicpage';
 import { isPin, pageNeedsPin } from './pinpage';
 import { serviceStatus, type ServiceAction, type ServicePage } from './servicepage';
 import { buildNetworkPage, networkIds, networkStatus } from './networkpage';
@@ -120,6 +120,8 @@ const WEATHER_DEBOUNCE_MS = 2000;
 const CONFIRM_MS = 5000;
 /** a finished update stays in the admin for so long */
 const DONE_SHOWN_MS = 30_000;
+/** how long a tapped button shows "OK" */
+const PRESSED_MS = 1500;
 /** the broker has forwarded a command by then */
 const ONE_SHOT_CLEAR_MS = 3000;
 /** how often the connection watch looks at the panel */
@@ -370,7 +372,7 @@ export class PanelRuntime {
 					? buildRoomPage(
 							this.rooms[index],
 							id => host.values.get(id),
-							tile => this.timerText(`tile:r:${index}:${tile.slot}`, tile.minutes),
+							tile => this.tileText(`tile:r:${index}:${tile.slot}`, tile),
 						)
 					: undefined,
 			getMenu: () => this.menuEntries(),
@@ -849,6 +851,37 @@ export class PanelRuntime {
 		}
 	}
 
+	/** buttons that were tapped just now, by tile key */
+	private readonly pressed = new Set<string>();
+
+	/**
+	 * A button has no state of its own: its tile says "OK" for a moment.
+	 *
+	 * @param key key of the tile
+	 */
+	private showPressed(key: string): void {
+		const redraw = (): void => {
+			void this.panel.sendRoomPage();
+			void this.panel.sendOwnPage();
+		};
+		this.pressed.add(key);
+		redraw();
+		this.adapter.setTimeout(() => {
+			this.pressed.delete(key);
+			redraw();
+		}, PRESSED_MS);
+	}
+
+	/**
+	 * Text of a tile that no datapoint knows: the timer, or a button that was just tapped.
+	 *
+	 * @param key key of the tile
+	 * @param tile tile settings
+	 */
+	private tileText(key: string, tile: RoomTileConfig): string {
+		return tile.type === 'button' ? (this.pressed.has(key) ? 'OK' : '') : this.timerText(key, tile.minutes);
+	}
+
 	/**
 	 * Text of a timer on its tile.
 	 *
@@ -983,6 +1016,15 @@ export class PanelRuntime {
 			const item = scheduleItems(id, page?.schedule, this.scheduleChanges)[Number(index)];
 			return item ? buildScheduleDetail(this.theme, item) : undefined;
 		}
+		if (kind === 'favorites') {
+			const page = this.pages.find(entry => entry.id === id);
+			const name = page?.music?.players?.[Number(index)]?.name || page?.name;
+			return buildFavorites(
+				this.theme,
+				name ?? '',
+				this.favoritesOf(key).map(entry => entry.name),
+			);
+		}
 		const tile = this.tileOf(key);
 		return tile
 			? buildDetail(this.theme, tile, stateId => this.host.values.get(stateId), this.timerOf(key, tile.minutes))
@@ -998,6 +1040,14 @@ export class PanelRuntime {
 	private async detailTap(key: string, tap: DrawnTap): Promise<void> {
 		if (key === NOTICE_DETAIL) {
 			await this.closeNotice();
+			return;
+		}
+		if (key.startsWith('favorites:')) {
+			const favorite = this.favoritesOf(key)[Number(tap.action.split(':')[1])];
+			if (favorite) {
+				await this.write(favorite.writes);
+				await this.panel.closeDetail();
+			}
 			return;
 		}
 		if (key.startsWith('schedule:')) {
@@ -1019,6 +1069,17 @@ export class PanelRuntime {
 			return;
 		}
 		await this.write(writes);
+	}
+
+	/**
+	 * Favorites behind a detail page.
+	 *
+	 * @param key key of the detail page
+	 */
+	private favoritesOf(key: string): { name: string; writes: Write[] }[] {
+		const [, id, player] = key.split(':');
+		const page = this.pages.find(entry => entry.id === id);
+		return musicFavorites(page?.music, Number(player), stateId => this.host.values.get(stateId) ?? null);
 	}
 
 	private async write(writes: Write[]): Promise<void> {
@@ -1501,7 +1562,7 @@ export class PanelRuntime {
 			: {
 					kind: 'tiles',
 					page: buildTilesPage(page.name, '', page.tiles ?? [], get, tile =>
-						this.timerText(`tile:p:${id}:${tile.slot}`, tile.minutes),
+						this.tileText(`tile:p:${id}:${tile.slot}`, tile),
 					),
 				};
 	}
@@ -1564,6 +1625,8 @@ export class PanelRuntime {
 			writes = wallboxToggle(page.wallbox, stateId => values.get(stateId));
 		} else if (action.kind === 'service') {
 			await this.serviceAction(action.action);
+		} else if (action.kind === 'favorites') {
+			await this.panel.showDetail(`favorites:${id}:${action.player}`);
 		} else if (action.kind === 'music' && page.type === 'music') {
 			writes = musicWrites(page.music, action.player, action.command, stateId => values.get(stateId) ?? null);
 		} else if (action.kind === 'screen' && page.type === 'screen') {
@@ -1586,6 +1649,9 @@ export class PanelRuntime {
 				return;
 			}
 			writes = tile ? tileWrites(tile, action.part, stateId => values.get(stateId)) : [];
+			if (tile?.type === 'button' && tile.id) {
+				this.showPressed(`tile:p:${id}:${tile.slot}`);
+			}
 		}
 		for (const write of writes) {
 			this.adapter.log.debug(`Tap on page "${page.name}" -> ${write.id} = ${write.value}`);
@@ -1702,6 +1768,9 @@ export class PanelRuntime {
 		for (const write of tileWrites(tile, part, id => this.host.values.get(id))) {
 			this.adapter.log.debug(`Tap on "${room.name}" ${tile.type} -> ${write.id} = ${write.value}`);
 			await this.adapter.setForeignStateAsync(write.id, write.value);
+		}
+		if (tile.type === 'button' && tile.id) {
+			this.showPressed(`tile:r:${roomIndex}:${slot}`);
 		}
 	}
 

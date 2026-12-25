@@ -186,4 +186,22 @@ describe('roomHasFunction', () => {
 		expect(withoutTypeSettings('light').ids).to.deep.equal([]);
 		expect(withoutTypeSettings('value').ids).to.equal(undefined);
 	});
+
+	it('writes the same value with every tap on a button', () => {
+		const tile = { type: 'button' as const, id: 'a.saugen' };
+		expect(tileWrites(tile, 'body', () => true)).to.deep.equal([{ id: 'a.saugen', value: true }]);
+		expect(tileWrites({ ...tile, writeValue: 'false' }, 'body', () => true)[0].value).to.equal(false);
+		expect(tileWrites({ ...tile, writeValue: '3' }, 'body', () => 1)[0].value).to.equal(3);
+		expect(tileWrites({ ...tile, writeValue: '3' }, 'body', () => 'x')[0].value).to.equal('3');
+		expect(tileWrites({ ...tile, writeValue: 'Radio Bob' }, 'body', () => null)[0].value).to.equal('Radio Bob');
+		expect(tileWrites({ type: 'button' }, 'body', () => null)).to.deep.equal([]);
+		expect(buildTile(tile, () => true)).to.include({ big: 'TIPPEN', active: false });
+		expect(
+			buildTile(
+				tile,
+				() => false,
+				() => 'OK',
+			),
+		).to.include({ big: 'OK', active: true });
+	});
 });

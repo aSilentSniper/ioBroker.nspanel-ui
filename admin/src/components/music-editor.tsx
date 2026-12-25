@@ -5,6 +5,9 @@ import {
 	alexaPlayer,
 	buildMusicPage,
 	CHIP_LETTERS,
+	copyFavorites,
+	echoOf,
+	MAX_FAVORITES,
 	MAX_MUSIC_CHIPS,
 	mpdPlayer,
 	musicMessages,
@@ -13,7 +16,7 @@ import {
 	squeezeboxPlayer,
 	type MusicPage,
 } from '../../../src/lib/musicpage';
-import type { MusicPlayerConfig, PageConfig } from '../../../src/lib/pages';
+import type { MusicFavorite, MusicPlayerConfig, PageConfig } from '../../../src/lib/pages';
 import { DEFAULT_THEME } from '../../../src/lib/protocol';
 import { useConfirm } from './confirm';
 import EditorHeader from './editor-header';
@@ -26,6 +29,8 @@ import { t } from '../../../src/lib/i18n';
 
 interface Props {
 	page: PageConfig;
+	/** all pages: favorites can be taken over from their players */
+	pages: PageConfig[];
 	onPatch: (changes: Partial<PageConfig>) => void;
 	onBack: () => void;
 	onPick: (current: string, apply: (id: string) => void) => void;
@@ -35,7 +40,11 @@ interface Props {
 const C = { ...DEFAULT_THEME, accent: 'var(--panel-accent)', onAccent: 'var(--panel-on-accent)' };
 
 /** datapoints of a player, grouped: what the page shows, what it controls, rarely needed */
-const ID_FIELDS: { key: keyof MusicPlayerConfig; label: string; group: 'show' | 'control' | 'more' }[] = [
+const ID_FIELDS: {
+	key: Exclude<keyof MusicPlayerConfig, 'favorites'>;
+	label: string;
+	group: 'show' | 'control' | 'more';
+}[] = [
 	{
 		key: 'titleId',
 		get label(): string {
@@ -151,7 +160,10 @@ export function MusicPreview(props: { page: MusicPage; selected: number }): Reac
 			viewBox="0 0 480 320"
 			style={{ background: C.bg, fontFamily: 'Manrope, sans-serif' }}
 		>
-			<PanelHeader title={page.title} />
+			<PanelHeader
+				title={page.title}
+				chip={page.favorites ? t('FAVORITEN') : undefined}
+			/>
 			<text
 				x={20}
 				y={100}
@@ -322,6 +334,33 @@ export default function MusicEditor(props: Props): React.JSX.Element {
 			alive = false;
 		};
 	}, [props.socket, source, instance]);
+
+	// the music services of the chosen Echo, as the adapter lists them
+	const [services, setServices] = useState<string[]>([]);
+	const echo = player ? echoOf(player) : undefined;
+	useEffect(() => {
+		let alive = true;
+		setServices([]);
+		if (echo) {
+			props.socket
+				.getForeignObjects(`${echo}.Music-Provider.*`, 'state')
+				.then(found => alive && setServices(Object.keys(found ?? {}).sort()))
+				.catch(() => undefined);
+		}
+		return () => {
+			alive = false;
+		};
+	}, [props.socket, echo]);
+
+	const favorites = player?.favorites ?? [];
+	const setFavorites = (next: MusicFavorite[]): void => patch({ favorites: next.length > 0 ? next : undefined });
+	const patchFavorite = (index: number, changes: Partial<MusicFavorite>): void =>
+		setFavorites(favorites.map((entry, i) => (i === index ? { ...entry, ...changes } : entry)));
+	const lenders = props.pages.flatMap(entry =>
+		((entry.id === page.id ? page : entry).music?.players ?? [])
+			.filter((other, i) => !!other.favorites?.length && !(entry.id === page.id && i === selected))
+			.map(other => ({ label: `${entry.name}: ${other.name || '—'}`, favorites: other.favorites! })),
+	);
 
 	const addEcho = (found: { serial: string; name: string }): void => {
 		setPlayers([...players, alexaPlayer(found.name, instance, found.serial)]);
@@ -549,6 +588,81 @@ export default function MusicEditor(props: Props): React.JSX.Element {
 							<div className="ns-fields">{idFields('show')}</div>
 							<h3 className="ns-group">{t('Steuerung')}</h3>
 							<div className="ns-fields">{idFields('control')}</div>
+							<h3 className="ns-group">{t('Favoriten (Sender und Playlists)')}</h3>
+							<p className="ns-hint">
+								{t(
+									'Oben rechts auf der Musik-Seite erscheint dafür ein Knopf. Ein Favorit schreibt seinen Text in den Datenpunkt, bei Alexa z. B. den Sender in TuneIn oder den Namen der Playlist in Spotify-Playlist.',
+								)}
+							</p>
+							{favorites.map((entry, i) => (
+								<div
+									key={i}
+									className="ns-fields"
+								>
+									<TextField
+										label={t('Name am Panel')}
+										value={entry.name}
+										limit={18}
+										onChange={name => patchFavorite(i, { name })}
+									/>
+									<IdField
+										label={t('Datenpunkt')}
+										value={entry.id}
+										onChange={id => patchFavorite(i, { id })}
+										onPick={onPick}
+									/>
+									<div className="ns-field">
+										<TextField
+											label={t('Sender oder Playlist')}
+											value={entry.value}
+											limit={100}
+											placeholder="true"
+											onChange={value => patchFavorite(i, { value: value || undefined })}
+										/>
+										<div className="ns-actions">
+											<button
+												type="button"
+												className="ns-btn danger"
+												onClick={() => setFavorites(favorites.filter((_, k) => k !== i))}
+											>
+												{t('Favorit löschen')}
+											</button>
+										</div>
+									</div>
+								</div>
+							))}
+							{favorites.length < MAX_FAVORITES && (
+								<div className="ns-chips">
+									{services.map(id => (
+										<button
+											key={id}
+											type="button"
+											className="ns-btn"
+											onClick={() => setFavorites([...favorites, { name: '', id }])}
+										>
+											＋ {id.slice(id.lastIndexOf('.') + 1)}
+										</button>
+									))}
+									<button
+										type="button"
+										className="ns-btn"
+										onClick={() => setFavorites([...favorites, { name: '' }])}
+									>
+										{t('＋ Eigener Datenpunkt')}
+									</button>
+									{favorites.length === 0 &&
+										lenders.map(lender => (
+											<button
+												key={lender.label}
+												type="button"
+												className="ns-btn"
+												onClick={() => setFavorites(copyFavorites(lender.favorites, player))}
+											>
+												{t('Übernehmen von „%s“', lender.label)}
+											</button>
+										))}
+								</div>
+							)}
 							<details className="ns-more">
 								<summary>{t('Erweitert')}</summary>
 								<div className="ns-fields">

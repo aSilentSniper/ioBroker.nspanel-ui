@@ -1,9 +1,13 @@
 import { expect } from 'chai';
 import type { MusicConfig } from './pages';
+import { drawnTapAt, themeOf } from './draw';
 import {
 	alexaDevices,
 	alexaPlayer,
 	buildMusicPage,
+	buildFavorites,
+	copyFavorites,
+	musicFavorites,
 	clock,
 	musicHeaderMessage,
 	musicIds,
@@ -176,5 +180,37 @@ describe('music page', () => {
 		expect(musicIds({ players: [{ name: 'A', titleId: 't', volumeId: 'v' }] })).to.deep.equal(['t', 'v']);
 		expect(musicStatus(CONFIG, get).status).to.equal('I Kissed a Girl');
 		expect(musicStatus(CONFIG, () => false).status).to.equal('Pause');
+	});
+
+	it('starts stations and playlists, on all players the one with the same name', () => {
+		const base = (serial: string): string => `alexa2.0.Echo-Devices.${serial}`;
+		const kitchen = {
+			...alexaPlayer('Küche', 0, 'G1'),
+			favorites: [
+				{ name: 'BOB', id: `${base('G1')}.Music-Provider.TuneIn`, value: 'Radio Bob' },
+				{ name: 'METAL', id: `${base('G1')}.Music-Provider.Spotify-Playlist`, value: 'Metal Christmas' },
+				{ name: 'ohne Datenpunkt' },
+			],
+		};
+		const office = alexaPlayer('Büro', 0, 'G2');
+		const both = { players: [kitchen, { ...office, favorites: copyFavorites(kitchen.favorites, office) }] };
+		expect(musicFavorites(both, 1, () => null)).to.deep.equal([
+			{ name: 'BOB', writes: [{ id: `${base('G2')}.Music-Provider.TuneIn`, value: 'Radio Bob' }] },
+			{
+				name: 'METAL',
+				writes: [{ id: `${base('G2')}.Music-Provider.Spotify-Playlist`, value: 'Metal Christmas' }],
+			},
+		]);
+		expect(musicFavorites(both, 2, () => null)[0].writes.map(write => write.id)).to.deep.equal([
+			`${base('G1')}.Music-Provider.TuneIn`,
+			`${base('G2')}.Music-Provider.TuneIn`,
+		]);
+		const view = buildMusicPage('MUSIK', both, () => null);
+		expect(musicHeaderMessage(view)).to.equal('rm~hdr~MUSIK~FAVORITEN');
+		expect(musicTapAt(view, 400, 30)).to.deep.equal({ kind: 'favorites' });
+		expect(musicTapAt(page, 400, 30)).to.equal(undefined);
+		expect(musicFavorites({ players: [office] }, 0, () => null)).to.deep.equal([]);
+		const drawn = buildFavorites(themeOf('#FF6B2C'), 'Küche', ['BOB', 'METAL']);
+		expect(drawnTapAt(drawn, 300, 90)?.action).to.equal('favorite:1');
 	});
 });

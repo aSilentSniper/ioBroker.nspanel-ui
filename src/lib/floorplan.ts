@@ -22,6 +22,7 @@ export const TILE_TYPES = [
 	'window',
 	'value',
 	'switch',
+	'button',
 	'fan',
 	'select',
 	'timer',
@@ -42,6 +43,7 @@ const TILE_TEXTS = [
 	'tiltId',
 	'speedId',
 	'openId',
+	'writeValue',
 	'icon',
 	'iconOn',
 ] as const;
@@ -93,6 +95,8 @@ export interface RoomTileConfig {
 	options?: { value: string; label: string }[];
 	/** timer: minutes it starts with, default 10 */
 	minutes?: number;
+	/** button: what every tap writes, default true */
+	writeValue?: string;
 	/** lock: door opener, set to true */
 	openId?: string;
 	/** lock: asks for the PIN */
@@ -197,7 +201,10 @@ export const DEFAULT_ROOMS: RoomConfig[] = [
 		},
 		rects: [[212, 8, 110, 130]],
 		stateId: 'nspanel-ui.0.demo.steckdose',
-		tiles: [{ type: 'socket', ids: ['nspanel-ui.0.demo.steckdose'], powerId: 'nspanel-ui.0.demo.leistung' }],
+		tiles: [
+			{ type: 'socket', ids: ['nspanel-ui.0.demo.steckdose'], powerId: 'nspanel-ui.0.demo.leistung' },
+			{ type: 'button', id: 'nspanel-ui.0.demo.taster' },
+		],
 	},
 	{ id: 'bad', name: 'BAD', rects: [[326, 8, 114, 70]] },
 	{ id: 'flur', name: 'FLUR', rects: [[326, 82, 114, 56]] },

@@ -1,8 +1,9 @@
 /* eslint-disable jsdoc/require-jsdoc -- self-explanatory types */
 // Music page after the design, without the cover: title, progress, transport, players and volume.
-import type { MusicConfig, MusicPlayerConfig } from './pages';
+import { AREA, Canvas, type DrawnPage, type Theme } from './draw';
+import type { MusicConfig, MusicFavorite, MusicPlayerConfig } from './pages';
 import { clean, BACK_TAP_WIDTH } from './protocol';
-import type { StateValue } from './roompage';
+import { buttonValue, type StateValue, type Write } from './roompage';
 import { t } from './i18n';
 
 /** design coordinates inside the safe area x 20..460, y 64..304 */
@@ -12,6 +13,11 @@ const CHIP = { top: 252, height: 44, step: 84, width: 78 };
 /** where the volume buttons hit: wider than the drawn 36 pixels, at least 44 for a finger */
 const VOLUME = { down: [352, 50], up: [410, 50] } as const;
 const HEADER_BOTTOM = 60;
+/** the button for the favorites in the header hits from here to the right edge */
+const FAVORITES_LEFT = 324;
+/** two columns of four on the panel */
+export const MAX_FAVORITES = 8;
+const FAVORITE = { step: 60, height: 54, width: 216, gap: 8 } as const;
 const BACK_WIDTH = BACK_TAP_WIDTH;
 const VOLUME_STEP = 5;
 /** chips in the bottom row: the players and ALLE */
@@ -25,7 +31,10 @@ const TITLE_LARGE_LETTERS = 22;
 
 export type MusicCommand = 'toggle' | 'next' | 'prev' | 'louder' | 'quieter';
 export type MusicTap =
-	{ kind: 'back' } | { kind: 'select'; player: number } | { kind: 'command'; command: MusicCommand };
+	| { kind: 'back' }
+	| { kind: 'favorites' }
+	| { kind: 'select'; player: number }
+	| { kind: 'command'; command: MusicCommand };
 
 export interface MusicPlayerView {
 	name: string;
@@ -42,6 +51,8 @@ export interface MusicPlayerView {
 export interface MusicPage {
 	title: string;
 	players: MusicPlayerView[];
+	/** at least one player has stations or playlists */
+	favorites?: boolean;
 }
 
 type Getter = (id: string) => StateValue;
@@ -122,7 +133,99 @@ export function musicIds(config: MusicConfig | undefined): string[] {
  * @param get current value of a datapoint
  */
 export function buildMusicPage(title: string, config: MusicConfig | undefined, get: Getter): MusicPage {
-	return { title, players: (config?.players ?? []).map(player => viewOf(player, get)) };
+	const players = config?.players ?? [];
+	return {
+		title,
+		players: players.map(player => viewOf(player, get)),
+		...(players.some(player => usable(player).length > 0) ? { favorites: true } : {}),
+	};
+}
+
+function usable(player: MusicPlayerConfig): MusicFavorite[] {
+	return (player.favorites ?? []).filter(entry => !!entry.id && !!entry.name).slice(0, MAX_FAVORITES);
+}
+
+/**
+ * Stations and playlists of the chosen player. With all players chosen, a favorite starts on every player that
+ * has one with the same name.
+ *
+ * @param config settings of the page
+ * @param selected index of the player, behind the last one all of them
+ * @param get current value of a datapoint
+ */
+export function musicFavorites(
+	config: MusicConfig | undefined,
+	selected: number,
+	get: Getter,
+): { name: string; writes: Write[] }[] {
+	const players = config?.players ?? [];
+	const targets = players[selected] ? [players[selected]] : players;
+	const lists = targets.map(usable);
+	return (lists.find(list => list.length > 0) ?? []).map(({ name }) => ({
+		name,
+		writes: lists.flatMap(list =>
+			list
+				.filter(entry => entry.name === name)
+				.slice(0, 1)
+				.map(entry => ({ id: entry.id!, value: buttonValue(entry.value, get(entry.id!)) })),
+		),
+	}));
+}
+
+/**
+ * The page with the favorites of a player.
+ *
+ * @param theme colors of the panel
+ * @param title name of the player or of the page
+ * @param names names of the favorites
+ */
+export function buildFavorites(theme: Theme, title: string, names: string[]): DrawnPage {
+	const canvas = new Canvas(theme);
+	if (names.length === 0) {
+		canvas.text(AREA.left, 160, AREA.width, 30, t('Für diesen Player gibt es keine Favoriten.'), {
+			color: theme.muted,
+			bg: theme.bg,
+			align: 1,
+		});
+	}
+	names.forEach((name, i) => {
+		canvas.part();
+		canvas.button(
+			AREA.left + (i % 2) * (FAVORITE.width + FAVORITE.gap),
+			AREA.top + Math.floor(i / 2) * FAVORITE.step,
+			FAVORITE.width,
+			FAVORITE.height,
+			name,
+			`favorite:${i}`,
+		);
+	});
+	return canvas.build(title.toUpperCase());
+}
+
+const ECHO = /^alexa2\.\d+\.Echo-Devices\.[^.]+\./;
+
+/**
+ * The device a player of the alexa2 adapter belongs to, e.g. "alexa2.0.Echo-Devices.G090".
+ *
+ * @param player the player
+ */
+export function echoOf(player: MusicPlayerConfig): string | undefined {
+	const id = [player.titleId, player.playId, player.playingId, player.volumeId].find(entry => ECHO.test(entry ?? ''));
+	return id ? ECHO.exec(id)![0].slice(0, -1) : undefined;
+}
+
+/**
+ * Favorites of another player for this one. Datapoints of an Echo are moved to the other Echo.
+ *
+ * @param favorites favorites to take over
+ * @param to player that gets them
+ */
+export function copyFavorites(favorites: MusicFavorite[], to: MusicPlayerConfig): MusicFavorite[] {
+	const echo = echoOf(to);
+	return favorites.map(entry => ({
+		...entry,
+		...(entry.id && echo ? { id: entry.id.replace(ECHO, `${echo}.`) } : {}),
+	}));
 }
 
 /**
@@ -157,7 +260,7 @@ export function musicStatus(config: MusicConfig | undefined, get: Getter): { sta
  * @param page content of the page
  */
 export function musicHeaderMessage(page: MusicPage): string {
-	return `rm~hdr~${clean(page.title)}~`;
+	return `rm~hdr~${clean(page.title)}~${page.favorites ? t('FAVORITEN') : ''}`;
 }
 
 /**
@@ -194,6 +297,9 @@ function inside(x: number, [left, width]: readonly [number, number]): boolean {
  */
 export function musicTapAt(page: MusicPage, x: number, y: number): MusicTap | undefined {
 	if (y < HEADER_BOTTOM) {
+		if (page.favorites && x >= FAVORITES_LEFT) {
+			return { kind: 'favorites' };
+		}
 		return x < BACK_WIDTH ? { kind: 'back' } : undefined;
 	}
 	if (y >= TRANSPORT.top && y < TRANSPORT.top + TRANSPORT.height) {

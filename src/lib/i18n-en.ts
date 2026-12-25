@@ -680,6 +680,23 @@ export const EN: Record<string, string> = {
 	MUSIK: 'MUSIC',
 	OBEN: 'UP',
 	SCHALTER: 'SWITCH',
+	TASTER: 'BUTTON',
+	FAVORITEN: 'FAVORITES',
+	'Für diesen Player gibt es keine Favoriten.': 'This player has no favorites.',
+	'Favoriten (Sender und Playlists)': 'Favorites (stations and playlists)',
+	'Oben rechts auf der Musik-Seite erscheint dafür ein Knopf. Ein Favorit schreibt seinen Text in den Datenpunkt, bei Alexa z. B. den Sender in TuneIn oder den Namen der Playlist in Spotify-Playlist.':
+		'They get a button at the top right of the music page. A favorite writes its text to the datapoint, with Alexa e.g. the station to TuneIn or the name of the playlist to Spotify-Playlist.',
+	'Name am Panel': 'Name on the panel',
+	'Sender oder Playlist': 'Station or playlist',
+	'Favorit löschen': 'Delete favorite',
+	'＋ Eigener Datenpunkt': '＋ Own datapoint',
+	'Übernehmen von „%s“': 'Take over from “%s”',
+	TIPPEN: 'TAP',
+	'Für Taster und Szenen. Jedes Antippen schreibt denselben Wert, ohne umzuschalten.':
+		'For buttons and scenes. Every tap writes the same value, without toggling.',
+	'Geschriebener Wert (optional)': 'Written value (optional)',
+	'Leer = true. Auch Zahl oder Text, z. B. ein Radiosender.':
+		'Empty = true. Also a number or text, e.g. a radio station.',
 	SPIELT: 'PLAYING',
 	STECKDOSE: 'SOCKET',
 	Steckdose: 'socket',
