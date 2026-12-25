@@ -11,6 +11,7 @@ import {
 	hitTest,
 	tabAt,
 	type RoomView,
+	type Rect,
 } from './floorplan';
 import {
 	clean,
@@ -315,6 +316,38 @@ function changedPart(
 		}
 	}
 	return small;
+}
+
+/** area a message of a drawn page paints, undefined for lines: they never cover anything */
+function paintedArea(message: string): Rect | undefined {
+	const [, kind, x, y, w, h] = message.split('~');
+	return kind === 'l' ? undefined : [Number(x), Number(y), Number(w), Number(h)];
+}
+
+/**
+ * Messages of the changed parts of a drawn page, and of the later parts they paint over.
+ *
+ * @param before parts so far
+ * @param after new parts
+ */
+export function repaint(before: string[], after: string[]): string[] {
+	const painted: Rect[] = [];
+	const result: string[] = [];
+	for (const [i, part] of after.entries()) {
+		const messages = part.split('\n');
+		const areas = messages.map(paintedArea).filter((area): area is Rect => !!area);
+		const covered = (): boolean =>
+			areas.some(([x, y, w, h]) =>
+				painted.some(
+					([left, top, width, height]) => x < left + width && left < x + w && y < top + height && top < y + h,
+				),
+			);
+		if (part !== before[i] || covered()) {
+			result.push(...messages);
+			painted.push(...areas);
+		}
+	}
+	return result;
 }
 
 /**
@@ -1034,7 +1067,7 @@ export class Panel {
 		const last = this.shown;
 		this.shown = { key: full, messages: content };
 		if (last?.key === full && last.messages.length === content.length) {
-			const changed = content.filter((part, i) => part !== last.messages[i]).flatMap(part => part.split('\n'));
+			const changed = repaint(last.messages, content);
 			if (changed.length > 0) {
 				await this.send(changed);
 			}

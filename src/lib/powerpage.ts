@@ -126,12 +126,39 @@ function heroRole(color: HeroColor | undefined, fallback: HeroColor): number {
  * @param config settings
  */
 export function energyIds(config: EnergyConfig | undefined): string[] {
+	if (config?.view && config.view !== 'grid') {
+		return [
+			config.pvId,
+			config.batteryId,
+			config.socId,
+			config.gridId,
+			config.houseId,
+			config.carId,
+			config.pvTodayId,
+			config.todayId,
+			config.carTodayId,
+			config.feedTodayId,
+		].filter((id): id is string => !!id);
+	}
 	return [
 		config?.gridId,
 		config?.todayId,
 		config?.costId,
 		...(config?.phases ?? []).slice(0, 3).map(phase => phase.id),
 	].filter((id): id is string => !!id);
+}
+
+/**
+ * Power from the grid in watts, negative = feed-in.
+ *
+ * @param config settings
+ * @param get current value of a datapoint
+ */
+function gridWatts(config: EnergyConfig | undefined, get: (id: string) => StateValue | undefined): number | undefined {
+	const value = config?.gridId ? num(get(config.gridId)) : undefined;
+	return value === undefined
+		? undefined
+		: value * (config?.powerUnit === 'kW' ? 1000 : 1) * (config?.gridInvert ? -1 : 1);
 }
 
 /**
@@ -144,7 +171,8 @@ export function buildEnergyPage(
 	config: EnergyConfig | undefined,
 	get: (id: string) => StateValue | undefined,
 ): BoxesPage {
-	const grid = config?.gridId ? num(get(config.gridId)) : undefined;
+	const grid = gridWatts(config, get);
+	const factor = config?.powerUnit === 'kW' ? 1000 : 1;
 	const phases = (config?.phases ?? []).filter(phase => phase.id).slice(0, 3);
 	const today = config?.todayId ? num(get(config.todayId)) : undefined;
 	let cost = config?.costId ? num(get(config.costId)) : undefined;
@@ -172,7 +200,13 @@ export function buildEnergyPage(
 			w: heroWidth,
 			h: topHeight,
 			role: heroRole(config?.color, 'warn'),
-			label: grid !== undefined && grid < 0 ? t('EINSPEISUNG JETZT') : t('NETZBEZUG JETZT'),
+			// a page without any datapoint says so instead of looking broken
+			label:
+				energyIds({ ...config, view: 'grid' }).length === 0
+					? t('NOCH KEINE DATENPUNKTE')
+					: grid !== undefined && grid < 0
+						? t('EINSPEISUNG JETZT')
+						: t('NETZBEZUG JETZT'),
 			...gridPower(grid),
 		},
 	];
@@ -183,7 +217,8 @@ export function buildEnergyPage(
 		const max = config?.phaseMax && config.phaseMax > 0 ? config.phaseMax : DEFAULT_PHASE_MAX;
 		const step = Math.floor((topHeight - 24) / 3);
 		phases.forEach((phase, i) => {
-			const watts = num(get(phase.id));
+			const power = num(get(phase.id));
+			const watts = power === undefined ? undefined : power * factor;
 			boxes.push({
 				kind: 'row',
 				x: x + 14,
@@ -213,7 +248,7 @@ export function energyStatus(
 	config: EnergyConfig | undefined,
 	get: (id: string) => StateValue | undefined,
 ): { status: string; attention: boolean } {
-	const grid = config?.gridId ? num(get(config.gridId)) : undefined;
+	const grid = gridWatts(config, get);
 	if (grid === undefined) {
 		return { status: t('keine Daten'), attention: false };
 	}
@@ -304,7 +339,13 @@ export function wallboxStateOf(
 	return has(config?.connectedValues) ? 'ready' : 'none';
 }
 
-function wallboxState(
+/**
+ * What the wallbox does.
+ *
+ * @param config settings
+ * @param get current value of a datapoint
+ */
+export function wallboxState(
 	config: WallboxConfig | undefined,
 	get: (id: string) => StateValue | undefined,
 ): { kilowatts: number | undefined; state: WallboxState; charging: boolean; connected: boolean } {

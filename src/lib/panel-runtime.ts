@@ -33,7 +33,7 @@ import {
 } from './floorplan';
 import { isNight } from './night';
 import { NOTICE_DETAIL, Panel, type MenuEntry, type PageAction, type PageView } from './panel';
-import { parsePages, readSecrets, type AlarmMode, type PageConfig } from './pages';
+import { parsePages, readSecrets, type AlarmMode, type EnergyPart, type PageConfig, type WallboxConfig } from './pages';
 import { panelPath, type Native, type PanelEntry } from './panelconfig';
 import { isOlder, normalizeAccent } from './protocol';
 import { alarmIds, alarmNeedsPin, alarmWrites, buildAlarmPage } from './alarmpage';
@@ -74,6 +74,7 @@ import {
 } from './season';
 import { updateTopics } from './updates';
 import { buildDeparturesPage, departuresId } from './departurepage';
+import { buildEnergyView, energyMoves, historyIdOf, hoursOfDay, skyAt, type EnergyScene } from './energypage';
 import { buildEnergyPage, buildWallboxPage, energyIds, wallboxIds, wallboxToggle } from './powerpage';
 import {
 	buildRoomPage,
@@ -142,6 +143,8 @@ const WATCH_TICK_MS = 5000;
 /** a chart asks the history adapter again after this time */
 const CHART_REFRESH_MS = 300_000;
 const CHART_ANSWER_MS = 10_000;
+/** the dashes on the energy page move this often */
+const ENERGY_STEP_MS = 1000;
 /** beeps when an alarm goes off and when a timer ends */
 const ALARM_BEEPS = 5;
 const TIMER_BEEPS = 3;
@@ -239,6 +242,8 @@ export interface RuntimeHost {
 	shippedTft: () => string;
 	/** starts an update of this panel */
 	update: (panelId: string, what: 'tft' | 'driver') => Promise<void>;
+	/** where ioBroker is, for the sky of the energy page */
+	position?: { latitude: number; longitude: number };
 }
 
 /** heartbeat of the adapter */
@@ -294,6 +299,11 @@ export class PanelRuntime {
 	private readonly robots = new Map<string, RobotMemory>();
 	private readonly charts = new Map<string, { at: number; points: ChartPoint[] }>();
 	private readonly chartsLoading = new Set<string>();
+	/** today by the hour, by energy page */
+	private readonly energyDays = new Map<string, { at: number; midnight: number; hours: (number | undefined)[] }>();
+	/** position of the dashes on the energy pages */
+	private energyStep = 0;
+	private energyTimer: ioBroker.Interval | undefined;
 	/** changes of the switching times made on the panel */
 	private scheduleChanges: ScheduleChanges = {};
 	private lastMinute = '';
@@ -473,6 +483,9 @@ export class PanelRuntime {
 		this.watch = startWatch(Date.now());
 		if (!this.watchTimer) {
 			this.watchTimer = this.adapter.setInterval(() => this.checkConnection(), WATCH_TICK_MS) ?? undefined;
+			if (this.pages.some(page => page.type === 'energy' && energyMoves(page.energy))) {
+				this.energyTimer = this.adapter.setInterval(() => this.moveEnergy(), ENERGY_STEP_MS) ?? undefined;
+			}
 		}
 		// the adapter may have stopped before it could take back the command of the last update
 		const update = await this.adapter.getStateAsync(`${this.path}.info.flash`);
@@ -1356,8 +1369,78 @@ export class PanelRuntime {
 			await this.panel.sendPage();
 		} else if (page.type === 'schedule') {
 			await this.scheduleAction(page, action);
+		} else if (page.type === 'energy' && action.startsWith('open:')) {
+			const target = page.energy?.links?.[action.slice(5) as EnergyPart];
+			if (target && target !== page.id) {
+				await this.panel.showPage(target);
+			}
 		} else if (page.type === 'robot') {
 			await this.robotAction(page, action);
+		}
+	}
+
+	/**
+	 * The wallbox page an energy page is linked with.
+	 *
+	 * @param page the energy page
+	 */
+	private linkedWallbox(page: PageConfig): WallboxConfig | undefined {
+		const id = page.energy?.view && page.energy.view !== 'grid' ? page.energy.links?.car : undefined;
+		return id ? this.pages.find(entry => entry.id === id && entry.type === 'wallbox')?.wallbox : undefined;
+	}
+
+	private energyScene(page: PageConfig): EnergyScene {
+		return {
+			step: this.energyStep,
+			sky: skyAt(new Date(), this.host.position),
+			hours: this.energyHours(page),
+			wallbox: this.linkedWallbox(page),
+		};
+	}
+
+	/** The dashes on the pipes of the shown energy page move on. */
+	private moveEnergy(): void {
+		const shown = this.pages.find(page => page.id === this.panel.shownPage);
+		if (shown?.type === 'energy' && energyMoves(shown.energy)) {
+			this.energyStep = (this.energyStep + 1) % 1000;
+			void this.panel.sendOwnPage();
+		}
+	}
+
+	/**
+	 * Today by the hour; the history adapter answers later, then the page is drawn again.
+	 *
+	 * @param page the energy page
+	 */
+	private energyHours(page: PageConfig): (number | undefined)[] {
+		const id = historyIdOf(page.energy);
+		if (!id) {
+			return [];
+		}
+		const cached = this.energyDays.get(page.id);
+		const midnight = new Date().setHours(0, 0, 0, 0);
+		if (!cached || cached.midnight !== midnight || Date.now() - cached.at > CHART_REFRESH_MS) {
+			// marked before the answer: it is asked only once
+			const hours = cached?.midnight === midnight ? cached.hours : [];
+			this.energyDays.set(page.id, { at: Date.now(), midnight, hours });
+			void this.loadEnergyHours(page, id, midnight);
+		}
+		return this.energyDays.get(page.id)?.hours ?? [];
+	}
+
+	private async loadEnergyHours(page: PageConfig, id: string, midnight: number): Promise<void> {
+		try {
+			const answer = (await this.adapter.sendToAsync(
+				page.energy?.history?.trim() ?? '',
+				'getHistory',
+				{ id, options: { start: midnight, end: Date.now(), aggregate: 'average', step: 3_600_000 } },
+				{ timeout: CHART_ANSWER_MS },
+			)) as { result?: { ts: number; val: unknown }[] } | undefined;
+			const hours = hoursOfDay(Array.isArray(answer?.result) ? answer.result : [], midnight);
+			this.energyDays.set(page.id, { at: Date.now(), midnight, hours });
+			void this.panel.sendOwnPage();
+		} catch (error) {
+			this.adapter.log.warn(`Energy page "${page.name}": ${(error as Error).message}`);
 		}
 	}
 
@@ -1652,7 +1735,8 @@ export class PanelRuntime {
 			return [departuresId(page.departures)];
 		}
 		if (page.type === 'energy') {
-			return energyIds(page.energy);
+			const wallbox = this.linkedWallbox(page);
+			return [...energyIds(page.energy), ...(wallbox ? wallboxIds(wallbox) : [])];
 		}
 		if (page.type === 'wallbox') {
 			return wallboxIds(page.wallbox);
@@ -1707,7 +1791,9 @@ export class PanelRuntime {
 			};
 		}
 		if (page.type === 'energy') {
-			return { kind: 'boxes', page: buildEnergyPage(page.energy, get) };
+			return page.energy?.view && page.energy.view !== 'grid'
+				? { kind: 'drawn', page: buildEnergyView(theme, page.name, page.energy, get, this.energyScene(page)) }
+				: { kind: 'boxes', page: buildEnergyPage(page.energy, get) };
 		}
 		if (page.type === 'wallbox') {
 			return { kind: 'boxes', page: buildWallboxPage(page.wallbox, get) };
@@ -2063,6 +2149,9 @@ export class PanelRuntime {
 		}
 		if (this.watchTimer) {
 			this.adapter.clearInterval(this.watchTimer);
+		}
+		if (this.energyTimer) {
+			this.adapter.clearInterval(this.energyTimer);
 		}
 	}
 

@@ -25,7 +25,9 @@ describe('demo data', () => {
 				expect(names.has(name), name).to.equal(true);
 			}
 			expect(values.pv_leistung).to.be.at.least(0);
-			expect(values.netz_leistung).to.equal(values.haus_leistung + values.wallbox_leistung - values.pv_leistung);
+			expect(values.netz_leistung).to.equal(
+				values.haus_leistung + values.wallbox_leistung + values.batterie_leistung - values.pv_leistung,
+			);
 		}
 		expect(demoValues(new Date(), false).wallbox_leistung).to.equal(0);
 	});

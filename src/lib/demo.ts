@@ -206,6 +206,9 @@ export const DEMO_STATES: DemoState[] = [
 	{ name: 'pv_leistung', type: 'number', role: 'value.power', def: 5200 },
 	{ name: 'haus_leistung', type: 'number', role: 'value.power', def: 1850 },
 	{ name: 'netz_leistung', type: 'number', role: 'value.power', def: 640 },
+	{ name: 'batterie_leistung', type: 'number', role: 'value.power', def: 800 },
+	{ name: 'pv_heute', type: 'number', role: 'value.energy.produced', def: 21.4 },
+	{ name: 'einspeisung_heute', type: 'number', role: 'value.energy.produced', def: 6.2 },
 	{ name: 'batterie_ladung', type: 'number', role: 'value.battery', def: 83 },
 	{ name: 'phase1', type: 'number', role: 'value.power', def: 612 },
 	{ name: 'phase2', type: 'number', role: 'value.power', def: 418 },
@@ -274,6 +277,9 @@ export function isDevServer(controllerDir: string): boolean {
 	return controllerDir.replace(/\\/g, '/').includes('/.dev-server/');
 }
 
+/** most power the demo storage takes and gives */
+const clampPower = (watts: number): number => Math.max(-2500, Math.min(2500, watts));
+
 /**
  * Living values of the demo datapoints: sun, house, grid and battery move with the time of day,
  * the wallbox draws power only while charging is on.
@@ -288,7 +294,10 @@ export function demoValues(now: Date, charging: boolean): Record<string, number>
 	const wave = (period: number, phase = 0): number => Math.sin(((minutes + phase) / period) * 2 * Math.PI);
 	const pv = Math.round(Math.max(0, 3200 + 3000 * wave(18)) / 10) * 10;
 	const house = Math.round((1700 + 700 * wave(7, 2) + 300 * wave(2.3)) / 10) * 10;
+	// the storage takes what the sun gives beyond the house, and helps out when it is missing
+	const battery = Math.round(clampPower((pv - house) * 0.5) / 10) * 10;
 	const wallbox = charging ? Math.round((7200 + 200 * wave(5)) / 10) * 10 : 0;
+	const grid = house + wallbox + battery - pv;
 	return {
 		pv_leistung: pv,
 		haus_leistung: house,
@@ -296,10 +305,14 @@ export function demoValues(now: Date, charging: boolean): Record<string, number>
 		// like a Weidmüller AC SMART: 11 = charging, 5 = car connected
 		wallbox_status: charging ? 11 : 5,
 		// positive = from the grid, negative = feed-in
-		netz_leistung: house + wallbox - pv,
-		phase1: Math.round(Math.abs(house + wallbox - pv) * 0.45),
-		phase2: Math.round(Math.abs(house + wallbox - pv) * 0.35),
-		phase3: Math.round(Math.abs(house + wallbox - pv) * 0.2),
+		netz_leistung: grid,
+		// positive = charging
+		batterie_leistung: battery,
+		phase1: Math.round(Math.abs(grid) * 0.45),
+		phase2: Math.round(Math.abs(grid) * 0.35),
+		phase3: Math.round(Math.abs(grid) * 0.2),
+		pv_heute: Math.round((minutes / 60) * 14) / 10,
+		einspeisung_heute: Math.round((minutes / 60) * 4) / 10,
 		energie_heute: Math.round((6 + minutes / 60) * 10) / 10,
 		wallbox_kwh: Math.round((4 + (minutes % 120) / 12) * 10) / 10,
 		wallbox_minuten: Math.round(minutes % 120),

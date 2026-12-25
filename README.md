@@ -19,7 +19,7 @@ own display software and Tasmota driver.
 
 - **Floor plan** with tiles per room and several floors, values like temperature right on the plan
 - **Pages:** room tiles (light, socket, shutter, heating, fan, selection, timer, lock and more), shutters, thermostat,
-  energy and wallbox, waste collection, public transport departures, music (Alexa, Spotify), guest Wi-Fi with QR code,
+  energy with solar, storage and wallbox, waste collection, public transport departures, music (Alexa, Spotify), guest Wi-Fi with QR code,
   robot vacuum (with extra support for Valetudo), alarm, charts, schedules and a service page
 - **Notices** from any datapoint, with rules
 - **Screensaver** with clock and weather, night mode, accent color of your choice
@@ -198,6 +198,11 @@ endorsed by Sonoff or ITEAD. Tasmota is an independent open source project.
 	Placeholder for the next version (at the beginning of the line):
 	### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+* (Christian Lerch) Energy page: sun, storage, grid, house and car on one page, as a drawn house, as an energy flow or as tiles with the course of the day; existing pages keep their look
+* (Christian Lerch) Energy page: a tap on a device opens a page, the car takes its values from the wallbox page, signs can be reversed, powers in W or kW
+* (Christian Lerch) Energy page in the admin: the looks as pictures, devices, phases and costs are chosen in the preview, which can also show the page exactly as on the panel
+
 ### 0.3.0 (2026-12-25)
 * (Christian Lerch) Room pages and tile pages take up to 24 tiles on 4 pages, turned by swiping or with the button at the top right
 * (Christian Lerch) Wallbox page: the charging state can be a number or a letter, with a preset for the Weidmüller AC SMART; energy in Wh and mWh

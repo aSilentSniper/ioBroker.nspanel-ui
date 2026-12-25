@@ -60,7 +60,41 @@ export interface TrashConfig {
 export const HERO_COLORS = ['accent', 'ok', 'warn', 'info'] as const;
 export type HeroColor = (typeof HERO_COLORS)[number];
 
+/** looks of the energy page; without one it shows grid and phases */
+export const ENERGY_VIEWS = ['house', 'flow', 'tiles', 'grid'] as const;
+export type EnergyView = (typeof ENERGY_VIEWS)[number];
+export type EnergyPart = 'pv' | 'battery' | 'grid' | 'house' | 'car';
+
 export interface EnergyConfig {
+	/** look of the page, default grid */
+	view?: EnergyView;
+	/** unit of all powers, default W */
+	powerUnit?: 'W' | 'kW';
+	/** the grid counts the other way round: positive = feed-in */
+	gridInvert?: boolean;
+	/** power of the sun */
+	pvId?: string;
+	/** power of the storage, positive = charging */
+	batteryId?: string;
+	batteryInvert?: boolean;
+	/** charge of the storage in percent */
+	socId?: string;
+	/** power of the house; without it the rest of the others */
+	houseId?: string;
+	/** that power includes the car */
+	houseWithCar?: boolean;
+	/** charging power; without it the one of the wallbox page in links */
+	carId?: string;
+	/** today in kWh: produced, into the car, fed into the grid */
+	pvTodayId?: string;
+	carTodayId?: string;
+	feedTodayId?: string;
+	/** history adapter for the course of the day (tiles), empty = none */
+	history?: string;
+	/** pages that open with a tap on a device; the wallbox page also tells what the car does */
+	links?: Partial<Record<EnergyPart, string>>;
+	/** dashes move along the pipes, default true */
+	motion?: boolean;
 	/** power drawn from the grid in watts (negative = feed-in): the big tile */
 	gridId?: string;
 	/** up to three phases (bars) */
@@ -424,6 +458,26 @@ export const DEMO_ENERGY_PAGE: PageConfig = {
 		phaseMax: 2000,
 		todayId: 'nspanel-ui.0.demo.energie_heute',
 		price: 0.32,
+	},
+};
+
+/** the same with sun, storage and car */
+export const DEMO_SOLAR_PAGE: PageConfig = {
+	id: 'solar',
+	name: 'ENERGIE',
+	type: 'energy',
+	energy: {
+		view: 'house',
+		pvId: 'nspanel-ui.0.demo.pv_leistung',
+		batteryId: 'nspanel-ui.0.demo.batterie_leistung',
+		socId: 'nspanel-ui.0.demo.batterie_ladung',
+		gridId: 'nspanel-ui.0.demo.netz_leistung',
+		houseId: 'nspanel-ui.0.demo.haus_leistung',
+		carId: 'nspanel-ui.0.demo.wallbox_leistung',
+		pvTodayId: 'nspanel-ui.0.demo.pv_heute',
+		todayId: 'nspanel-ui.0.demo.energie_heute',
+		carTodayId: 'nspanel-ui.0.demo.wallbox_kwh',
+		feedTodayId: 'nspanel-ui.0.demo.einspeisung_heute',
 	},
 };
 

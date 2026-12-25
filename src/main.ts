@@ -47,6 +47,19 @@ function brokerFingerprint(object: ioBroker.Object | null | undefined): string {
 	return object ? JSON.stringify([object.native, object.common.host, object.common.enabled]) : '';
 }
 
+/**
+ * Where ioBroker is, from its system settings.
+ *
+ * @param common common part of system.config
+ */
+function positionOf(common: unknown): { latitude: number; longitude: number } | undefined {
+	const place = common as { latitude?: unknown; longitude?: unknown } | undefined;
+	const [latitude, longitude] = [Number(place?.latitude), Number(place?.longitude)];
+	return place?.latitude && place.longitude && Number.isFinite(latitude) && Number.isFinite(longitude)
+		? { latitude, longitude }
+		: undefined;
+}
+
 class NspanelUi extends utils.Adapter {
 	/** running in the dev-server: demo datapoints and demo pages */
 	private dev = false;
@@ -119,6 +132,7 @@ class NspanelUi extends utils.Adapter {
 							adapter: this,
 							dev: this.dev,
 							values: this.values,
+							position: positionOf(system?.common),
 							publish: (topic, payload) => this.publish(topic, payload),
 							shippedTft: () => (this.updates?.fileOf(TFT_FILE) ? HMI_VERSION : ''),
 							update: async (id, what) => {

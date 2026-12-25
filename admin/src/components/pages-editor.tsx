@@ -17,6 +17,7 @@ import {
 	DEMO_DEPARTURES_PAGE,
 	DEMO_DETAILS_PAGE,
 	DEMO_ENERGY_PAGE,
+	DEMO_SOLAR_PAGE,
 	DEMO_MUSIC_PAGE,
 	DEMO_ROBOT_PAGE,
 	DEMO_VALETUDO_PAGE,
@@ -35,7 +36,8 @@ import { useConfirm } from './confirm';
 import DrawnEditor from './drawn-editor';
 import MusicEditor from './music-editor';
 import NetworkEditor from './network-editor';
-import PowerEditor from './power-editor';
+import WallboxEditor from './wallbox-editor';
+import EnergyEditor from './energy-editor';
 import RobotEditor from './robot-editor';
 import ScreenEditor from './screen-editor';
 import ShutterEditor from './shutter-editor';
@@ -453,6 +455,7 @@ function demoPages(): { key: string; label: string; page: PageConfig }[] {
 	return [
 		{ key: 'departures', label: t('Abfahrten'), page: DEMO_DEPARTURES_PAGE },
 		{ key: 'energy', label: t('Energie'), page: DEMO_ENERGY_PAGE },
+		{ key: 'solar', label: t('Energie mit PV'), page: DEMO_SOLAR_PAGE },
 		{ key: 'wallbox', label: t('Wallbox'), page: DEMO_WALLBOX_PAGE },
 		{ key: 'shutters', label: t('Rollos'), page: DEMO_SHUTTERS_PAGE },
 		{ key: 'screen', label: t('Leinwand'), page: DEMO_SCREEN_PAGE },
@@ -526,6 +529,9 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 		const entry: PageConfig = { id: newId(name, pages), name, type };
 		if (type === 'trash') {
 			entry.trash = { banner: true };
+		}
+		if (type === 'energy') {
+			entry.energy = { view: 'house' };
 		}
 		onChange([...pages, entry]);
 		setSelected(pages.length);
@@ -621,9 +627,22 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 		);
 	}
 
-	if (designing && page && (page.type === 'energy' || page.type === 'wallbox')) {
+	if (designing && page?.type === 'energy') {
 		return (
-			<PowerEditor
+			<EnergyEditor
+				page={page}
+				pages={pages}
+				accent={props.accent}
+				onPatch={patch}
+				onBack={() => setDesigning(false)}
+				onPick={onPick}
+			/>
+		);
+	}
+
+	if (designing && page?.type === 'wallbox') {
+		return (
+			<WallboxEditor
 				page={page}
 				onPatch={patch}
 				onBack={() => setDesigning(false)}

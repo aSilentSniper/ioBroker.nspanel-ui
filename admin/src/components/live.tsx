@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import type { AdminConnection as Connection } from '@iobroker/adapter-react-v5';
 import { CHART_RANGES, historyPoints, parseChartJson, type ChartPoint } from '../../../src/lib/chartpage';
 import type { StateValue } from '../../../src/lib/draw';
+import { DEFAULT_POSITION, hoursOfDay } from '../../../src/lib/energypage';
 import type { PageConfig } from '../../../src/lib/pages';
 
 /** how often the previews read the values, in ms */
@@ -88,6 +89,70 @@ export function useNow(): Date {
 		return () => clearInterval(timer);
 	}, []);
 	return now;
+}
+
+/** Where ioBroker is, from its system settings. */
+export function usePosition(): { latitude: number; longitude: number } {
+	const socket = useContext(SocketContext);
+	const [position, setPosition] = useState(DEFAULT_POSITION);
+	useEffect(() => {
+		let alive = true;
+		socket
+			?.getObject('system.config')
+			.then(object => {
+				const place = object?.common as { latitude?: unknown; longitude?: unknown } | undefined;
+				const [latitude, longitude] = [Number(place?.latitude), Number(place?.longitude)];
+				if (alive && latitude && longitude) {
+					setPosition({ latitude, longitude });
+				}
+			})
+			.catch(() => undefined);
+		return () => {
+			alive = false;
+		};
+	}, [socket]);
+	return position;
+}
+
+/**
+ * Average of every hour of today, like the adapter reads it for the energy page.
+ *
+ * @param id recorded datapoint, undefined = nothing to read
+ * @param history instance of the history adapter
+ */
+export function useDayHours(id: string | undefined, history: string | undefined): (number | undefined)[] {
+	const socket = useContext(SocketContext);
+	const [hours, setHours] = useState<(number | undefined)[]>([]);
+	const instance = history?.trim();
+	useEffect(() => {
+		let alive = true;
+		setHours([]);
+		const load = (): void => {
+			// half-typed names of an instance never answer
+			if (!socket || !id || !instance || !/^[\w-]+\.\d+$/.test(instance)) {
+				return;
+			}
+			const midnight = new Date().setHours(0, 0, 0, 0);
+			socket
+				.sendTo<{ result?: { ts: number; val: unknown }[] } | undefined>(instance, 'getHistory', {
+					id,
+					options: { start: midnight, end: Date.now(), aggregate: 'average', step: 3_600_000 },
+				})
+				.then(answer => {
+					if (alive) {
+						setHours(hoursOfDay(Array.isArray(answer?.result) ? answer.result : [], midnight));
+					}
+				})
+				.catch(() => undefined);
+		};
+		load();
+		const timer = setInterval(load, HISTORY_EVERY);
+		return () => {
+			alive = false;
+			clearInterval(timer);
+		};
+	}, [socket, id, instance]);
+	return hours;
 }
 
 /**

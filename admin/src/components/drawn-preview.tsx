@@ -64,8 +64,9 @@ export function shape(message: string, key: number): React.JSX.Element | null {
  *
  * @param props content
  * @param props.page the page
+ * @param props.children drawn on top
  */
-export default function DrawnPreview(props: { page: DrawnPage }): React.JSX.Element {
+export default function DrawnPreview(props: { page: DrawnPage; children?: React.ReactNode }): React.JSX.Element {
 	const { page } = props;
 	return (
 		<svg
@@ -81,6 +82,7 @@ export default function DrawnPreview(props: { page: DrawnPage }): React.JSX.Elem
 				chip={page.chip}
 			/>
 			{page.groups.flat().map((message, i) => shape(message, i))}
+			{props.children}
 		</svg>
 	);
 }
