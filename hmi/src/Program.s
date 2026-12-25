@@ -14,6 +14,10 @@ int bs=0,bo=0,bp=0,bq=0,bk=0,bc=0
 int ss=0,pj=38,sn=15
 // zf=1 solange das Feuerwerk läuft, zk=Schritt von Schmuck oder Feuerwerk, za bis zy=Hilfswerte nur für tm2
 int zf=0,zk=-1,za=0,zb=0,zc=0,zd=0,ze=0,zi=0,zm=0,zn=0,zx=0,zy=0
+// Schneepause im Schoner (seit 0.9.0): zs=1 solange sie läuft, zq=Schritt, pq=Bild-ID der Lichterkette (danach die Winterszene)
+int zs=0,zq=0,pq=42
+// Schneeflocken: zt=Oberkante, zh=Fallhöhe, zr=Radius
+int zt=0,zh=0,zr=0
 // Theme-Farben (RGB565)
 int cBg=2178,cTile=6372,cText=63390,cMuted=42359,cAccent=64325,cOnAccent=4226,cInfo=24159,cTileAlt=8518,cOk=13867,cWarn=65185
 baud=115200

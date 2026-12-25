@@ -202,9 +202,14 @@ endorsed by Sonoff or ITEAD. Tasmota is an independent open source project.
 * (Christian Lerch) The panels page shows the next step until driver and display software are installed
 * (Christian Lerch) Floor plan: low tiles show the temperature in a smaller font, the editor shows the real values
 * (Christian Lerch) Tiles: datapoints of lights, sockets and windows can be typed in; an empty place asks for the kind of tile
-* (Christian Lerch) Music page: favorites start stations and playlists, e.g. TuneIn or Spotify on an Echo
-* (Christian Lerch) New tile "Button" for scenes and push buttons: every tap writes the same value
+* (Christian Lerch) Music page: favorites start stations and playlists, e.g. TuneIn, a voice command or a Spotify playlist on an Echo, also in random order, each with a symbol
+* (Christian Lerch) Music page: title and buttons also work for music that Spotify started on an Echo
+* (Christian Lerch) Editor: tiles that open a page have a button to edit this page
+* (Christian Lerch) Screensaver in winter: lights, and now and then a winter scene with falling snow that fills the screen (needs display software 0.9.0)
+* (Christian Lerch) Music page on the panel: symbols of previous and next were swapped (needs display software 0.9.0)
+* (Christian Lerch) New tile "Button" for scenes and push buttons: a tap writes true for a moment, then false again, or an own value
 * (Christian Lerch) Editor: an empty place reacts to a click anywhere, not only on its text
+* (Christian Lerch) After saving the settings the panel shows the screensaver instead of the start page, unless the screensaver is off
 * (Christian Lerch) New panels start with a touch correction of -36 px in x
 * (Christian Lerch) Guide: migration from nspanel-lovelace-ui and from the original firmware
 

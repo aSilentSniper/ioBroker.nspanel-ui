@@ -320,7 +320,7 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 	// the dev-server creates demo datapoints: then demo pages can be added
 	const [demo, setDemo] = useState(false);
 	// a tile opened a page: which one, when (the same page twice still jumps), and the way back
-	const [pageFocus, setPageFocus] = useState<{ id: string; at: number } | undefined>();
+	const [pageFocus, setPageFocus] = useState<{ id: string; at: number; design?: boolean } | undefined>();
 	const [fromTile, setFromTile] = useState(false);
 	const [pick, setPick] = useState<{ current: string; apply: (id: string) => void } | null>(null);
 	const [connected, setConnected] = useState<boolean | null>(null);
@@ -851,8 +851,8 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 				rooms={floorRooms}
 				pages={pages.pages}
 				hasPin={hasPin}
-				onOpenPage={id => {
-					setPageFocus({ id, at: Date.now() });
+				onOpenPage={(id, design) => {
+					setPageFocus({ id, at: Date.now(), design });
 					setFromTile(true);
 					setSection('pages');
 				}}
@@ -870,6 +870,7 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 			rooms={rooms.rooms}
 			focusId={pageFocus?.id}
 			focusAt={pageFocus?.at}
+			focusDesign={pageFocus?.design}
 			onBackToTile={
 				fromTile
 					? () => {

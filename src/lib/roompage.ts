@@ -671,6 +671,21 @@ export function buttonValue(text: string | undefined, now: Value): StateValue {
 }
 
 /**
+ * What a button writes a moment after the tap: false after true, like a finger that lets go. Other values stay.
+ * Scenes stay too, for them false means "switch the scene off".
+ *
+ * @param tile tile settings
+ */
+export function buttonRelease(tile: RoomTileConfig): Write[] {
+	return tile.type === 'button' &&
+		tile.id &&
+		!/^scene\.\d+\./.test(tile.id) &&
+		buttonValue(tile.writeValue, null) === true
+		? [{ id: tile.id, value: false }]
+		: [];
+}
+
+/**
  * Header with back arrow, title and chip; clears the whole screen.
  *
  * @param page what the page shows

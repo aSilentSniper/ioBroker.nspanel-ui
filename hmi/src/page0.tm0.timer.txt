@@ -52,6 +52,12 @@ while(more==1)
         sys2=1
         spstr vMsg.txt,vTmp.txt,"~",1
         spstr vMsg.txt,vPage.txt,"~",4
+        // jede neue Seite beendet die Schneepause
+        if(zs==1)
+        {
+          fill 0,0,480,320,cBg
+        }
+        zs=0
         // jede neue Seite beendet das Feuerwerk
         if(zf==1)
         {
@@ -131,11 +137,34 @@ while(more==1)
           ss=fx
         }
       }
+      // snw~art: Winter im Schoner (seit 0.9.0), kommt nach pg~saver und vor time
+      // 1 Lichterkette, 2 Schneepause (ganzes Bild, bis zur nächsten Seite, der Schnee läuft in tm2)
+      if(vCmd.txt=="snw")
+      {
+        sys2=1
+        spstr vMsg.txt,vTmp.txt,"~",1
+        covx vTmp.txt,fx,0,0
+        if(sv==1)
+        {
+          if(fx==2)
+          {
+            // sv=0: Wetter und Datum zeichnen nicht ins Bild
+            sv=0
+            zs=1
+            zq=0
+            fill 0,0,480,320,cBg
+            sy=pq+1
+            pic 0,176,sy
+          }
+          pic 0,0,pq
+        }
+      }
       // fw~jahr~text: Feuerwerk, läuft in tm2 bis zur nächsten Seite (seit 0.8.0)
       if(vCmd.txt=="fw")
       {
         sys2=1
         sv=0
+        zs=0
         zf=1
         zk=-1
         tsw m0,1
@@ -1434,9 +1463,9 @@ while(more==1)
           {
             ay=191+kt
             by=215-kt
-            ax=53+kt
+            ax=64-kt
             line ax,ay,ax,by,cText
-            ax=407-kt
+            ax=396+kt
             line ax,ay,ax,by,cText
             kt++
           }
@@ -1480,21 +1509,30 @@ while(more==1)
             {
               bx=ax+10
               ex=ax+68
-              fill bx,252,58,44,cTile
-              fill ax,262,78,24,cTile
-              cirs bx,262,10,cTile
-              cirs ex,262,10,cTile
-              cirs bx,286,10,cTile
-              cirs ex,286,10,cTile
+              ey=ax+2
+              // aktiver Player: Rahmen = Kachel in Akzent, darauf 2 px kleiner die normale
+              fc=cTile
               if(ld==kt)
               {
-                ey=ax+77
-                fill ax,262,2,24,cAccent
-                fill ey,262,2,24,cAccent
-                fill bx,252,58,2,cAccent
-                fill bx,294,58,2,cAccent
+                fc=cAccent
               }
-              xstr ax,252,78,44,5,cText,cTile,1,1,1,vTmp.txt
+              fill bx,252,58,44,fc
+              fill ax,262,78,24,fc
+              cirs bx,262,10,fc
+              cirs ex,262,10,fc
+              cirs bx,286,10,fc
+              cirs ex,286,10,fc
+              if(ld==kt)
+              {
+                fill bx,254,58,40,cTile
+                fill ey,262,74,24,cTile
+                cirs bx,262,8,cTile
+                cirs ex,262,8,cTile
+                cirs bx,286,8,cTile
+                cirs ex,286,8,cTile
+              }
+              // Text nur zwischen den Ecken, sein Hintergrund deckt sonst Rahmen und Rundung zu
+              xstr ey,262,74,24,5,cText,cTile,1,1,1,vTmp.txt
             }
             ax=ax+84
             kt++
@@ -1965,6 +2003,12 @@ while(more==1)
       if(vCmd.txt=="time")
       {
         sys2=1
+        // Schneepause: nur die Uhr, mittig, so groß wie im Schoner
+        if(zs==1)
+        {
+          spstr vMsg.txt,vTmp.txt,"~",1
+          xstr 90,18,280,150,9,cText,cBg,1,1,1,vTmp.txt
+        }
         if(sv==1)
         {
           spstr vMsg.txt,vTmp.txt,"~",1

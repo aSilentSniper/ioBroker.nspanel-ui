@@ -61,8 +61,8 @@ interface Props {
 	pages?: PageConfig[];
 	/** a PIN is set, without one protected tiles stay locked */
 	hasPin: boolean;
-	/** jumps to the page in the page settings */
-	onOpenPage?: (id: string) => void;
+	/** jumps to the page in the page settings, or right into its editor */
+	onOpenPage?: (id: string, design?: boolean) => void;
 	onChange: (rooms: RoomConfig[]) => void;
 	/** opens the datapoint dialog; `apply` receives the chosen id */
 	onPick: (current: string, apply: (id: string) => void) => void;
@@ -283,11 +283,12 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 	if (view === 'room' && selected && room) {
 		return (
 			<RoomPageEditor
-				heading={`Raumseite: ${room.name}`}
+				heading={t('Raumseite: %s', room.name)}
 				title={room.name}
 				chipText={[tempOf(room), humOf(room)].filter(part => part !== '').join('  ')}
 				tiles={tilesOf(room)}
 				linkPages={props.pages ?? []}
+				onOpenPage={props.onOpenPage && (id => props.onOpenPage?.(id, true))}
 				hasPin={props.hasPin}
 				onTiles={next => onChange(patchRoom(rooms, selected.room, { tiles: next }))}
 				onPick={onPick}

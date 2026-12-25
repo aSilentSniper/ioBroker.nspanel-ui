@@ -5,9 +5,6 @@ import {
 	alexaPlayer,
 	buildMusicPage,
 	CHIP_LETTERS,
-	copyFavorites,
-	echoOf,
-	MAX_FAVORITES,
 	MAX_MUSIC_CHIPS,
 	mpdPlayer,
 	musicMessages,
@@ -16,11 +13,12 @@ import {
 	squeezeboxPlayer,
 	type MusicPage,
 } from '../../../src/lib/musicpage';
-import type { MusicFavorite, MusicPlayerConfig, PageConfig } from '../../../src/lib/pages';
+import type { MusicPlayerConfig, PageConfig } from '../../../src/lib/pages';
 import { DEFAULT_THEME } from '../../../src/lib/protocol';
 import { useConfirm } from './confirm';
 import EditorHeader from './editor-header';
 import IdField from './id-field';
+import MusicFavorites from './music-favorites';
 import NumberField from './number-field';
 import PreviewFrame from './preview-frame';
 import TextField from './text-field';
@@ -290,6 +288,45 @@ export function MusicPreview(props: { page: MusicPage; selected: number }): Reac
 }
 
 /**
+ * The datapoints come from an adapter the editor knows.
+ *
+ * @param player the player
+ */
+function isFilled(player: MusicPlayerConfig): boolean {
+	return /^(alexa2|spotify-premium|sonos|squeezeboxrpc|mpd)\.\d+\./.test(player.titleId ?? '');
+}
+
+/**
+ * Fields that fold away; typing in them never closes it.
+ *
+ * @param props settings of the element
+ * @param props.summary heading
+ * @param props.hint small text beside the heading
+ * @param props.startOpen open in the beginning
+ * @param props.children the fields
+ */
+function Fold(props: {
+	summary: string;
+	hint?: string;
+	startOpen: boolean;
+	children: React.ReactNode;
+}): React.JSX.Element {
+	const [open, setOpen] = useState(props.startOpen);
+	return (
+		<details
+			className="ns-more"
+			open={open}
+			onToggle={e => setOpen(e.currentTarget.open)}
+		>
+			<summary>
+				{props.summary} {props.hint && <small>{props.hint}</small>}
+			</summary>
+			{props.children}
+		</details>
+	);
+}
+
+/**
  * Settings of the music page below its preview.
  *
  * @param props page and change handlers
@@ -300,6 +337,7 @@ export default function MusicEditor(props: Props): React.JSX.Element {
 	const [selected, setSelected] = useState(0);
 	const [source, setSource] = useState<'alexa2' | 'spotify' | 'sonos' | 'squeezebox' | 'mpd' | 'custom'>('alexa2');
 	const [instance, setInstance] = useState(0);
+	const [adding, setAdding] = useState(players.length === 0);
 	const [serial, setSerial] = useState('');
 	const [devices, setDevices] = useState<{ serial: string; name: string }[]>([]);
 	const [confirm, confirmDialog] = useConfirm();
@@ -335,36 +373,10 @@ export default function MusicEditor(props: Props): React.JSX.Element {
 		};
 	}, [props.socket, source, instance]);
 
-	// the music services of the chosen Echo, as the adapter lists them
-	const [services, setServices] = useState<string[]>([]);
-	const echo = player ? echoOf(player) : undefined;
-	useEffect(() => {
-		let alive = true;
-		setServices([]);
-		if (echo) {
-			props.socket
-				.getForeignObjects(`${echo}.Music-Provider.*`, 'state')
-				.then(found => alive && setServices(Object.keys(found ?? {}).sort()))
-				.catch(() => undefined);
-		}
-		return () => {
-			alive = false;
-		};
-	}, [props.socket, echo]);
-
-	const favorites = player?.favorites ?? [];
-	const setFavorites = (next: MusicFavorite[]): void => patch({ favorites: next.length > 0 ? next : undefined });
-	const patchFavorite = (index: number, changes: Partial<MusicFavorite>): void =>
-		setFavorites(favorites.map((entry, i) => (i === index ? { ...entry, ...changes } : entry)));
-	const lenders = props.pages.flatMap(entry =>
-		((entry.id === page.id ? page : entry).music?.players ?? [])
-			.filter((other, i) => !!other.favorites?.length && !(entry.id === page.id && i === selected))
-			.map(other => ({ label: `${entry.name}: ${other.name || '—'}`, favorites: other.favorites! })),
-	);
-
 	const addEcho = (found: { serial: string; name: string }): void => {
 		setPlayers([...players, alexaPlayer(found.name, instance, found.serial)]);
 		setSelected(players.length);
+		setAdding(false);
 	};
 	const isAdded = (found: { serial: string }): boolean =>
 		players.some(entry => entry.titleId === alexaPlayer('', instance, found.serial).titleId);
@@ -393,6 +405,7 @@ export default function MusicEditor(props: Props): React.JSX.Element {
 		setPlayers([...players, next]);
 		setSelected(players.length);
 		setSerial('');
+		setAdding(false);
 	};
 
 	const samples: Record<string, string | number | boolean> = {
@@ -441,118 +454,135 @@ export default function MusicEditor(props: Props): React.JSX.Element {
 						{t('Player (')}
 						{players.length})
 					</h3>
-					{players.length > 0 && (
-						<div className="ns-list">
-							{players.map((entry, i) => (
-								<button
-									key={i}
-									type="button"
-									className={i === selected ? 'on' : ''}
-									onClick={() => setSelected(i)}
-								>
-									{entry.name || '—'}
-								</button>
-							))}
-						</div>
-					)}
+					<div className="ns-list">
+						{players.map((entry, i) => (
+							<button
+								key={i}
+								type="button"
+								className={i === selected && !adding ? 'on' : ''}
+								onClick={() => {
+									setSelected(i);
+									setAdding(false);
+								}}
+							>
+								{entry.name || '—'}
+							</button>
+						))}
+						{players.length > 0 && (
+							<button
+								type="button"
+								aria-expanded={adding}
+								className={adding ? 'on' : ''}
+								onClick={() => setAdding(!adding)}
+							>
+								{t('＋ Player')}
+							</button>
+						)}
+					</div>
 					{players.length >= MAX_MUSIC_CHIPS && (
 						<p className="ns-warn">{t('⚠ Auf dem Panel passen drei Player und ALLE.')}</p>
 					)}
-					<div className="ns-fields">
-						<label className="ns-field">
-							{t('Quelle')}
-							<select
-								value={source}
-								onChange={e => setSource(e.target.value as typeof source)}
-							>
-								<option value="alexa2">{t('Alexa (alexa2)')}</option>
-								<option value="spotify">{t('Spotify (spotify-premium)')}</option>
-								<option value="sonos">{t('Sonos (sonos)')}</option>
-								<option value="squeezebox">{t('Squeezebox (squeezeboxrpc)')}</option>
-								<option value="mpd">{t('MPD (mpd)')}</option>
-								<option value="custom">{t('Eigene Datenpunkte')}</option>
-							</select>
-						</label>
-						{source !== 'custom' && (
-							<label className="ns-field">
-								{t('Instanz')}
-								<NumberField
-									value={instance}
-									min={0}
-									integer
-									onCommit={value => setInstance(value ?? 0)}
-								/>
-							</label>
-						)}
-						{source === 'alexa2' && devices.length === 0 && (
-							<label className="ns-field">
-								{t('Seriennummer des Echo')}
-								<input
-									value={serial}
-									placeholder="G090..."
-									onChange={e => setSerial(e.target.value)}
-								/>
-								<small>{t('In dieser Instanz wurden keine Geräte gefunden.')}</small>
-							</label>
-						)}
-						{(source === 'sonos' || source === 'squeezebox') && (
-							<label className="ns-field">
-								{source === 'sonos' ? t('IP des Lautsprechers') : t('Name des Players')}
-								<input
-									value={serial}
-									placeholder={source === 'sonos' ? '192.168.1.55' : t('Wohnzimmer')}
-									onChange={e => setSerial(e.target.value)}
-								/>
-								<small>
-									{source === 'sonos'
-										? t('Wie im Objektbaum unter sonos.0.root')
-										: t('Wie im Objektbaum unter squeezeboxrpc.0.Players')}
-								</small>
-							</label>
-						)}
-						{source === 'mpd' && (
-							<p className="ns-hint">
-								{t(
-									'Die Datenpunkte des MPD-Adapters sind vorbelegt, aber nicht an einem echten Gerät geprüft. Bitte unten mit dem Objektbaum vergleichen.',
-								)}
-							</p>
-						)}
-						{!(source === 'alexa2' && devices.length > 0) && (
-							<div className="ns-field-action">
-								<button
-									type="button"
-									className="ns-btn primary"
-									disabled={
-										(source === 'alexa2' || source === 'sonos' || source === 'squeezebox') &&
-										!serial.trim()
-									}
-									onClick={add}
-								>
-									{t('＋ Player')}
-								</button>
-							</div>
-						)}
-					</div>
-					{source === 'alexa2' && devices.length > 0 && (
+					{(adding || players.length === 0) && (
 						<>
-							<h3>{t('Geräte zum Hinzufügen')}</h3>
-							<div className="ns-list">
-								{devices.map(found => (
-									<button
-										key={found.serial}
-										type="button"
-										data-testid={`echo-${found.serial}`}
-										disabled={isAdded(found)}
-										className={isAdded(found) ? 'on' : ''}
-										onClick={() => addEcho(found)}
+							<div className="ns-fields">
+								<label className="ns-field">
+									{t('Quelle')}
+									<select
+										value={source}
+										onChange={e => setSource(e.target.value as typeof source)}
 									>
-										{isAdded(found) ? '✓' : '＋'} {found.name}
-									</button>
-								))}
+										<option value="alexa2">{t('Alexa (alexa2)')}</option>
+										<option value="spotify">{t('Spotify (spotify-premium)')}</option>
+										<option value="sonos">{t('Sonos (sonos)')}</option>
+										<option value="squeezebox">{t('Squeezebox (squeezeboxrpc)')}</option>
+										<option value="mpd">{t('MPD (mpd)')}</option>
+										<option value="custom">{t('Eigene Datenpunkte')}</option>
+									</select>
+								</label>
+								{source !== 'custom' && (
+									<label className="ns-field">
+										{t('Instanz')}
+										<NumberField
+											value={instance}
+											min={0}
+											integer
+											onCommit={value => setInstance(value ?? 0)}
+										/>
+									</label>
+								)}
+								{source === 'alexa2' && devices.length === 0 && (
+									<label className="ns-field">
+										{t('Seriennummer des Echo')}
+										<input
+											value={serial}
+											placeholder="G090..."
+											onChange={e => setSerial(e.target.value)}
+										/>
+										<small>{t('In dieser Instanz wurden keine Geräte gefunden.')}</small>
+									</label>
+								)}
+								{(source === 'sonos' || source === 'squeezebox') && (
+									<label className="ns-field">
+										{source === 'sonos' ? t('IP des Lautsprechers') : t('Name des Players')}
+										<input
+											value={serial}
+											placeholder={source === 'sonos' ? '192.168.1.55' : t('Wohnzimmer')}
+											onChange={e => setSerial(e.target.value)}
+										/>
+										<small>
+											{source === 'sonos'
+												? t('Wie im Objektbaum unter sonos.0.root')
+												: t('Wie im Objektbaum unter squeezeboxrpc.0.Players')}
+										</small>
+									</label>
+								)}
+								{source === 'mpd' && (
+									<p className="ns-hint">
+										{t(
+											'Die Datenpunkte des MPD-Adapters sind vorbelegt, aber nicht an einem echten Gerät geprüft. Bitte unten mit dem Objektbaum vergleichen.',
+										)}
+									</p>
+								)}
+								{!(source === 'alexa2' && devices.length > 0) && (
+									<div className="ns-field-action">
+										<button
+											type="button"
+											className="ns-btn primary"
+											disabled={
+												(source === 'alexa2' ||
+													source === 'sonos' ||
+													source === 'squeezebox') &&
+												!serial.trim()
+											}
+											onClick={add}
+										>
+											{t('＋ Player')}
+										</button>
+									</div>
+								)}
 							</div>
+							{source === 'alexa2' && devices.length > 0 && (
+								<>
+									<h3>{t('Geräte zum Hinzufügen')}</h3>
+									<div className="ns-list">
+										{devices.map(found => (
+											<button
+												key={found.serial}
+												type="button"
+												data-testid={`echo-${found.serial}`}
+												disabled={isAdded(found)}
+												className={isAdded(found) ? 'on' : ''}
+												onClick={() => addEcho(found)}
+											>
+												{isAdded(found) ? '✓' : '＋'} {found.name}
+											</button>
+										))}
+									</div>
+								</>
+							)}
 						</>
 					)}
-					{player && (
+					{player && !adding && (
 						<>
 							<div className="ns-props-head">
 								<h3>{player.name || '—'}</h3>
@@ -584,87 +614,27 @@ export default function MusicEditor(props: Props): React.JSX.Element {
 									onChange={name => patch({ name })}
 								/>
 							</div>
-							<h3 className="ns-group">{t('Anzeige')}</h3>
-							<div className="ns-fields">{idFields('show')}</div>
-							<h3 className="ns-group">{t('Steuerung')}</h3>
-							<div className="ns-fields">{idFields('control')}</div>
-							<h3 className="ns-group">{t('Favoriten (Sender und Playlists)')}</h3>
-							<p className="ns-hint">
-								{t(
-									'Oben rechts auf der Musik-Seite erscheint dafür ein Knopf. Ein Favorit schreibt seinen Text in den Datenpunkt, bei Alexa z. B. den Sender in TuneIn oder den Namen der Playlist in Spotify-Playlist.',
-								)}
-							</p>
-							{favorites.map((entry, i) => (
-								<div
-									key={i}
-									className="ns-fields"
-								>
-									<TextField
-										label={t('Name am Panel')}
-										value={entry.name}
-										limit={18}
-										onChange={name => patchFavorite(i, { name })}
-									/>
-									<IdField
-										label={t('Datenpunkt')}
-										value={entry.id}
-										onChange={id => patchFavorite(i, { id })}
-										onPick={onPick}
-									/>
-									<div className="ns-field">
-										<TextField
-											label={t('Sender oder Playlist')}
-											value={entry.value}
-											limit={100}
-											placeholder="true"
-											onChange={value => patchFavorite(i, { value: value || undefined })}
-										/>
-										<div className="ns-actions">
-											<button
-												type="button"
-												className="ns-btn danger"
-												onClick={() => setFavorites(favorites.filter((_, k) => k !== i))}
-											>
-												{t('Favorit löschen')}
-											</button>
-										</div>
-									</div>
-								</div>
-							))}
-							{favorites.length < MAX_FAVORITES && (
-								<div className="ns-chips">
-									{services.map(id => (
-										<button
-											key={id}
-											type="button"
-											className="ns-btn"
-											onClick={() => setFavorites([...favorites, { name: '', id }])}
-										>
-											＋ {id.slice(id.lastIndexOf('.') + 1)}
-										</button>
-									))}
-									<button
-										type="button"
-										className="ns-btn"
-										onClick={() => setFavorites([...favorites, { name: '' }])}
-									>
-										{t('＋ Eigener Datenpunkt')}
-									</button>
-									{favorites.length === 0 &&
-										lenders.map(lender => (
-											<button
-												key={lender.label}
-												type="button"
-												className="ns-btn"
-												onClick={() => setFavorites(copyFavorites(lender.favorites, player))}
-											>
-												{t('Übernehmen von „%s“', lender.label)}
-											</button>
-										))}
-								</div>
-							)}
-							<details className="ns-more">
-								<summary>{t('Erweitert')}</summary>
+							<MusicFavorites
+								key={`${selected}/${players.length}`}
+								page={page}
+								pages={props.pages}
+								selected={selected}
+								player={player}
+								onChange={favorites => patch({ favorites })}
+								onPick={onPick}
+								socket={props.socket}
+							/>
+							<Fold
+								key={`dp${selected}/${players.length}`}
+								summary={t('Datenpunkte')}
+								hint={isFilled(player) ? t('automatisch gefüllt') : undefined}
+								startOpen={!isFilled(player)}
+							>
+								<h3 className="ns-group">{t('Anzeige')}</h3>
+								<div className="ns-fields">{idFields('show')}</div>
+								<h3 className="ns-group">{t('Steuerung')}</h3>
+								<div className="ns-fields">{idFields('control')}</div>
+								<h3 className="ns-group">{t('Erweitert')}</h3>
 								<div className="ns-fields">
 									<label className="ns-field">
 										{t('Zeit in')}
@@ -679,7 +649,7 @@ export default function MusicEditor(props: Props): React.JSX.Element {
 									</label>
 									{idFields('more')}
 								</div>
-							</details>
+							</Fold>
 						</>
 					)}
 				</div>

@@ -1,5 +1,6 @@
 /* global document, Path2D -- draw() runs in the browser */
-// Pictures for the seasonal boot animation: for every occasion the finished house (96 x 122) and its hat (84 x 50).
+// Pictures for the seasonal boot animation: for every occasion the finished house (96 x 122) and its hat (84 x 50),
+// and for the screensaver the lights and the winter scene (pq in Program.s, picture 42 and 43).
 // The order of the file names is the order in the Nextion Editor, the first one is picture 38 (pj in Program.s).
 // Run: node hmi/icons/make_season_pictures.cjs (needs the package playwright-core and Chrome)
 const { chromium } = require('playwright-core');
@@ -117,6 +118,66 @@ function draw() {
 		season.hat();
 		pictures[`zz${i * 2 + 1}_${name}_hat.png`] = cut(108, 28, 84, 50);
 	});
+
+	// screensaver: lights along the upper edge (460 x 15 at 0,0)
+	fill(0, 0, 480, 320, BG);
+	const colors = ['#D92D20', '#E8B23A', '#2E9E5B', '#5B9BF5'];
+	g.strokeStyle = '#5F6875';
+	g.lineWidth = 1.5;
+	g.lineCap = 'butt';
+	g.beginPath();
+	g.moveTo(0, 2);
+	for (let i = 1; i <= 23; i++) {
+		g.lineTo(i * 20, 2 + [0, 2, 3, 2][i % 4]);
+	}
+	g.stroke();
+	for (let i = 0; i < 23; i++) {
+		round(7 + i * 20, 3, 6, 3, 0, '#5F6875');
+		round(6 + i * 20, 5, 8, 10, 4, colors[i % 4]);
+	}
+	pictures['zz4_saver_lights.png'] = cut(0, 0, 460, 15);
+	const at = (x, y, scale, paint) => {
+		g.save();
+		g.translate(x, y);
+		g.scale(scale, scale);
+		paint();
+		g.restore();
+	};
+	const dot = (x, y, r, color) => {
+		g.fillStyle = color;
+		g.beginPath();
+		g.arc(x, y, r, 0, 2 * Math.PI);
+		g.fill();
+	};
+	const tree = () => {
+		fill(-4, -10, 8, 10, '#7A4A2B');
+		shape('M0-78L17-52H9L24-31H14L30-9H-30L-14-31H-24L-9-52H-17Z', '#2E9E5B');
+		shape('M0-78L17-52H9L4-57L0-51L-5-57L-9-52H-17Z', TEXT);
+		shape('M24-31L17-34L11-29L4-34L-3-29L-10-34L-17-29L-24-31L-14-43H14Z', TEXT);
+		dot(-9, -18, 3, '#D92D20');
+		dot(8, -20, 3, '#E8B23A');
+		dot(17, -13, 3, '#D92D20');
+		dot(-1, -41, 2.5, '#E8B23A');
+	};
+	const snowman = () => {
+		dot(0, -15, 16, TEXT);
+		dot(0, -40, 12, TEXT);
+		round(-11, -55, 22, 4, 1, '#5F6875');
+		round(-7, -67, 14, 13, 1, '#5F6875');
+		round(-10, -32, 20, 4, 2, '#D92D20');
+		dot(-4, -43, 1.6, '#111111');
+		dot(4, -43, 1.6, '#111111');
+		shape('M0-40l10 2l-10 2z', '#FF6B2C');
+	};
+
+	// the winter scene that fills the screen now and then (460 x 144 at 0,176); above it the display lets it snow
+	fill(0, 0, 480, 320, BG);
+	shape('M0 294C60 284 120 290 180 296S330 300 380 293S440 290 460 293V320H0Z', TEXT);
+	at(140, 304, 1, tree);
+	at(80, 300, 1.5, tree);
+	at(418, 302, 1.1, tree);
+	at(352, 306, 1.35, snowman);
+	pictures['zz5_winter_scene.png'] = cut(0, 176, 460, 144);
 	return pictures;
 }
 

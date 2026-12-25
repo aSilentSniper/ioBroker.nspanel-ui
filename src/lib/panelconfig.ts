@@ -274,6 +274,9 @@ export const SEASON_KEYS = [
 	'seasonSkipped',
 	'seasonBoot',
 	'seasonSaver',
+	'seasonWinter',
+	'seasonPauseEvery',
+	'seasonPauseSeconds',
 	'seasonMidnight',
 	'seasonMidnightAtNight',
 ];

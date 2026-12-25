@@ -129,7 +129,9 @@ Der Adapter schickt `pg~saver~~~p3`, danach `time` und die Wetterdaten. `time` z
 - `cmnd/<panel>/NspSeason <nummer>`: Der Adapter nennt dem Treiber den Anlass (0 keiner, 1 Weihnachten, 2 Silvester), bei jeder Verbindung, bei einem neuen Treiber und wenn er wechselt. Der Treiber speichert ihn in Tasmota (`persist`), denn das Display hat weder Uhr noch EEPROM.
 - `sea~<nummer>` (Treiber → Display): kommt 1 s und 4 s nach dem Start des Treibers und nach jedem `hello`, also auch ohne WLAN. Nur ab Display-Software 0.8.0, deren Version merkt sich der Treiber dafür. Steht das normale Boot-Bild, fällt der Hut aufs Haus.
 - `pg~fw~~~p3`, danach `fw~<jahr>~<text>`: Feuerwerk. Das Display animiert es selbst, bis die nächste Seite (`pg`) kommt. Ein Tipp kommt als `xy~p3~…`.
-- Schoner: Der Schnee besteht aus `dr~b` nach `wx` und `fc` und muss nach jedem Wetter neu kommen. Countdown und Grüße stehen in ungeraden Minuten im Feld `<langes Datum>` von `time`.
+- `snw~1`: Lichterkette im Schoner (seit Display-Software 0.9.0). Kommt nach `pg~saver` und vor `time`.
+- `snw~2`, danach `time`: Schneepause, eine Winterszene mit großer Uhr füllt das ganze Bild. Kommt bei gezeigtem Schoner, der Adapter beendet sie mit einem neuen `pg~saver`. Den Schneefall animiert das Display selbst, bis die nächste Seite (`pg`) kommt.
+- Countdown und Grüße stehen in ungeraden Minuten im Feld `<langes Datum>` von `time`.
 
 ### Grundriss
 

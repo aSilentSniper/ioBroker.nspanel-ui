@@ -229,6 +229,10 @@ export interface MusicFavorite {
 	id?: string;
 	/** default true, for datapoints that only start something */
 	value?: string;
+	/** symbol of the panel font, default depends on the kind */
+	symbol?: string;
+	/** Spotify: play the list in random order */
+	shuffle?: boolean;
 }
 
 export interface MusicPlayerConfig {

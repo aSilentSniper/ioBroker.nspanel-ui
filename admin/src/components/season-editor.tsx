@@ -1,8 +1,18 @@
 import React, { useState } from 'react';
 import type { AdminConnection as Connection } from '@iobroker/adapter-react-v5';
-import { FIREWORKS_TFT, SEASON_IDS, SEASONS, seasonConfig, type SeasonId } from '../../../src/lib/season';
+import {
+	FIREWORKS_TFT,
+	PAUSE_MINUTES,
+	PAUSE_SECONDS,
+	SEASON_IDS,
+	SEASONS,
+	seasonConfig,
+	SNOW_TFT,
+	type SeasonId,
+} from '../../../src/lib/season';
 import type { PanelEntry } from '../../../src/lib/panelconfig';
 import { t } from '../../../src/lib/i18n';
+import NumberField from './number-field';
 import Switch from './switch';
 
 /**
@@ -34,6 +44,11 @@ export default function SeasonEditor(props: {
 		['off', t('Aus'), t('Das Panel sieht das ganze Jahr gleich aus.')],
 		['auto', t('Automatisch nach Datum'), t('Der Adapter wählt den Anlass nach dem Datum.')],
 		['fixed', t('Fest gewählt'), t('Der gewählte Anlass bleibt, bis du ihn änderst.')],
+	] as const;
+
+	const winters = [
+		['lights', t('Nur Lichterkette'), t('Nichts bewegt sich.')],
+		['pause', t('Schneepause'), t('Dazu füllt ab und zu eine Winterszene mit Schneefall das ganze Bild.')],
 	] as const;
 
 	const skip = (id: SeasonId, on: boolean): void =>
@@ -121,10 +136,66 @@ export default function SeasonEditor(props: {
 					/>
 					<Switch
 						label={t('Schoner')}
-						help={t('Schnee auf den Kacheln, dazu Countdown und Grüße')}
+						help={t(
+							'Countdown und Grüße, dazu Lichterkette und Schnee. Die brauchen die Display-Software %s.',
+							SNOW_TFT,
+						)}
 						on={config.saver}
 						onChange={on => props.onChange('seasonSaver', on)}
 					/>
+					{config.saver && (
+						<div
+							className="ns-choices"
+							role="radiogroup"
+							aria-label={t('Schoner')}
+						>
+							{winters.map(([value, label, help]) => (
+								<button
+									key={value}
+									type="button"
+									role="radio"
+									aria-checked={config.winter === value}
+									className={`ns-choice${config.winter === value ? ' on' : ''}`}
+									onClick={() => props.onChange('seasonWinter', value)}
+								>
+									<span
+										className="ns-choice-dot"
+										aria-hidden="true"
+									/>
+									<b>{label}</b>
+									<small>{help}</small>
+								</button>
+							))}
+						</div>
+					)}
+					{config.saver && config.winter === 'pause' && (
+						<div className="ns-fields">
+							<label className="ns-field">
+								{t('Schoner dazwischen (Minuten)')}
+								<NumberField
+									value={config.pauseEvery}
+									min={PAUSE_MINUTES.min}
+									max={PAUSE_MINUTES.max}
+									integer
+									onCommit={value =>
+										props.onChange('seasonPauseEvery', value ?? PAUSE_MINUTES.standard)
+									}
+								/>
+							</label>
+							<label className="ns-field">
+								{t('Dauer der Schneepause (Sekunden)')}
+								<NumberField
+									value={config.pauseSeconds}
+									min={PAUSE_SECONDS.min}
+									max={PAUSE_SECONDS.max}
+									integer
+									onCommit={value =>
+										props.onChange('seasonPauseSeconds', value ?? PAUSE_SECONDS.standard)
+									}
+								/>
+							</label>
+						</div>
+					)}
 					{newYear && (
 						<>
 							<Switch

@@ -369,6 +369,74 @@ if(online==0)
   }
   bs++
 }
+// Schnee im Schoner (seit 0.9.0), läuft in der Schneepause: 19 Flocken um die große Uhr (x 90 bis 370, y 18 bis 168)
+if(zs==1)
+{
+  if(online==1)
+  {
+    zi=0
+    while(zi<19)
+    {
+      // za Starthöhe, zb Tempo (2 bis 4 Punkte je Schritt), zr Radius 2 bis 4: die großen fallen schneller
+      za=zi*zi
+      za=za*29
+      zb=zi*31
+      za=za+zb
+      zb=zi/3
+      zb=zb*3
+      zb=zi-zb
+      zb=zb+2
+      zr=zb
+      // fünf links neben der Uhr
+      zx=zi*18
+      zx=zx+12
+      zt=22
+      zh=150
+      // neun unter der Uhr
+      if(zi>=5)
+      {
+        zx=zi-5
+        zx=zx*18
+        zx=zx+176
+        zt=174
+        zh=104
+      }
+      // fünf rechts neben der Uhr
+      if(zi>=14)
+      {
+        zx=zi-14
+        zx=zx*18
+        zx=zx+374
+        zt=22
+        zh=184
+      }
+      // zn=0 alte Stelle löschen, zn=1 neue zeichnen
+      zn=0
+      while(zn<2)
+      {
+        zc=zq+zn
+        zc=zc*zb
+        zc=zc+za
+        zd=zc/zh
+        zd=zd*zh
+        zc=zc-zd
+        zc=zc+zt
+        if(zn==0)
+        {
+          zd=zx-4
+          ze=zc-4
+          fill zd,ze,9,9,cBg
+        }else
+        {
+          cirs zx,zc,zr,cText
+        }
+        zn++
+      }
+      zi++
+    }
+    zq++
+  }
+}
 // Feuerwerk um Mitternacht (seit 0.8.0): alle 200 ms ein Bild, zwei Raketen zeitlich versetzt
 if(zf==1)
 {

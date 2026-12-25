@@ -61,7 +61,7 @@ function setup(
 		pinSet?: () => boolean;
 		longPressPage?: string;
 		onHello?: (tft: string, model: string) => void;
-		getDecoration?: () => { caps: string[]; line?: string } | undefined;
+		getDecoration?: () => { scene: string[]; line?: string } | undefined;
 		onFireworksDone?: () => void;
 		fireworksAtNight?: boolean;
 	} = {},
@@ -780,13 +780,40 @@ describe('Panel night', () => {
 	describe('season', () => {
 		const NEW_YEAR = { year: 2027, text: 'FROHES NEUES JAHR' };
 
-		it('puts the snow after every weather and the greeting in place of the date', async () => {
-			const { panel, sent } = setup({ getDecoration: () => ({ caps: ['dr~b~1'], line: 'FROHE WEIHNACHTEN' }) });
+		it('switches the lights on before the time, with the greeting in place of the date', async () => {
+			const { panel, sent } = setup({ getDecoration: () => ({ scene: ['snw~1'], line: 'FROHE WEIHNACHTEN' }) });
 			await panel.showSaver();
-			expect(sent[0].find(m => m.startsWith('time~'))).to.match(/~FROHE WEIHNACHTEN$/);
-			expect(sent[0][sent[0].length - 1]).to.equal('dr~b~1');
-			await panel.sendWeather();
-			expect(sent[1][sent[1].length - 1]).to.equal('dr~b~1');
+			const time = sent[0].findIndex(m => m.startsWith('time~'));
+			expect(sent[0][time]).to.match(/~FROHE WEIHNACHTEN$/);
+			expect(sent[0][time - 1]).to.equal('snw~1');
+			expect(sent[0][time - 2]).to.match(/^pg~saver~/);
+		});
+
+		it('covers the screensaver with the winter scene and brings it back', async () => {
+			const { panel, sent } = setup();
+			expect(await panel.showScene()).to.equal(false);
+			await panel.showSaver();
+			expect(await panel.showScene()).to.equal(true);
+			expect(sent[1][0]).to.equal('snw~2');
+			expect(sent[1][1]).to.match(/^time~/);
+			await panel.endScene();
+			expect(sent[2].some(m => m.startsWith('pg~saver~'))).to.equal(true);
+			// ended already
+			await panel.endScene();
+			expect(sent).to.have.length(3);
+			// a tap opens the start page, the end of the scene changes nothing then
+			await panel.showScene();
+			await panel.handleMqtt('tele/nspanel_dev/RESULT', result('xy~p3~100~100'));
+			expect(panel.currentPage).to.equal('plan');
+			const before = sent.length;
+			await panel.endScene();
+			expect(sent).to.have.length(before);
+		});
+
+		it('shows no winter scene at night', async () => {
+			const { panel } = setup();
+			await panel.setNight(true);
+			expect(await panel.showScene()).to.equal(false);
 		});
 
 		it('keeps the fireworks until a tap, the idle timers do not end them', async () => {

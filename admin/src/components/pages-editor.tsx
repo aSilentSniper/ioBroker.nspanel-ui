@@ -78,6 +78,8 @@ interface Props {
 	focusId?: string;
 	/** time of the jump, so the same page can be opened twice */
 	focusAt?: number;
+	/** the jump goes right into the editor of the page */
+	focusDesign?: boolean;
 	/** set when a tile of the floor plan opened the page: goes back there */
 	onBackToTile?: () => void;
 	/** the demo datapoints exist (dev-server): offer the demo pages */
@@ -726,7 +728,7 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 		const at = pages.findIndex(entry => entry.id === props.focusId);
 		if (at >= 0) {
 			setSelected(at);
-			setDesigning(false);
+			setDesigning(!!props.focusDesign);
 		}
 	}, [props.focusId, props.focusAt]);
 
@@ -906,6 +908,7 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 				chipText=""
 				tiles={normalizeTiles(page.tiles ?? [])}
 				linkPages={pages}
+				onOpenPage={id => setSelected(pages.findIndex(entry => entry.id === id))}
 				hasPin={props.hasPin}
 				onTiles={next => patch({ tiles: next })}
 				onPick={onPick}

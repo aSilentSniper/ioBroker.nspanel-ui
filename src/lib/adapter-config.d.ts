@@ -61,6 +61,10 @@ declare global {
 			seasonSkipped: import('./season').SeasonId[];
 			seasonBoot: boolean;
 			seasonSaver: boolean;
+			/** winter on the screensaver; the pause comes every x minutes for y seconds */
+			seasonWinter: import('./season').WinterMode;
+			seasonPauseEvery: number;
+			seasonPauseSeconds: number;
 			/** fireworks at New Year, also while the night mode is on */
 			seasonMidnight: boolean;
 			seasonMidnightAtNight: boolean;

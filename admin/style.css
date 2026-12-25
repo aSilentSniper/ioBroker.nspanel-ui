@@ -660,6 +660,108 @@ html body {
 	gap: var(--space-3) var(--space-5);
 	align-items: start;
 }
+/* favorites of a player: a list to unfold, and the kinds to choose from */
+.ns .ns-favs {
+	grid-column: 1 / -1;
+	display: grid;
+	gap: var(--space-2);
+}
+.ns .ns-fav {
+	border: 1px solid var(--line);
+	border-radius: var(--radius-m);
+	background: var(--card);
+	overflow: hidden;
+}
+.ns .ns-fav-head {
+	display: flex;
+	align-items: center;
+	gap: var(--space-3);
+	width: 100%;
+	min-height: 56px;
+	padding: var(--space-2) var(--space-4);
+	border: 0;
+	background: none;
+	color: var(--text);
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+.ns .ns-fav-head:hover {
+	background: var(--hover);
+}
+.ns .ns-fav-head:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: -2px;
+}
+.ns .ns-fav-symbol {
+	flex: none;
+	color: var(--accent);
+}
+.ns .ns-fav-symbol.ns-mdi {
+	width: 24px;
+	font-size: 24px;
+	line-height: 1;
+	text-align: center;
+}
+.ns .ns-fav-text {
+	flex: 1;
+	min-width: 0;
+}
+.ns .ns-fav-text b {
+	display: block;
+	font-size: var(--text-m);
+}
+.ns .ns-fav-text small {
+	display: block;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	color: var(--muted);
+	font-size: var(--text-xs);
+}
+.ns .ns-fav-text small.ns-warn {
+	color: var(--warn);
+}
+.ns .ns-fav-body {
+	display: grid;
+	gap: var(--space-3);
+	justify-items: start;
+	padding: var(--space-2) var(--space-4) var(--space-4);
+}
+.ns .ns-fav-body .ns-fields {
+	width: 100%;
+}
+.ns .ns-fav-kinds {
+	grid-column: 1 / -1;
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+	gap: var(--space-2);
+}
+.ns .ns-fav-kinds button {
+	display: grid;
+	align-content: start;
+	gap: 2px;
+	height: auto;
+	padding: var(--space-3);
+	border: 1px solid var(--fieldline);
+	border-radius: var(--radius-m);
+	background: var(--field);
+	color: var(--text);
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+.ns .ns-fav-kinds button:hover {
+	background: var(--hover);
+	border-color: var(--accent);
+}
+.ns .ns-fav-kinds small {
+	color: var(--muted);
+	font-size: var(--text-xs);
+}
+.ns .ns-group-line {
+	border-top: 1px solid var(--line);
+	padding-top: var(--space-4);
+}
 .ns .ns-field-action {
 	display: flex;
 	align-self: end;

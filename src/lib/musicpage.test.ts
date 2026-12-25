@@ -1,12 +1,17 @@
 import { expect } from 'chai';
 import type { MusicConfig } from './pages';
 import { drawnTapAt, themeOf } from './draw';
+import type { SpotifyDevice } from './spotify';
 import {
 	alexaDevices,
 	alexaPlayer,
+	alexaService,
 	buildMusicPage,
 	buildFavorites,
 	copyFavorites,
+	favoriteKind,
+	favoriteSymbol,
+	isUsableFavorite,
 	musicFavorites,
 	clock,
 	musicHeaderMessage,
@@ -16,6 +21,7 @@ import {
 	musicTapAt,
 	musicWrites,
 	shortDeviceName,
+	spotifyDevicesOf,
 	spotifyPlayer,
 } from './musicpage';
 
@@ -38,6 +44,55 @@ const get = (id: string): string | number | boolean | null => VALUES[id] ?? null
 const page = buildMusicPage('MUSIK', CONFIG, get);
 
 describe('music page', () => {
+	it('moves Spotify favorites to the other Echo', () => {
+		const device = (id: string, name: string): SpotifyDevice => ({ instance: 0, id, name, restricted: false });
+		const devices = [device('k1', 'Christians Echo Dot Küche'), device('b1', 'Christians Echo Dot Büro')];
+		const office = alexaPlayer('Büro', 0, 'G2');
+		const mine = spotifyDevicesOf(devices, [undefined, office.name]);
+		expect(mine.map(entry => entry.id)).to.deep.equal(['b1']);
+		const favorite = {
+			name: 'METAL',
+			id: 'spotify-premium.0.player.playUri',
+			value: '{"device_id":"k1","context_uri":"spotify:playlist:abc"}',
+		};
+		expect(copyFavorites([favorite], office, mine)[0].value).to.equal(
+			'{"device_id":"b1","context_uri":"spotify:playlist:abc"}',
+		);
+		// never on the Echo in the other room
+		expect(copyFavorites([favorite], office)[0].value).to.equal('{"context_uri":"spotify:playlist:abc"}');
+		expect(copyFavorites([favorite], SPOTIFY, mine)[0]).to.deep.equal(favorite);
+	});
+
+	it('knows the kind of a favorite and whether the panel shows it', () => {
+		const echo = 'alexa2.0.Echo-Devices.G2';
+		const uri = 'spotify-premium.0.player.playUri';
+		expect(favoriteKind(uri)).to.equal('spotify');
+		expect(favoriteKind(`${echo}.Commands.textCommand`)).to.equal('voice');
+		expect(favoriteKind(`${echo}.Music-Provider.TuneIn`)).to.equal('radio');
+		expect(favoriteKind(`${echo}.Music-Provider.Audible`)).to.equal('other');
+		expect(favoriteKind(undefined)).to.equal('other');
+		expect(isUsableFavorite({ name: 'A', id: uri, value: '{"device_id":"b1"}' })).to.equal(false);
+		expect(isUsableFavorite({ name: 'A', id: uri, value: 'spotify:playlist:a' })).to.equal(true);
+		expect(isUsableFavorite({ name: '', id: 'scene.0.radio' })).to.equal(false);
+	});
+
+	it('knows the music services of an Echo', () => {
+		expect(alexaService('alexa2.0.Echo-Devices.G2.Music-Provider.Spotify-Playlist')).to.equal('Spotify-Playlist');
+		expect(alexaService('alexa2.0.Echo-Devices.G2.Player.volume')).to.equal(undefined);
+	});
+
+	it('leaves out sentences and playlists without a text', () => {
+		const favorites = [
+			{ name: 'A', id: 'alexa2.0.Echo-Devices.G2.Commands.textCommand' },
+			{ name: 'B', id: 'spotify-premium.0.player.playUri' },
+			{ name: 'T', id: 'alexa2.0.Echo-Devices.G2.Music-Provider.TuneIn' },
+			{ name: 'C', id: 'scene.0.radio' },
+			{ name: 'D', id: 'alexa2.0.Echo-Devices.G2.Commands.textCommand', value: 'spiele SWR drei' },
+		];
+		const found = musicFavorites({ players: [{ name: 'X', favorites }] }, 0, () => null);
+		expect(found.map(entry => entry.name)).to.deep.equal(['C', 'D']);
+	});
+
 	it('writes times as minutes and seconds', () => {
 		expect(clock(84)).to.equal('1:24');
 		expect(clock(5)).to.equal('0:05');
@@ -58,6 +113,49 @@ describe('music page', () => {
 
 	it('counts in milliseconds when the player does', () => {
 		expect(page.players[1]).to.include({ position: '1:24', duration: '3:41', percent: 38 });
+	});
+
+	it('shows and controls Spotify on the Echo, Alexa knows nothing about it', () => {
+		const uri = 'spotify-premium.0.player.playUri';
+		const favorite = { name: 'X', id: uri, value: '{"device_id":"b1","context_uri":"spotify:playlist:a"}' };
+		const config = { players: [{ ...ALEXA, favorites: [favorite] }] };
+		const values: Record<string, string | number | boolean> = {
+			[ALEXA.playingId!]: false,
+			[ALEXA.volumeId!]: 50,
+			'spotify-premium.0.player.device.id': 'b1',
+			[SPOTIFY.titleId!]: 'Last Christmas',
+			[SPOTIFY.artistId!]: 'Wham!',
+			[SPOTIFY.playingId!]: true,
+			[SPOTIFY.positionId!]: 10000,
+		};
+		const now = (id: string): string | number | boolean | null => values[id] ?? null;
+		const view = (): unknown => buildMusicPage('M', config, now).players[0];
+		expect(view()).to.include({
+			title: 'Last Christmas',
+			sub: 'Wham!',
+			playing: true,
+			position: '0:10',
+			volume: '50',
+		});
+		expect(musicWrites(config, 0, 'toggle', now)).to.deep.equal([{ id: SPOTIFY.pauseId, value: true }]);
+		expect(musicWrites(config, 0, 'louder', now)).to.deep.equal([{ id: ALEXA.volumeId, value: 55 }]);
+		expect(musicIds(config)).to.include.members([SPOTIFY.titleId, 'spotify-premium.0.player.device.id']);
+		expect(musicFavorites(config, 0, now)[0].writes[0].shuffle).to.equal(false);
+		// paused: play goes on with Spotify
+		values[SPOTIFY.playingId!] = false;
+		expect(musicWrites(config, 0, 'toggle', now)).to.deep.equal([{ id: SPOTIFY.playId, value: true }]);
+		// the radio of Alexa wins, and so does another room
+		values[ALEXA.titleId!] = 'NDR 1';
+		expect(view()).to.include({ title: 'NDR 1' });
+		values[ALEXA.titleId!] = '';
+		values['spotify-premium.0.player.device.id'] = 'k1';
+		expect(view()).to.include({ title: 'Keine Wiedergabe' });
+	});
+
+	it('shows no length for a live stream', () => {
+		const live = { players: [{ name: 'A', positionId: 'p', durationId: 'd' }] };
+		const view = buildMusicPage('M', live, id => (id === 'p' ? 107 : 0)).players[0];
+		expect(view).to.include({ position: '1:47', duration: '', percent: 0 });
 	});
 
 	it('has an answer without music', () => {
@@ -195,9 +293,14 @@ describe('music page', () => {
 		const office = alexaPlayer('Büro', 0, 'G2');
 		const both = { players: [kitchen, { ...office, favorites: copyFavorites(kitchen.favorites, office) }] };
 		expect(musicFavorites(both, 1, () => null)).to.deep.equal([
-			{ name: 'BOB', writes: [{ id: `${base('G2')}.Music-Provider.TuneIn`, value: 'Radio Bob' }] },
+			{
+				name: 'BOB',
+				symbol: 'radio',
+				writes: [{ id: `${base('G2')}.Music-Provider.TuneIn`, value: 'Radio Bob' }],
+			},
 			{
 				name: 'METAL',
+				symbol: 'music',
 				writes: [{ id: `${base('G2')}.Music-Provider.Spotify-Playlist`, value: 'Metal Christmas' }],
 			},
 		]);
@@ -210,7 +313,22 @@ describe('music page', () => {
 		expect(musicTapAt(view, 400, 30)).to.deep.equal({ kind: 'favorites' });
 		expect(musicTapAt(page, 400, 30)).to.equal(undefined);
 		expect(musicFavorites({ players: [office] }, 0, () => null)).to.deep.equal([]);
-		const drawn = buildFavorites(themeOf('#FF6B2C'), 'Küche', ['BOB', 'METAL']);
+		const drawn = buildFavorites(themeOf('#FF6B2C'), 'Küche', [
+			{ name: 'BOB', symbol: 'radio' },
+			{ name: 'EIN SEHR LANGER NA', symbol: 'heart' },
+		]);
 		expect(drawnTapAt(drawn, 300, 90)?.action).to.equal('favorite:1');
+		// box, symbol, name; the long name is complete in the small font
+		expect(drawn.groups[0].map(message => message.split('~')[1])).to.deep.equal(['b', 't', 't']);
+		expect(drawn.groups[1][2]).to.match(/~5~0~EIN SEHR LANGER NA$/);
+	});
+
+	it('gives every favorite a symbol', () => {
+		expect(favoriteSymbol({ id: 'spotify-premium.0.player.playUri' })).to.equal('playlist-music');
+		expect(favoriteSymbol({ id: 'alexa2.0.Echo-Devices.G2.Commands.textCommand' })).to.equal('speaker-wireless');
+		expect(favoriteSymbol({ id: 'scene.0.radio' })).to.equal('music');
+		expect(favoriteSymbol({ id: 'scene.0.radio', symbol: 'heart' })).to.equal('heart');
+		// a symbol the font does not have
+		expect(favoriteSymbol({ id: 'scene.0.radio', symbol: 'x' })).to.equal('music');
 	});
 });

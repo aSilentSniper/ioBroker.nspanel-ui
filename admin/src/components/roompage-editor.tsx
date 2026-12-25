@@ -37,6 +37,8 @@ interface Props {
 	onPick: (current: string, apply: (id: string) => void) => void;
 	/** pages a tile can open */
 	linkPages?: { id: string; name: string; type: string }[];
+	/** jumps to the editor of a page a tile opens */
+	onOpenPage?: (id: string) => void;
 	/** a PIN is set, without one protected tiles stay locked */
 	hasPin: boolean;
 	/** label of the back button */
@@ -90,7 +92,9 @@ const HINTS: Record<TileType, string> = {
 		return t('Beliebiger Datenpunkt mit true/false, z. B. Wallbox laden. Antippen schaltet um.');
 	},
 	get button(): string {
-		return t('Für Taster und Szenen. Jedes Antippen schreibt denselben Wert, ohne umzuschalten.');
+		return t(
+			'Für Taster und Szenen, schaltet nicht um. Antippen schreibt kurz true, dann wieder false. Szenen und eigene Werte bleiben stehen.',
+		);
 	},
 	get fan(): string {
 		return t('An/Aus (boolean). Antippen schaltet, langes Drücken zeigt die Stufen.');
@@ -455,28 +459,40 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 								<small>{HINTS[tile.type]}</small>
 							</label>
 							{(tile.type === 'screen' || tile.type === 'music' || tile.type === 'heating') && (
-								<label className="ns-field">
-									{tile.type === 'heating'
-										? t('Langes Drücken öffnet die Seite')
-										: t('Öffnet die Seite')}
-									<select
-										value={tile.pageId ?? ''}
-										onChange={e => patchTile({ pageId: e.target.value || undefined })}
-									>
-										<option value="">{t('keine (nur umschalten)')}</option>
-										{linkable(tile.type).map(page => (
-											<option
-												key={page.id}
-												value={page.id}
-											>
-												{page.name}
-											</option>
-										))}
-									</select>
-									{linkable(tile.type).length === 0 && (
-										<small>{t('Noch keine passende Seite angelegt (unter Seiten).')}</small>
+								<div className="ns-field">
+									<label className="ns-field">
+										{tile.type === 'heating'
+											? t('Langes Drücken öffnet die Seite')
+											: t('Öffnet die Seite')}
+										<select
+											value={tile.pageId ?? ''}
+											onChange={e => patchTile({ pageId: e.target.value || undefined })}
+										>
+											<option value="">{t('keine (nur umschalten)')}</option>
+											{linkable(tile.type).map(page => (
+												<option
+													key={page.id}
+													value={page.id}
+												>
+													{page.name}
+												</option>
+											))}
+										</select>
+										{linkable(tile.type).length === 0 && (
+											<small>{t('Noch keine passende Seite angelegt (unter Seiten).')}</small>
+										)}
+									</label>
+									{props.onOpenPage && linkable(tile.type).some(page => page.id === tile.pageId) && (
+										<button
+											type="button"
+											className="ns-btn primary"
+											style={{ justifySelf: 'start', alignSelf: 'flex-start' }}
+											onClick={() => props.onOpenPage?.(tile.pageId!)}
+										>
+											{t('Seite bearbeiten →')}
+										</button>
 									)}
-								</label>
+								</div>
 							)}
 							{MULTI_TILES.includes(tile.type) ? (
 								<IdListField

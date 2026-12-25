@@ -66,9 +66,11 @@ import {
 	fireworksChangeIn,
 	fireworksDue,
 	fireworksOf,
+	hasPauses,
 	saverDecoration,
 	seasonCommand,
 	seasonConfig,
+	SNOW_TFT,
 	type SeasonConfig,
 } from './season';
 import { updateTopics } from './updates';
@@ -91,10 +93,20 @@ import {
 	roomPageIds,
 	tileIds,
 	tilesOf,
+	buttonRelease,
 	tileWrites,
 	type TilePart,
 } from './roompage';
-import { buildFavorites, buildMusicPage, musicFavorites, musicIds, musicStatus, musicWrites } from './musicpage';
+import {
+	buildFavorites,
+	buildMusicPage,
+	type FavoriteWrite,
+	musicFavorites,
+	musicIds,
+	musicStatus,
+	musicWrites,
+} from './musicpage';
+import { spotifyInstance, spotifyPlay } from './spotify';
 import { isPin, pageNeedsPin } from './pinpage';
 import { serviceStatus, type ServiceAction, type ServicePage } from './servicepage';
 import { buildNetworkPage, networkIds, networkStatus } from './networkpage';
@@ -122,6 +134,12 @@ const CONFIRM_MS = 5000;
 const DONE_SHOWN_MS = 30_000;
 /** how long a tapped button shows "OK" */
 const PRESSED_MS = 1500;
+/** the spotify-premium adapter answers within this time, waking an Echo included */
+const SPOTIFY_ANSWER_MS = 10_000;
+/** the order of a playlist is set this long after its start */
+const SHUFFLE_AFTER_MS = 1500;
+/** a tapped button goes back to false after this time */
+const RELEASE_MS = 500;
 /** the broker has forwarded a command by then */
 const ONE_SHOT_CLEAR_MS = 3000;
 /** how often the connection watch looks at the panel */
@@ -255,6 +273,8 @@ export class PanelRuntime {
 	public ip: string | undefined;
 	/** what the panel said about itself so far */
 	private known: PanelStatus = {};
+	/** the first page after the start of the adapter is out */
+	private started = false;
 	private readonly relays = [false, false];
 	/** what waits for the second tap */
 	private confirm: 'update' | 'restart' | undefined;
@@ -285,12 +305,15 @@ export class PanelRuntime {
 	/** what the driver was told last */
 	private seasonSent: number | undefined;
 	/** decoration of the screensaver that is drawn */
-	private decorated: boolean;
+	private decorated: string;
 	/** year whose fireworks were tapped away */
 	private fireworksDone = 0;
 	/** the fireworks are tried out until then */
 	private fireworksPreview = 0;
 	private fireworksTimer: ioBroker.Timeout | undefined;
+	/** the screensaver is shown without a pause since then, 0 = it is not shown; during a pause its end */
+	private pauseSince = 0;
+	private pauseTimer: ioBroker.Timeout | undefined;
 
 	/**
 	 * @param host connections to the adapter
@@ -337,12 +360,12 @@ export class PanelRuntime {
 			},
 		);
 		this.season = seasonConfig(settings);
-		this.decorated = !!saverDecoration(this.season, new Date());
+		this.decorated = this.decorationKind();
 		this.panel = new Panel({
 			topic: entry.topic,
 			timers: adapterTimers(this.adapter),
 			getWeather: () => buildWeatherView(this.weather, id => host.values.get(id), new Date()),
-			getDecoration: () => saverDecoration(this.season, new Date()),
+			getDecoration: () => saverDecoration(this.season, new Date(), this.knowsTft(SNOW_TFT)),
 			fireworksAtNight: this.season.midnightAtNight,
 			onFireworksDone: () => {
 				this.fireworksDone = new Date().getFullYear();
@@ -455,7 +478,14 @@ export class PanelRuntime {
 			this.ruleStates.set(`${rule.id}:${rule.title}`, ruleMatches(rule, this.host.values.get(rule.id)));
 		}
 		await this.panel.setNight(this.nightNow(), false);
-		await this.panel.sendPage();
+		// after a start of the adapter (e.g. saved settings) nobody stands at the panel; a lost connection
+		// in between keeps the page
+		if (!this.started && Number(this.settings.saverTimeout ?? 0) > 0 && this.panel.currentPage !== 'saver') {
+			await this.panel.showSaver();
+		} else {
+			await this.panel.sendPage();
+		}
+		this.started = true;
 		this.restartIdleTimer();
 		await this.sendSeason(true);
 		this.checkFireworks();
@@ -548,6 +578,7 @@ export class PanelRuntime {
 		void this.sendSeason();
 		this.checkDecoration();
 		this.checkFireworks();
+		this.checkPause();
 		void this.panel.sendTime();
 		void this.runSchedules(new Date());
 		void this.showNotice();
@@ -570,15 +601,50 @@ export class PanelRuntime {
 		}
 	}
 
-	/** The decoration comes or goes with the date: draw the screensaver anew. */
+	private decorationKind(): string {
+		const decoration = saverDecoration(this.season, new Date(), this.knowsTft(SNOW_TFT));
+		return decoration ? `on ${decoration.scene.join()}` : '';
+	}
+
+	/** The decoration comes or goes with the date or new display software: draw the screensaver anew. */
 	private checkDecoration(): void {
-		const decorated = !!saverDecoration(this.season, new Date());
+		const decorated = this.decorationKind();
 		if (decorated !== this.decorated) {
 			this.decorated = decorated;
 			if (this.panel.currentPage === 'saver') {
 				void this.panel.sendPage();
 			}
 		}
+	}
+
+	/** Now and then the winter scene covers the screensaver for a few seconds. */
+	private checkPause(): void {
+		const now = Date.now();
+		if (
+			this.panel.currentPage !== 'saver' ||
+			this.panel.isNight ||
+			!hasPauses(this.season, new Date(now)) ||
+			!this.knowsTft(SNOW_TFT)
+		) {
+			this.pauseSince = 0;
+			return;
+		}
+		this.pauseSince ||= now;
+		// half a heartbeat of tolerance, so that a tick that comes early still counts
+		if (now - this.pauseSince < this.season.pauseEvery * 60_000 - TICK_MS / 2) {
+			return;
+		}
+		const duration = this.season.pauseSeconds * 1000;
+		this.pauseSince = now + duration;
+		if (this.pauseTimer) {
+			this.adapter.clearTimeout(this.pauseTimer);
+		}
+		this.pauseTimer =
+			this.adapter.setTimeout(() => {
+				this.pauseTimer = undefined;
+				void this.panel.endScene();
+			}, duration) ?? undefined;
+		void this.panel.showScene();
 	}
 
 	/** Starts and ends the fireworks. Between two heartbeats a timer hits midnight exactly. */
@@ -596,13 +662,18 @@ export class PanelRuntime {
 		const shown = this.panel.currentPage === 'fireworks';
 		if (shown && !due && now.getTime() >= this.fireworksPreview) {
 			void this.panel.endFireworks();
-		} else if (!shown && due && this.knowsFireworks()) {
+		} else if (!shown && due && this.knowsTft(FIREWORKS_TFT)) {
 			void this.panel.showFireworks(fireworksOf(now));
 		}
 	}
 
-	private knowsFireworks(): boolean {
-		return !!this.known.tft && !isOlder(this.known.tft, FIREWORKS_TFT);
+	/**
+	 * Is this display software or a newer one on the panel?
+	 *
+	 * @param version version that is needed
+	 */
+	private knowsTft(version: string): boolean {
+		return !!this.known.tft && !isOlder(this.known.tft, version);
 	}
 
 	/**
@@ -614,7 +685,7 @@ export class PanelRuntime {
 		if (this.known.online !== true) {
 			return t('Das Panel ist offline.');
 		}
-		if (!this.knowsFireworks()) {
+		if (!this.knowsTft(FIREWORKS_TFT)) {
 			return t('Braucht die Display-Software %s.', FIREWORKS_TFT);
 		}
 		this.fireworksPreview = Date.now() + FIREWORKS_PREVIEW_MS;
@@ -855,11 +926,16 @@ export class PanelRuntime {
 	private readonly pressed = new Set<string>();
 
 	/**
-	 * A button has no state of its own: its tile says "OK" for a moment.
+	 * A button has no state of its own: its tile says "OK" for a moment, its datapoint goes back to false.
 	 *
 	 * @param key key of the tile
+	 * @param tile tile settings
 	 */
-	private showPressed(key: string): void {
+	private buttonPressed(key: string, tile: RoomTileConfig): void {
+		const release = buttonRelease(tile);
+		if (release.length > 0) {
+			this.adapter.setTimeout(() => void this.write(release), RELEASE_MS);
+		}
 		const redraw = (): void => {
 			void this.panel.sendRoomPage();
 			void this.panel.sendOwnPage();
@@ -1019,11 +1095,7 @@ export class PanelRuntime {
 		if (kind === 'favorites') {
 			const page = this.pages.find(entry => entry.id === id);
 			const name = page?.music?.players?.[Number(index)]?.name || page?.name;
-			return buildFavorites(
-				this.theme,
-				name ?? '',
-				this.favoritesOf(key).map(entry => entry.name),
-			);
+			return buildFavorites(this.theme, name ?? '', this.favoritesOf(key));
 		}
 		const tile = this.tileOf(key);
 		return tile
@@ -1045,8 +1117,8 @@ export class PanelRuntime {
 		if (key.startsWith('favorites:')) {
 			const favorite = this.favoritesOf(key)[Number(tap.action.split(':')[1])];
 			if (favorite) {
-				await this.write(favorite.writes);
 				await this.panel.closeDetail();
+				await this.startFavorite(favorite.writes);
 			}
 			return;
 		}
@@ -1076,10 +1148,59 @@ export class PanelRuntime {
 	 *
 	 * @param key key of the detail page
 	 */
-	private favoritesOf(key: string): { name: string; writes: Write[] }[] {
+	private favoritesOf(key: string): { name: string; symbol: string; writes: FavoriteWrite[] }[] {
 		const [, id, player] = key.split(':');
 		const page = this.pages.find(entry => entry.id === id);
 		return musicFavorites(page?.music, Number(player), stateId => this.host.values.get(stateId) ?? null);
+	}
+
+	private async startFavorite(writes: FavoriteWrite[]): Promise<void> {
+		for (const write of writes) {
+			const instance = spotifyInstance(write.id);
+			if (instance === undefined || typeof write.value !== 'string') {
+				await this.write([write]);
+			} else {
+				await this.startSpotify(instance, write.id, write.value, !!write.shuffle);
+			}
+		}
+	}
+
+	/**
+	 * Starts a playlist. The message "play" also wakes an Echo that did not play for a while, the datapoint does not.
+	 *
+	 * @param instance instance of the spotify-premium adapter
+	 * @param id its datapoint playUri, for older versions without the message
+	 * @param value value of the favorite
+	 * @param shuffle play in random order
+	 */
+	private async startSpotify(instance: number, id: string, value: string, shuffle: boolean): Promise<void> {
+		const base = `spotify-premium.${instance}`;
+		const list = /spotify:playlist:([A-Za-z0-9]+)/.exec(value)?.[1];
+		let count = 0;
+		if (shuffle && list) {
+			const found = await this.adapter
+				.getForeignStatesAsync(`${base}.playlists.*-${list}.tracksTotal`)
+				.catch(() => ({}));
+			count = Number(Object.values(found ?? {})[0]?.val) || 0;
+		}
+		const play = spotifyPlay(value, shuffle, count, Math.random());
+		if (!play) {
+			await this.write([{ id, value }]);
+			return;
+		}
+		this.adapter.log.debug(`Panel "${this.entry.name}" -> ${base} play ${JSON.stringify(play)}`);
+		const answer = (await this.adapter
+			.sendToAsync(base, 'play', play, { timeout: SPOTIFY_ANSWER_MS })
+			.catch((error: unknown) => ({ error: String(error) }))) as { ok?: boolean; error?: string } | undefined;
+		if (!answer?.ok) {
+			this.adapter.log.warn(`Spotify did not start the favorite: ${answer?.error ?? 'no answer'}`);
+			await this.write([{ id, value }]);
+		}
+		// Spotify takes the order only once it plays
+		this.adapter.setTimeout(
+			() => void this.write([{ id: `${base}.player.shuffle`, value: shuffle ? 'on' : 'off' }]),
+			SHUFFLE_AFTER_MS,
+		);
 	}
 
 	private async write(writes: Write[]): Promise<void> {
@@ -1329,6 +1450,9 @@ export class PanelRuntime {
 		const newDriver = !!status.driver && status.driver !== this.known.driver;
 		this.ip = status.ip ?? this.ip;
 		this.known = { ...this.known, ...status };
+		if (status.tft) {
+			this.checkDecoration();
+		}
 		if (newDriver && this.seasonSent !== undefined) {
 			await this.sendSeason(true);
 		}
@@ -1650,7 +1774,7 @@ export class PanelRuntime {
 			}
 			writes = tile ? tileWrites(tile, action.part, stateId => values.get(stateId)) : [];
 			if (tile?.type === 'button' && tile.id) {
-				this.showPressed(`tile:p:${id}:${tile.slot}`);
+				this.buttonPressed(`tile:p:${id}:${tile.slot}`, tile);
 			}
 		}
 		for (const write of writes) {
@@ -1770,7 +1894,7 @@ export class PanelRuntime {
 			await this.adapter.setForeignStateAsync(write.id, write.value);
 		}
 		if (tile.type === 'button' && tile.id) {
-			this.showPressed(`tile:r:${roomIndex}:${slot}`);
+			this.buttonPressed(`tile:r:${roomIndex}:${slot}`, tile);
 		}
 	}
 
@@ -1886,6 +2010,7 @@ export class PanelRuntime {
 			this.weatherTimer,
 			this.noticeTimer,
 			this.confirmTimer,
+			this.pauseTimer,
 			...[...this.shutterMoves.values()].map(move => move.timer),
 		]) {
 			if (timer) {

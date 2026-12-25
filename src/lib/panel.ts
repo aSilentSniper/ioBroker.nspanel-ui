@@ -60,7 +60,7 @@ import {
 } from './shutterpage';
 import { trashHeaderMessage, trashMessages, trashTapAt, type TrashPage } from './trashpage';
 import { weatherMessages, type WeatherView } from './weather';
-import { fireworksMessage, type Fireworks, type SaverDecoration } from './season';
+import { fireworksMessage, SCENE_MESSAGE, type Fireworks, type SaverDecoration } from './season';
 import { TOUCH_DETAIL, TOUCH_TARGETS, touchResult, touchTestPage, type TouchPoint } from './touchtest';
 import { t } from './i18n';
 import { nodeTimers, type TimerHandle, type Timers } from './timers';
@@ -310,6 +310,8 @@ export class Panel {
 	private detailFrom: Snapshot | undefined;
 	/** year and text of the fireworks */
 	private fireworks: Fireworks | undefined;
+	/** the winter scene covers the screensaver */
+	private sceneShown = false;
 	/** taps of the touch measurement so far */
 	private touchTaps: TouchPoint[] = [];
 
@@ -1232,6 +1234,27 @@ export class Panel {
 		}
 	}
 
+	/**
+	 * Covers the screensaver with the winter scene, but not at night. The next page ends it.
+	 *
+	 * @returns false if the screensaver is not shown
+	 */
+	public async showScene(): Promise<boolean> {
+		if (this.page !== 'saver' || this.night) {
+			return false;
+		}
+		this.sceneShown = true;
+		await this.send([SCENE_MESSAGE, timeMessage(new Date())]);
+		return true;
+	}
+
+	/** Brings the screensaver back, unless another page already ended the scene. */
+	public async endScene(): Promise<void> {
+		if (this.sceneShown) {
+			await this.sendPage();
+		}
+	}
+
 	/** A touch ends the fireworks; at night without wake time the panel goes dark again. */
 	private async tapFireworks(): Promise<void> {
 		this.options.onFireworksDone?.();
@@ -1246,10 +1269,7 @@ export class Panel {
 	/** Redraws the weather (only while the screensaver is shown). */
 	public async sendWeather(): Promise<void> {
 		if (this.page === 'saver' && this.options.getWeather) {
-			await this.send([
-				...weatherMessages(this.options.getWeather()),
-				...(this.options.getDecoration?.()?.caps ?? []),
-			]);
+			await this.send(weatherMessages(this.options.getWeather()));
 		}
 	}
 
@@ -1257,6 +1277,7 @@ export class Panel {
 	public async sendPage(): Promise<void> {
 		this.lastPageSent = Date.now();
 		this.shown = undefined;
+		this.sceneShown = false;
 		if (this.page === 'saver') {
 			const decoration = this.options.getDecoration?.();
 			// the time must come after the page switch, the panel only draws it on the screensaver
@@ -1264,9 +1285,9 @@ export class Panel {
 				themeMessage(this.options.accent),
 				dimMessage(this.night ? (this.options.nightDim ?? 0) : (this.options.dimSaver ?? 8)),
 				pageMessage('saver', '', '', SAVER_PAGE_ID),
+				...(decoration?.scene ?? []),
 				timeMessage(new Date(), decoration?.line),
 				...(this.options.getWeather ? weatherMessages(this.options.getWeather()) : []),
-				...(decoration?.caps ?? []),
 			]);
 			return;
 		}

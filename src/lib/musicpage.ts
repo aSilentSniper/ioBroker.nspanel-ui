@@ -1,9 +1,11 @@
 /* eslint-disable jsdoc/require-jsdoc -- self-explanatory types */
 // Music page after the design, without the cover: title, progress, transport, players and volume.
-import { AREA, Canvas, type DrawnPage, type Theme } from './draw';
+import { ALIGN, AREA, Canvas, FONT, lettersFor, type DrawnPage, type Theme } from './draw';
 import type { MusicConfig, MusicFavorite, MusicPlayerConfig } from './pages';
 import { clean, BACK_TAP_WIDTH } from './protocol';
 import { buttonValue, type StateValue, type Write } from './roompage';
+import { moveSpotifyFavorite, readSpotifyValue, spotifyInstance, type SpotifyDevice } from './spotify';
+import { symbolGlyph } from './symbols';
 import { t } from './i18n';
 
 /** design coordinates inside the safe area x 20..460, y 64..304 */
@@ -17,7 +19,7 @@ const HEADER_BOTTOM = 60;
 const FAVORITES_LEFT = 324;
 /** two columns of four on the panel */
 export const MAX_FAVORITES = 8;
-const FAVORITE = { step: 60, height: 54, width: 216, gap: 8 } as const;
+const FAVORITE = { step: 60, height: 54, width: 216, gap: 8, symbol: 32, inset: 10 } as const;
 const BACK_WIDTH = BACK_TAP_WIDTH;
 const VOLUME_STEP = 5;
 /** chips in the bottom row: the players and ALLE */
@@ -57,6 +59,9 @@ export interface MusicPage {
 
 type Getter = (id: string) => StateValue;
 
+/** what a favorite writes; Spotify also gets the order */
+export type FavoriteWrite = Write & { shuffle?: boolean };
+
 function text(value: StateValue): string {
 	return value === null || value === undefined ? '' : String(value);
 }
@@ -84,7 +89,44 @@ function isPlaying(player: MusicPlayerConfig, get: Getter): boolean {
 	return player.playingValue === undefined ? value === true : String(value) === player.playingValue;
 }
 
-function viewOf(player: MusicPlayerConfig, get: Getter): MusicPlayerView {
+/** Spotify players that can play on this Echo, from its favorites */
+function spotifySources(player: MusicPlayerConfig): { source: MusicPlayerConfig; deviceId: string; device: string }[] {
+	if (!echoOf(player)) {
+		return [];
+	}
+	const found = new Map<string, { source: MusicPlayerConfig; deviceId: string; device: string }>();
+	for (const favorite of player.favorites ?? []) {
+		const instance = spotifyInstance(favorite.id);
+		const device = instance === undefined ? undefined : readSpotifyValue(favorite.value)?.device;
+		if (instance !== undefined && device) {
+			const deviceId = `spotify-premium.${instance}.player.device.id`;
+			found.set(`${instance}/${device}`, { source: spotifyPlayer(player.name, instance), deviceId, device });
+		}
+	}
+	return [...found.values()];
+}
+
+/**
+ * Where title and buttons come from. Alexa knows nothing about music that Spotify started on the Echo,
+ * so Spotify is asked as long as it plays there. The volume always is the one of the Echo.
+ *
+ * @param player the player
+ * @param get current value of a datapoint
+ */
+function sourceOf(player: MusicPlayerConfig, get: Getter): MusicPlayerConfig {
+	const title = player.titleId ? text(get(player.titleId)) : '';
+	if (title && isPlaying(player, get)) {
+		return player;
+	}
+	const active = spotifySources(player).find(
+		({ source, deviceId, device }) =>
+			get(deviceId) === device && (isPlaying(source, get) || (!title && text(get(source.titleId!)) !== '')),
+	);
+	return active ? { ...active.source, volumeId: player.volumeId, volumeSetId: player.volumeSetId } : player;
+}
+
+function viewOf(config: MusicPlayerConfig, get: Getter): MusicPlayerView {
+	const player = sourceOf(config, get);
 	const value = (id: string | undefined): StateValue => (id ? (get(id) ?? null) : null);
 	const scale = player.timeUnit === 'ms' ? 1000 : 1;
 	const position = number(value(player.positionId));
@@ -101,7 +143,8 @@ function viewOf(player: MusicPlayerConfig, get: Getter): MusicPlayerView {
 				? Math.min(100, Math.max(0, Math.round((position / duration) * 100)))
 				: 0,
 		position: clock(seconds(position)),
-		duration: clock(seconds(duration)),
+		// live streams report 0
+		duration: duration ? clock(seconds(duration)) : '',
 		volume: volume === undefined ? '--' : String(Math.round(volume)),
 	};
 }
@@ -112,7 +155,15 @@ function viewOf(player: MusicPlayerConfig, get: Getter): MusicPlayerView {
  * @param config settings of the page
  */
 export function musicIds(config: MusicConfig | undefined): string[] {
-	return (config?.players ?? []).flatMap(player =>
+	const players = (config?.players ?? []).flatMap(player => {
+		const spotify = spotifySources(player);
+		return [
+			player,
+			...spotify.map(({ source }) => ({ ...source, volumeId: undefined })),
+			...spotify.map(({ deviceId }): MusicPlayerConfig => ({ name: '', titleId: deviceId })),
+		];
+	});
+	const ids = players.flatMap(player =>
 		[
 			player.titleId,
 			player.artistId,
@@ -123,6 +174,7 @@ export function musicIds(config: MusicConfig | undefined): string[] {
 			player.volumeId,
 		].filter((id): id is string => !!id),
 	);
+	return [...new Set(ids)];
 }
 
 /**
@@ -142,7 +194,84 @@ export function buildMusicPage(title: string, config: MusicConfig | undefined, g
 }
 
 function usable(player: MusicPlayerConfig): MusicFavorite[] {
-	return (player.favorites ?? []).filter(entry => !!entry.id && !!entry.name).slice(0, MAX_FAVORITES);
+	return (player.favorites ?? []).filter(isUsableFavorite).slice(0, MAX_FAVORITES);
+}
+
+/**
+ * The panel shows only favorites with a name that start something.
+ *
+ * @param favorite the favorite
+ */
+export function isUsableFavorite(favorite: MusicFavorite): boolean {
+	const { id, name, value } = favorite;
+	if (!id || !name) {
+		return false;
+	}
+	const choice = spotifyInstance(id) === undefined ? undefined : readSpotifyValue(value);
+	return choice ? choice.uri !== '' : !!value || !needsText(id);
+}
+
+/** what the editor asks for: a playlist and a device, a station, a sentence, or anything else */
+export type FavoriteKind = 'spotify' | 'radio' | 'voice' | 'other';
+
+/**
+ * Kind of a favorite, from its datapoint.
+ *
+ * @param id datapoint of the favorite
+ */
+export function favoriteKind(id: string | undefined): FavoriteKind {
+	if (spotifyInstance(id) !== undefined) {
+		return 'spotify';
+	}
+	return isVoiceCommand(id) ? 'voice' : alexaService(id) === 'TuneIn' ? 'radio' : 'other';
+}
+
+const KIND_SYMBOLS: Record<FavoriteKind, string> = {
+	spotify: 'playlist-music',
+	radio: 'radio',
+	voice: 'speaker-wireless',
+	other: 'music',
+};
+
+/**
+ * Symbol of a favorite: the chosen one, otherwise the one of its kind.
+ *
+ * @param favorite the favorite
+ */
+export function favoriteSymbol(favorite: Pick<MusicFavorite, 'id' | 'symbol'>): string {
+	const own = favorite.symbol;
+	return own && symbolGlyph(own) ? own : KIND_SYMBOLS[favoriteKind(favorite.id)];
+}
+
+const VOICE = /^alexa2\.\d+\.Echo-Devices\.[^.]+\.Commands\.textCommand$/;
+
+/**
+ * Datapoint of an Echo that takes a sentence as if it was spoken.
+ *
+ * @param id datapoint
+ */
+export function isVoiceCommand(id: string | undefined): boolean {
+	return VOICE.test(id ?? '');
+}
+
+const SERVICE = /^alexa2\.\d+\.Echo-Devices\.[^.]+\.Music-Provider\.([^.]+)$/;
+
+/**
+ * Music service of an Echo behind a datapoint, e.g. "TuneIn" or "Spotify-Playlist". It searches for the text.
+ *
+ * @param id datapoint
+ */
+export function alexaService(id: string | undefined): string | undefined {
+	return SERVICE.exec(id ?? '')?.[1];
+}
+
+/**
+ * Here the usual "true" for an empty value makes no sense.
+ *
+ * @param id datapoint
+ */
+function needsText(id: string): boolean {
+	return isVoiceCommand(id) || alexaService(id) !== undefined || spotifyInstance(id) !== undefined;
 }
 
 /**
@@ -157,17 +286,22 @@ export function musicFavorites(
 	config: MusicConfig | undefined,
 	selected: number,
 	get: Getter,
-): { name: string; writes: Write[] }[] {
+): { name: string; symbol: string; writes: FavoriteWrite[] }[] {
 	const players = config?.players ?? [];
 	const targets = players[selected] ? [players[selected]] : players;
 	const lists = targets.map(usable);
-	return (lists.find(list => list.length > 0) ?? []).map(({ name }) => ({
+	return (lists.find(list => list.length > 0) ?? []).map(({ name, id, symbol }) => ({
 		name,
+		symbol: favoriteSymbol({ id, symbol }),
 		writes: lists.flatMap(list =>
 			list
 				.filter(entry => entry.name === name)
 				.slice(0, 1)
-				.map(entry => ({ id: entry.id!, value: buttonValue(entry.value, get(entry.id!)) })),
+				.map(entry => ({
+					id: entry.id!,
+					value: buttonValue(entry.value, get(entry.id!)),
+					...(spotifyInstance(entry.id) === undefined ? {} : { shuffle: !!entry.shuffle }),
+				})),
 		),
 	}));
 }
@@ -177,27 +311,44 @@ export function musicFavorites(
  *
  * @param theme colors of the panel
  * @param title name of the player or of the page
- * @param names names of the favorites
+ * @param favorites names and symbols of the favorites
  */
-export function buildFavorites(theme: Theme, title: string, names: string[]): DrawnPage {
+export function buildFavorites(theme: Theme, title: string, favorites: { name: string; symbol: string }[]): DrawnPage {
 	const canvas = new Canvas(theme);
-	if (names.length === 0) {
+	if (favorites.length === 0) {
 		canvas.text(AREA.left, 160, AREA.width, 30, t('Für diesen Player gibt es keine Favoriten.'), {
 			color: theme.muted,
 			bg: theme.bg,
 			align: 1,
 		});
 	}
-	names.forEach((name, i) => {
-		canvas.part();
-		canvas.button(
-			AREA.left + (i % 2) * (FAVORITE.width + FAVORITE.gap),
-			AREA.top + Math.floor(i / 2) * FAVORITE.step,
-			FAVORITE.width,
-			FAVORITE.height,
-			name,
-			`favorite:${i}`,
+	favorites.forEach(({ name, symbol }, i) => {
+		const { width, height, inset } = FAVORITE;
+		const x = AREA.left + (i % 2) * (width + FAVORITE.gap);
+		const y = AREA.top + Math.floor(i / 2) * FAVORITE.step;
+		const textX = x + inset + FAVORITE.symbol + FAVORITE.gap;
+		const textWidth = x + width - 4 - textX;
+		const bg = theme.tileAlt;
+		canvas.part().box(x, y, width, height, bg, 10);
+		canvas.text(
+			x + inset,
+			y + (height - FAVORITE.symbol) / 2,
+			FAVORITE.symbol,
+			FAVORITE.symbol,
+			symbolGlyph(symbol) ?? '',
+			{
+				font: FONT.mdi,
+				color: theme.accent,
+				bg,
+				align: ALIGN.center,
+			},
 		);
+		canvas.text(textX, y + 4, textWidth, height - 8, name, {
+			// a long name gets the smaller font before it is cut off
+			font: name.length > lettersFor(textWidth, FONT.num24) ? FONT.small : FONT.num24,
+			bg,
+		});
+		canvas.hit(x, y, width, height, `favorite:${i}`);
 	});
 	return canvas.build(title.toUpperCase());
 }
@@ -215,16 +366,36 @@ export function echoOf(player: MusicPlayerConfig): string | undefined {
 }
 
 /**
- * Favorites of another player for this one. Datapoints of an Echo are moved to the other Echo.
+ * The Echo of a player as Spotify knows it: both use the name from the Alexa app.
+ *
+ * @param devices devices of the spotify-premium adapter
+ * @param names full or short names of the Echo
+ */
+export function spotifyDevicesOf(devices: SpotifyDevice[], names: (string | undefined)[]): SpotifyDevice[] {
+	const fold = (name: string): string => shortDeviceName(name).trim().toLowerCase();
+	const wanted = names.filter((name): name is string => !!name).map(fold);
+	return devices.filter(device => wanted.includes(fold(device.name)));
+}
+
+/**
+ * Favorites of another player for this one. Datapoints of an Echo are moved to the other Echo, Spotify plays there.
  *
  * @param favorites favorites to take over
  * @param to player that gets them
+ * @param devices the Echo of the player at Spotify, see spotifyDevicesOf
  */
-export function copyFavorites(favorites: MusicFavorite[], to: MusicPlayerConfig): MusicFavorite[] {
+export function copyFavorites(
+	favorites: MusicFavorite[],
+	to: MusicPlayerConfig,
+	devices: SpotifyDevice[] = [],
+): MusicFavorite[] {
 	const echo = echoOf(to);
+	if (!echo) {
+		return favorites.map(entry => ({ ...entry }));
+	}
 	return favorites.map(entry => ({
-		...entry,
-		...(entry.id && echo ? { id: entry.id.replace(ECHO, `${echo}.`) } : {}),
+		...moveSpotifyFavorite(entry, devices),
+		...(entry.id ? { id: entry.id.replace(ECHO, `${echo}.`) } : {}),
 	}));
 }
 
@@ -374,7 +545,7 @@ export function musicWrites(
 ): { id: string; value: string | number | boolean }[] {
 	const players = config?.players ?? [];
 	const targets = players[selected] ? [players[selected]] : players;
-	return targets.flatMap(player => writesOf(player, command, get));
+	return targets.flatMap(player => writesOf(sourceOf(player, get), command, get));
 }
 
 /**

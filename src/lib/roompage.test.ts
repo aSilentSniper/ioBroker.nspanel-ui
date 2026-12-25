@@ -3,6 +3,7 @@ import { parseRooms } from './floorplan';
 import type { RoomConfig, RoomTileConfig as RoomConfigTile } from './floorplan';
 import {
 	buildRoomPage,
+	buttonRelease,
 	buildTile,
 	opensOf,
 	roomHasFunction,
@@ -185,6 +186,16 @@ describe('roomHasFunction', () => {
 		expect(tilesOf({ ...room, tiles: [{ type: 'light' }] })[0].ids).to.deep.equal(['raum.licht']);
 		expect(withoutTypeSettings('light').ids).to.deep.equal([]);
 		expect(withoutTypeSettings('value').ids).to.equal(undefined);
+	});
+
+	it('lets go of a button after true, not after other values and scenes', () => {
+		const release = (id: string, writeValue?: string): unknown => buttonRelease({ type: 'button', id, writeValue });
+		expect(release('a.saugen')).to.deep.equal([{ id: 'a.saugen', value: false }]);
+		expect(release('a.saugen', 'true')).to.deep.equal([{ id: 'a.saugen', value: false }]);
+		expect(release('a.saugen', 'false')).to.deep.equal([]);
+		expect(release('a.sender', 'Radio Bob')).to.deep.equal([]);
+		expect(release('scene.0.abend')).to.deep.equal([]);
+		expect(buttonRelease({ type: 'switch', id: 'a.b' })).to.deep.equal([]);
 	});
 
 	it('writes the same value with every tap on a button', () => {

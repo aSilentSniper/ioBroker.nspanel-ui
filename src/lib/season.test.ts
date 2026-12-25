@@ -5,6 +5,7 @@ import {
 	fireworksDue,
 	fireworksMessage,
 	fireworksOf,
+	hasPauses,
 	saverDecoration,
 	seasonAt,
 	seasonCommand,
@@ -39,7 +40,7 @@ describe('season', () => {
 		const fixed = seasonConfig({ seasonMode: 'fixed', seasonFixed: 'silvester' });
 		expect(seasonAt(fixed, day(7, 1))).to.equal('silvester');
 		// the texts belong to their days
-		expect(saverDecoration(fixed, day(7, 1, 1))?.line).to.equal(undefined);
+		expect(saverDecoration(fixed, day(7, 1, 1), true)?.line).to.equal(undefined);
 	});
 
 	it('survives broken settings', () => {
@@ -50,6 +51,9 @@ describe('season', () => {
 			skipped: [],
 			boot: true,
 			saver: true,
+			winter: 'pause',
+			pauseEvery: 5,
+			pauseSeconds: 20,
 			midnight: true,
 			midnightAtNight: false,
 		});
@@ -65,7 +69,7 @@ describe('season', () => {
 
 	it('counts down in every other minute', () => {
 		const line = (month: number, date: number, minute = 1): string | undefined =>
-			saverDecoration(AUTO, day(month, date, minute))?.line;
+			saverDecoration(AUTO, day(month, date, minute), true)?.line;
 		expect(line(12, 1)).to.equal('NOCH 23 MAL SCHLAFEN');
 		expect(line(12, 23)).to.equal('NOCH 1 MAL SCHLAFEN');
 		expect(line(12, 23, 2)).to.equal(undefined);
@@ -76,17 +80,23 @@ describe('season', () => {
 		expect(line(1, 3)).to.equal(undefined);
 	});
 
-	it('puts snow on all six tiles inside the visible area', () => {
-		const caps = saverDecoration(AUTO, day(12, 24))?.caps ?? [];
-		expect(caps).to.have.length(18);
-		for (const cap of caps) {
-			const [, , x, , w, h, , radius] = cap.split('~').map(Number);
-			expect(x).to.be.at.least(20);
-			expect(x + w).to.be.at.most(460);
-			expect(h).to.be.at.least(2 * radius);
-		}
-		expect(saverDecoration(seasonConfig({ seasonSaver: false }), day(12, 24))).to.equal(undefined);
-		expect(saverDecoration(AUTO, day(6, 1))).to.equal(undefined);
+	it('hangs up the lights when the display software can', () => {
+		expect(saverDecoration(AUTO, day(12, 24), true)?.scene).to.deep.equal(['snw~1']);
+		expect(saverDecoration(AUTO, day(12, 24), false)?.scene).to.deep.equal([]);
+		expect(saverDecoration(seasonConfig({ seasonSaver: false }), day(12, 24), true)).to.equal(undefined);
+		expect(saverDecoration(AUTO, day(6, 1), true)).to.equal(undefined);
+	});
+
+	it('has pauses only when chosen and only in the season', () => {
+		const pause = seasonConfig({ seasonWinter: 'pause', seasonPauseEvery: 1, seasonPauseSeconds: 300 });
+		expect([pause.pauseEvery, pause.pauseSeconds]).to.deep.equal([1, 300]);
+		expect(hasPauses(pause, day(12, 24))).to.equal(true);
+		expect(hasPauses(pause, day(6, 1))).to.equal(false);
+		expect(hasPauses({ ...pause, saver: false }, day(12, 24))).to.equal(false);
+		expect(hasPauses(seasonConfig({ seasonWinter: 'lights' }), day(12, 24))).to.equal(false);
+		// out of range: the default
+		const broken = seasonConfig({ seasonPauseEvery: 0, seasonPauseSeconds: 'x' });
+		expect([broken.pauseEvery, broken.pauseSeconds]).to.deep.equal([5, 20]);
 	});
 
 	it('has fireworks on January 1st from midnight until six', () => {

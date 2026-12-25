@@ -3,7 +3,7 @@
 // The boot animation is drawn by the display software; it learns the occasion from the driver, which keeps it.
 import { t } from './i18n';
 import type { Native } from './panelconfig';
-import { clean, DEFAULT_THEME, hexToRgb565 } from './protocol';
+import { clean } from './protocol';
 
 export const SEASON_IDS = ['winter', 'silvester'] as const;
 export type SeasonId = (typeof SEASON_IDS)[number];
@@ -31,6 +31,14 @@ export const SEASONS: Record<SeasonId, { readonly label: string; readonly when: 
 	},
 };
 
+/** winter on the screensaver: only the lights, or now and then also a scene that fills the screen */
+export const WINTER_MODES = ['lights', 'pause'] as const;
+export type WinterMode = (typeof WINTER_MODES)[number];
+
+/** how long the screensaver is shown between two pauses, and how long a pause lasts */
+export const PAUSE_MINUTES = { min: 1, max: 60, standard: 5 };
+export const PAUSE_SECONDS = { min: 5, max: 300, standard: 20 };
+
 export interface SeasonConfig {
 	/** off, by date, or always the chosen one */
 	mode: 'off' | 'auto' | 'fixed';
@@ -41,6 +49,12 @@ export interface SeasonConfig {
 	boot: boolean;
 	/** decorate the screensaver */
 	saver: boolean;
+	/** what the screensaver shows */
+	winter: WinterMode;
+	/** minutes from the end of a pause to the next one */
+	pauseEvery: number;
+	/** seconds a pause lasts */
+	pauseSeconds: number;
 	/** fireworks at New Year, from midnight until somebody taps, six o'clock at the latest */
 	midnight: boolean;
 	/** the fireworks also come while the night mode keeps the display off */
@@ -49,6 +63,11 @@ export interface SeasonConfig {
 
 function isSeason(value: unknown): value is SeasonId {
 	return SEASON_IDS.includes(value as SeasonId);
+}
+
+function within(value: unknown, range: { min: number; max: number; standard: number }): number {
+	const number = Math.round(Number(value));
+	return number >= range.min && number <= range.max ? number : range.standard;
 }
 
 /**
@@ -63,6 +82,9 @@ export function seasonConfig(native: Native): SeasonConfig {
 		skipped: Array.isArray(native.seasonSkipped) ? native.seasonSkipped.filter(isSeason) : [],
 		boot: native.seasonBoot !== false,
 		saver: native.seasonSaver !== false,
+		winter: WINTER_MODES.find(mode => mode === native.seasonWinter) ?? 'pause',
+		pauseEvery: within(native.seasonPauseEvery, PAUSE_MINUTES),
+		pauseSeconds: within(native.seasonPauseSeconds, PAUSE_SECONDS),
 		midnight: native.seasonMidnight !== false,
 		midnightAtNight: native.seasonMidnightAtNight === true,
 	};
@@ -135,32 +157,18 @@ function greeting(season: SeasonId, now: Date): string | undefined {
 	return day < 24 ? t('NOCH %s MAL SCHLAFEN', 24 - day) : t('FROHE WEIHNACHTEN');
 }
 
+/** lights, snowfall and winter scene on the screensaver need this display software, it draws them on its own */
+export const SNOW_TFT = '0.9.0';
+/** comes right after the page switch */
+const LIGHTS_MESSAGE = 'snw~1';
+/** the winter scene that fills the screen until the next page comes */
+export const SCENE_MESSAGE = 'snw~2';
+
 export interface SaverDecoration {
-	/** drawn on top of the weather, again after every weather message */
-	caps: string[];
+	/** switches the lights on, empty when the display software is too old for it */
+	scene: string[];
 	/** stands in place of the date right now */
 	line?: string;
-}
-
-const SNOW = hexToRgb565(DEFAULT_THEME.text);
-
-/**
- * Snow on the upper edge of a tile: a thin layer and two thicker spots.
- *
- * @param x left, in design coordinates
- * @param y top
- * @param w width of the tile
- * @param index shifts the spots, so neighbours look different
- */
-function snowCap(x: number, y: number, w: number, index: number): string[] {
-	const box = (left: number, width: number, height: number, radius: number): string =>
-		`dr~b~${left}~${y}~${width}~${height}~${SNOW}~${radius}`;
-	const odd = index % 2 === 1;
-	return [
-		box(x + 5, w - 10, 7, 3),
-		box(x + Math.round(w * (odd ? 0.12 : 0.2)), Math.round(w * 0.3), 10, 4),
-		box(x + Math.round(w * (odd ? 0.6 : 0.66)), Math.round(w * 0.2), 9, 4),
-	];
 }
 
 /**
@@ -168,15 +176,27 @@ function snowCap(x: number, y: number, w: number, index: number): string[] {
  *
  * @param config the settings
  * @param now current time; the text takes turns with the date every minute
+ * @param snow the display software knows the winter scene
  */
-export function saverDecoration(config: SeasonConfig, now: Date): SaverDecoration | undefined {
+export function saverDecoration(config: SeasonConfig, now: Date, snow: boolean): SaverDecoration | undefined {
 	const season = config.saver ? seasonAt(config, now) : undefined;
 	if (!season) {
 		return undefined;
 	}
-	const caps = [0, 1, 2, 3, 4].flatMap(i => snowCap(20 + i * 89, 203, 83, i));
-	caps.push(...snowCap(302, 14, 158, 6));
-	return { caps, line: now.getMinutes() % 2 === 1 ? greeting(season, now) : undefined };
+	return {
+		scene: snow ? [LIGHTS_MESSAGE] : [],
+		line: now.getMinutes() % 2 === 1 ? greeting(season, now) : undefined,
+	};
+}
+
+/**
+ * Does the winter scene fill the screen now and then?
+ *
+ * @param config the settings
+ * @param now current time
+ */
+export function hasPauses(config: SeasonConfig, now: Date): boolean {
+	return config.saver && config.winter === 'pause' && !!seasonAt(config, now);
 }
 
 /** the fireworks need this display software, it draws them on its own */
