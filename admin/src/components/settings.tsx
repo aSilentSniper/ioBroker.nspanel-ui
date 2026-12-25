@@ -1131,6 +1131,14 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 					on={nightDim > 0}
 					onChange={on => onChange('nightDim', on ? 1 : 0)}
 				/>
+				<Switch
+					label={t('Erster Tipp macht nur hell')}
+					help={t(
+						'Nachts macht der erste Tipp nur den Schoner hell, erst der zweite öffnet die Startseite. Bei „Antippen weckt für“ 0 bleibt das Panel dunkel.',
+					)}
+					on={native.nightLightFirst === true}
+					onChange={on => onChange('nightLightFirst', on)}
+				/>
 				<div className="ns-fields">
 					{text('nightFrom', t('Aus ab (Uhrzeit)'), t('z. B. 23:00'), 'time')}
 					{text('nightTo', t('An ab (Uhrzeit)'), t('z. B. 06:00'), 'time')}

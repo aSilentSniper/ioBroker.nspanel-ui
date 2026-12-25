@@ -57,6 +57,7 @@ function setup(
 		dimActive?: number;
 		nightWake?: number;
 		nightDim?: number;
+		nightLightFirst?: boolean;
 		accent?: string;
 		startPage?: string;
 		getPage?: (id: string) => PageView | undefined;
@@ -657,6 +658,36 @@ describe('Panel night', () => {
 		await panel.handleMqtt('tele/nspanel_dev/RESULT', result('xy~p3~10~10'));
 		expect(panel.currentPage).to.equal('plan');
 		expect(sent[0]).to.include('dim~80');
+	});
+
+	it('the first tap only lights up the screensaver when the settings say so', async () => {
+		const { panel, sent } = setup({ dimActive: 80, nightWake: 20, nightDim: 1, nightLightFirst: true });
+		const tap = (): Promise<void> => panel.handleMqtt('tele/nspanel_dev/RESULT', result('xy~p3~10~10'));
+		await panel.setNight(true);
+		sent.length = 0;
+		await tap();
+		expect(panel.currentPage).to.equal('saver');
+		expect(sent).to.deep.equal([['dim~80']]);
+		// a redraw keeps the light
+		await panel.sendPage();
+		expect(sent[1]).to.include('dim~80');
+		// the wake time is over: dark again, and the next tap is a first one
+		await panel.showSaver();
+		expect(sent[2]).to.deep.equal(['dim~1']);
+		await tap();
+		expect(panel.currentPage).to.equal('saver');
+		await tap();
+		expect(panel.currentPage).to.equal('plan');
+		// back in the dark it starts over
+		await panel.showSaver();
+		expect(sent[sent.length - 1]).to.include('dim~1');
+		await tap();
+		expect(panel.currentPage).to.equal('saver');
+		// by day one tap is enough
+		await panel.setNight(false);
+		expect(sent[sent.length - 1]).to.include('dim~8');
+		await tap();
+		expect(panel.currentPage).to.equal('plan');
 	});
 
 	it('stays dark without wake time', async () => {

@@ -1053,6 +1053,9 @@ export const EN: Record<string, string> = {
 	'An ab (Uhrzeit)': 'On from (time)',
 	'Antippen weckt für (Sekunden)': 'Tapping wakes it for (seconds)',
 	'Aus ab (Uhrzeit)': 'Off from (time)',
+	'Erster Tipp macht nur hell': 'First tap only turns on the light',
+	'Nachts macht der erste Tipp nur den Schoner hell, erst der zweite öffnet die Startseite. Bei „Antippen weckt für“ 0 bleibt das Panel dunkel.':
+		'At night the first tap only lights up the screensaver, the second one opens the start page. With "Tapping wakes it for" 0 the panel stays dark.',
 	'Beide Zeiten zählen ab der letzten Berührung. Der Rücksprung holt das Panel von einer Unterseite auf die Startseite, das Display bleibt an. Der Schoner zeigt Uhr und Wetter, danach geht es zur Startseite.':
 		'Both times count from the last touch. The return brings the panel from a sub page back to the start page, the display stays on. The screensaver shows clock and weather, after that it goes to the start page.',
 	'Beim Verlassen bleibt der alte Name.': 'The old name stays when you leave the field.',

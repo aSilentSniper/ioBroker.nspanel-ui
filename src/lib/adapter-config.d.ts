@@ -56,6 +56,8 @@ declare global {
 			nightWake: number;
 			/** backlight in percent at night, 0 = off */
 			nightDim: number;
+			/** at night the first tap only lights up the screensaver, the second one opens the start page */
+			nightLightFirst: boolean;
 			/** seasonal decoration: off, by date or always the chosen occasion */
 			seasonMode: 'off' | 'auto' | 'fixed';
 			seasonFixed: import('./season').SeasonId;

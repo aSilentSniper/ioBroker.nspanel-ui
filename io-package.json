@@ -175,6 +175,7 @@
     "nightTo": "06:00",
     "nightWake": 20,
     "nightDim": 0,
+    "nightLightFirst": false,
     "seasonMode": "auto",
     "seasonFixed": "winter",
     "seasonSkipped": [],

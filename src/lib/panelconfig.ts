@@ -32,6 +32,7 @@ export const PANEL_GROUPS = {
 			'nightTo',
 			'nightWake',
 			'nightDim',
+			'nightLightFirst',
 			'noticeRules',
 		],
 	},

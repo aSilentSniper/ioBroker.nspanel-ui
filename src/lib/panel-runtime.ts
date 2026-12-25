@@ -385,6 +385,7 @@ export class PanelRuntime {
 			dimSaver: settings.dimSaver ?? 8,
 			nightDim: Number(settings.nightDim ?? 0),
 			nightWake: Number(settings.nightWake ?? 20),
+			nightLightFirst: settings.nightLightFirst === true,
 			accent: normalizeAccent(settings.accent),
 			startPage: entry.startPage,
 			onActivity: () => {

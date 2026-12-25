@@ -200,6 +200,8 @@ export interface PanelOptions {
 	nightWake?: number;
 	/** backlight in percent at night, 0 = off */
 	nightDim?: number;
+	/** at night the first tap only lights up the screensaver, the second one opens the start page */
+	nightLightFirst?: boolean;
 	/** the user touched the panel (restarts the idle timer) */
 	onActivity?: () => void;
 	/** accent color like "#FF6B2C" */
@@ -403,6 +405,8 @@ export class Panel {
 	private returnTo: ReturnTo | undefined;
 	/** night: the backlight is off, a touch wakes the panel only for a while */
 	private night = false;
+	/** night: a first tap lit up the screensaver, the next one opens the start page */
+	private lit = false;
 	/** the detail page that is shown */
 	private detail = '';
 	/** where a detail page goes back to */
@@ -419,6 +423,26 @@ export class Panel {
 		this.options = options;
 		this.timers = options.timers ?? nodeTimers;
 		this.openStart();
+	}
+
+	/** A touch on the screensaver: opens the start page, at night on request only after a first tap for the light. */
+	private async leaveSaver(): Promise<void> {
+		if (this.night && this.options.nightLightFirst && !this.lit) {
+			this.lit = true;
+			// the picture stays the same, so the light alone is enough
+			await this.send([dimMessage(this.options.dimActive ?? 100)]);
+			return;
+		}
+		this.openStart();
+		await this.sendPage();
+	}
+
+	/** backlight of the screensaver */
+	private get saverDim(): number {
+		if (this.night) {
+			return this.lit ? (this.options.dimActive ?? 100) : (this.options.nightDim ?? 0);
+		}
+		return this.options.dimSaver ?? 8;
 	}
 
 	/** Goes to the start page; a start page that no longer exists falls back to the floor plan. */
@@ -484,6 +508,7 @@ export class Panel {
 			return;
 		}
 		this.night = on;
+		this.lit = false;
 		if (on && this.page === 'fireworks' && this.options.fireworksAtNight) {
 			return;
 		}
@@ -575,8 +600,7 @@ export class Panel {
 				if (this.page === 'fireworks') {
 					await this.tapFireworks();
 				} else if (this.page === 'saver' && !this.sleeping) {
-					this.openStart();
-					await this.sendPage();
+					await this.leaveSaver();
 				}
 				break;
 			case 'xy': {
@@ -1349,8 +1373,7 @@ export class Panel {
 			await this.tapFireworks();
 		} else if (this.page === 'saver') {
 			// any touch ends the screensaver (the same full-screen hotspot sends it)
-			this.openStart();
-			await this.sendPage();
+			await this.leaveSaver();
 		} else if (this.page === 'pin' && event.page === ROOM_PAGE_ID) {
 			await this.handlePinTap(event.x + PLAN_LEFT, event.y + PLAN_TOP);
 		} else if (this.page === 'detail' && event.page === ROOM_PAGE_ID) {
@@ -1414,6 +1437,12 @@ export class Panel {
 
 	/** Switches to the screensaver (idle timer ran out). */
 	public async showSaver(): Promise<void> {
+		if (this.page === 'saver' && this.lit) {
+			// nobody tapped a second time: dark again
+			this.lit = false;
+			await this.send([dimMessage(this.saverDim)]);
+			return;
+		}
 		// the fireworks stay until somebody taps
 		if (this.page === 'saver' || this.page === 'fireworks') {
 			return;
@@ -1494,12 +1523,15 @@ export class Panel {
 		// set before sending: a value that comes in meanwhile only sends what changed, not the whole page again
 		this.shown = undefined;
 		this.sceneShown = false;
+		if (this.page !== 'saver') {
+			this.lit = false;
+		}
 		if (this.page === 'saver') {
 			const decoration = this.options.getDecoration?.();
 			// the time must come after the page switch, the panel only draws it on the screensaver
 			await this.send([
 				themeMessage(this.options.accent),
-				dimMessage(this.night ? (this.options.nightDim ?? 0) : (this.options.dimSaver ?? 8)),
+				dimMessage(this.saverDim),
 				pageMessage('saver', '', '', SAVER_PAGE_ID),
 				...(decoration?.scene ?? []),
 				timeMessage(new Date(), decoration?.line),
