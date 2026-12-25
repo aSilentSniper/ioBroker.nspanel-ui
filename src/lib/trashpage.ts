@@ -4,7 +4,7 @@
 // the next dates as rows on the right; without a card the rows use the full width.
 import type { Rect } from './floorplan';
 import type { TrashConfig } from './pages';
-import { fit, FONT, textWidth, type Font } from './draw';
+import { fit, FONT, headerTitle, textWidth, type Font } from './draw';
 import { BACK_TAP_WIDTH, clean, hexToRgb565 } from './protocol';
 import type { StateValue, Write } from './roompage';
 import { t } from './i18n';
@@ -278,7 +278,7 @@ export function trashDoneWrites(config: TrashConfig | undefined, page: TrashPage
  * @param page what is shown
  */
 export function trashHeaderMessage(page: TrashPage): string {
-	return `rm~hdr~${clean(page.title)}~${clean(page.date)}`;
+	return `rm~hdr~${clean(headerTitle(page.title))}~${clean(page.date)}`;
 }
 
 /** the name of a row as it fits beside "when": as wide as possible, smaller font before it gets shortened */

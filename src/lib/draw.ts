@@ -1,6 +1,7 @@
 /* eslint-disable jsdoc/require-jsdoc -- self-explanatory types */
 // Pages the adapter draws itself: the panel only knows a few shapes (dr~...), so new pages need no new display software.
 import type { Rect } from './floorplan';
+import { FONT_WIDTHS } from './font-widths';
 import { clean, DEFAULT_THEME, hexToRgb565, onAccentColor, plainText, BACK_TAP_WIDTH } from './protocol';
 
 export type StateValue = string | number | boolean | null;
@@ -14,7 +15,7 @@ export interface Write {
 export const FONT = { small: 5, text: 4, body: 0, num24: 6, num32: 1, num48: 3, num96: 2, symbol: 7, mdi: 8 } as const;
 export type Font = (typeof FONT)[keyof typeof FONT];
 
-/** average width of a letter, to shorten text that would be cut off */
+/** average width of a letter, for the length hints and for letters a font does not have */
 const LETTER_WIDTH: Record<number, number> = { 0: 12, 1: 13, 2: 38, 3: 20, 4: 11, 5: 9, 6: 10, 7: 32, 8: 32 };
 
 export const ALIGN = { left: 0, center: 1, right: 2 } as const;
@@ -23,10 +24,12 @@ export const ALIGN = { left: 0, center: 1, right: 2 } as const;
 export const AREA = { left: 20, top: 64, width: 440, bottom: 304 } as const;
 /** smallest area a finger hits reliably, in pixels */
 export const MIN_TARGET = 44;
+/** room of the title in the header (HMI: x 64, 256 wide) */
+export const HEADER_TITLE = { left: 74, end: 330 } as const;
 const HEADER_BOTTOM = 60;
 const BACK_WIDTH = BACK_TAP_WIDTH;
 
-const ALARM_RED = '#D92D20';
+export const ALARM_RED = '#D92D20';
 
 export interface Theme {
 	bg: number;
@@ -111,18 +114,40 @@ export function lettersFor(width: number, font: Font): number {
 export function fit(text: string, width: number, font: Font): string {
 	// measure what the panel gets: "…" becomes "..." only later, in sendPayload
 	const plain = plainText(text);
-	const letters = lettersFor(width, font);
-	return plain.length <= letters ? plain : `${plain.slice(0, Math.max(1, letters - 1)).trimEnd()}.`;
+	if (textWidth(plain, font) <= width) {
+		return plain;
+	}
+	let end = plain.length - 1;
+	while (end > 1 && textWidth(`${plain.slice(0, end).trimEnd()}.`, font) > width) {
+		end--;
+	}
+	return `${plain.slice(0, Math.max(1, end)).trimEnd()}.`;
 }
 
 /**
- * Estimated width of a text, from the average letter width of the font.
+ * The biggest font a text fits in without being shortened.
+ *
+ * @param text the text
+ * @param width room in pixels
+ * @param fonts fonts from big to small
+ * @returns the font, the last one if the text is too long for all
+ */
+export function fontFor(text: string, width: number, fonts: readonly Font[]): Font {
+	return fonts.find(font => textWidth(text, font) <= width) ?? fonts[fonts.length - 1];
+}
+
+/**
+ * Width of a text on the panel, from the letter widths of its fonts.
  *
  * @param text the text
  * @param font font number
  */
 export function textWidth(text: string, font: Font): number {
-	return plainText(text).length * LETTER_WIDTH[font];
+	const widths = FONT_WIDTHS[font];
+	return [...plainText(text)].reduce(
+		(sum, letter) => sum + (widths?.[letter.charCodeAt(0) - 32] || LETTER_WIDTH[font]),
+		0,
+	);
 }
 
 /**
@@ -140,6 +165,27 @@ export function wrap(text: string, letters: number, lines: number): string[] {
 			result[result.length - 1] = `${last} ${word}`;
 		} else {
 			result.push(word.slice(0, letters));
+		}
+	}
+	return result.slice(0, lines);
+}
+
+/**
+ * Breaks a text into lines by its real width, like the panel does.
+ *
+ * @param text the text
+ * @param width room in pixels
+ * @param font font of the panel
+ * @param lines most lines
+ */
+export function wrapWidth(text: string, width: number, font: Font, lines: number): string[] {
+	const result: string[] = [];
+	for (const word of text.split(' ')) {
+		const last = result[result.length - 1];
+		if (last !== undefined && textWidth(`${last} ${word}`, font) <= width) {
+			result[result.length - 1] = `${last} ${word}`;
+		} else {
+			result.push(word);
 		}
 	}
 	return result.slice(0, lines);
@@ -300,12 +346,22 @@ export class Canvas {
 }
 
 /**
+ * Title in the header, shortened to its room before the chip.
+ *
+ * @param title the title
+ * @param end left edge of what follows it
+ */
+export function headerTitle(title: string, end: number = HEADER_TITLE.end): string {
+	return fit(title, end - HEADER_TITLE.left, FONT.num32);
+}
+
+/**
  * Header of a drawn page, it clears the screen.
  *
  * @param page the page
  */
 export function drawnHeaderMessage(page: DrawnPage): string {
-	return `rm~hdr~${clean(page.title)}~${clean(page.chip)}`;
+	return `rm~hdr~${clean(headerTitle(page.title))}~${clean(page.chip)}`;
 }
 
 /**

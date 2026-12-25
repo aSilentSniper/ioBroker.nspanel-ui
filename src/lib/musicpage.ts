@@ -1,6 +1,6 @@
 /* eslint-disable jsdoc/require-jsdoc -- self-explanatory types */
 // Music page after the design, without the cover: title, progress, transport, players and volume.
-import { ALIGN, AREA, Canvas, FONT, lettersFor, type DrawnPage, type Theme } from './draw';
+import { ALIGN, AREA, Canvas, FONT, fontFor, headerTitle, type DrawnPage, type Theme } from './draw';
 import type { MusicConfig, MusicFavorite, MusicPlayerConfig } from './pages';
 import { clean, BACK_TAP_WIDTH } from './protocol';
 import { buttonValue, type StateValue, type Write } from './roompage';
@@ -27,9 +27,7 @@ export const MAX_MUSIC_CHIPS = 4;
 /** letters of a player name on its chip, the rest is cut off */
 export const CHIP_LETTERS = 8;
 /** fonts of the panel for the title: long ones get the smaller one to stay readable */
-const FONT_TITLE_LARGE = 3;
-const FONT_TITLE_SMALL = 1;
-const TITLE_LARGE_LETTERS = 22;
+const TITLE_FONTS = [FONT.num48, FONT.num32] as const;
 
 export type MusicCommand = 'toggle' | 'next' | 'prev' | 'louder' | 'quieter';
 export type MusicTap =
@@ -345,7 +343,7 @@ export function buildFavorites(theme: Theme, title: string, favorites: { name: s
 		);
 		canvas.text(textX, y + 4, textWidth, height - 8, name, {
 			// a long name gets the smaller font before it is cut off
-			font: name.length > lettersFor(textWidth, FONT.num24) ? FONT.small : FONT.num24,
+			font: fontFor(name, textWidth, [FONT.num24, FONT.small]),
 			bg,
 		});
 		canvas.hit(x, y, width, height, `favorite:${i}`);
@@ -431,7 +429,7 @@ export function musicStatus(config: MusicConfig | undefined, get: Getter): { sta
  * @param page content of the page
  */
 export function musicHeaderMessage(page: MusicPage): string {
-	return `rm~hdr~${clean(page.title)}~${page.favorites ? t('FAVORITEN') : ''}`;
+	return `rm~hdr~${clean(headerTitle(page.title))}~${page.favorites ? t('FAVORITEN') : ''}`;
 }
 
 /**
@@ -448,7 +446,7 @@ export function musicMessages(page: MusicPage, selected: number): string[] {
 		.join('|');
 	const title = clean(player?.title ?? t('Keine Wiedergabe'));
 	return [
-		`mu~t~${title}~${clean(player?.sub ?? '')}~${title.length > TITLE_LARGE_LETTERS ? FONT_TITLE_SMALL : FONT_TITLE_LARGE}`,
+		`mu~t~${title}~${clean(player?.sub ?? '')}~${fontFor(title, AREA.width, TITLE_FONTS)}`,
 		`mu~p~${player?.percent ?? 0}~${player?.position ?? ''}~${player?.duration ?? ''}`,
 		`mu~b~${player?.playing ? 1 : 0}`,
 		`mu~s~${chips}~${selected}~${player?.volume ?? '--'}`,

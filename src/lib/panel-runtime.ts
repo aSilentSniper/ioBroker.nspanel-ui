@@ -33,12 +33,12 @@ import {
 } from './floorplan';
 import { isNight } from './night';
 import { NOTICE_DETAIL, Panel, type MenuEntry, type PageAction, type PageView } from './panel';
-import { iconOf, PAGE_ICONS, parsePages, readSecrets, type AlarmMode, type PageConfig } from './pages';
+import { parsePages, readSecrets, type AlarmMode, type PageConfig } from './pages';
 import { panelPath, type Native, type PanelEntry } from './panelconfig';
 import { isOlder, normalizeAccent } from './protocol';
-import { alarmIds, alarmNeedsPin, alarmStatus, alarmWrites, buildAlarmPage } from './alarmpage';
-import { buildChartPage, CHART_RANGES, chartStatus, historyPoints, parseChartJson, type ChartPoint } from './chartpage';
-import { buildClimatePage, climateIds, climateStatus, climateWrites } from './climatepage';
+import { alarmIds, alarmNeedsPin, alarmWrites, buildAlarmPage } from './alarmpage';
+import { buildChartPage, CHART_RANGES, historyPoints, parseChartJson, type ChartPoint } from './chartpage';
+import { buildClimatePage, climateIds, climateWrites } from './climatepage';
 import { buildDetail, detailKind, detailWrites, tapOpensDetail, timerClock } from './detailpage';
 import { themeOf, type DrawnPage, type DrawnTap, type Write } from './draw';
 import {
@@ -57,7 +57,6 @@ import {
 	parseScheduleChanges,
 	scheduleChange,
 	scheduleItems,
-	scheduleStatus,
 	type ScheduleChanges,
 } from './schedulepage';
 import {
@@ -74,16 +73,8 @@ import {
 	type SeasonConfig,
 } from './season';
 import { updateTopics } from './updates';
-import { buildDeparturesPage, departuresId, departuresStatus } from './departurepage';
-import {
-	buildEnergyPage,
-	buildWallboxPage,
-	energyIds,
-	energyStatus,
-	wallboxIds,
-	wallboxStatus,
-	wallboxToggle,
-} from './powerpage';
+import { buildDeparturesPage, departuresId } from './departurepage';
+import { buildEnergyPage, buildWallboxPage, energyIds, wallboxIds, wallboxToggle } from './powerpage';
 import {
 	buildRoomPage,
 	buildTilesPage,
@@ -95,22 +86,17 @@ import {
 	tilesOf,
 	buttonRelease,
 	tileWrites,
+	timerIdleText,
+	TIMER_DEFAULT_MINUTES,
+	type PageInfoOf,
 	type TilePart,
 } from './roompage';
-import {
-	buildFavorites,
-	buildMusicPage,
-	type FavoriteWrite,
-	musicFavorites,
-	musicIds,
-	musicStatus,
-	musicWrites,
-} from './musicpage';
+import { buildFavorites, buildMusicPage, type FavoriteWrite, musicFavorites, musicIds, musicWrites } from './musicpage';
 import { spotifyInstance, spotifyPlay } from './spotify';
 import { isPin, pageNeedsPin } from './pinpage';
-import { serviceStatus, type ServiceAction, type ServicePage } from './servicepage';
-import { buildNetworkPage, networkIds, networkStatus } from './networkpage';
-import { buildScreenPage, linkScreenTiles, screenIds, screenStatus, screenWrites } from './screenpage';
+import type { ServiceAction, ServicePage } from './servicepage';
+import { buildNetworkPage, networkIds } from './networkpage';
+import { buildScreenPage, linkScreenTiles, screenIds, screenWrites } from './screenpage';
 import {
 	buildShuttersPage,
 	DIRECTION,
@@ -118,12 +104,21 @@ import {
 	MOVING_MS,
 	openPercent,
 	shutterIds,
-	shuttersStatus,
 	shutterWrites,
 	type Direction,
 } from './shutterpage';
-import { buildTrashPage, trashDoneWrites, trashIds, trashJsonId, trashStatus } from './trashpage';
+import {
+	buildRobotPage,
+	isValetudo,
+	newRobotMemory,
+	robotIds,
+	robotSeen,
+	robotTap,
+	type RobotMemory,
+} from './robotpage';
+import { buildTrashPage, trashDoneWrites, trashIds, trashJsonId } from './trashpage';
 import { buildWeatherView, resolveWeather, weatherStateIds, type WeatherConfig } from './weather';
+import { pageStatus, pageTileInfo, type PageData, type PageStatus } from './pagestatus';
 import { t } from './i18n';
 import { adapterTimers } from './timers';
 
@@ -151,7 +146,6 @@ const CHART_ANSWER_MS = 10_000;
 const ALARM_BEEPS = 5;
 const TIMER_BEEPS = 3;
 const TIMER_TICK_MS = 1000;
-const TIMER_DEFAULT_MINUTES = 10;
 /** states below panels.<id>.info */
 const STATUS_STATES: {
 	key: keyof PanelStatus;
@@ -296,6 +290,8 @@ export class PanelRuntime {
 	private readonly zones = new Map<string, number>();
 	private readonly ranges = new Map<string, number>();
 	private readonly listPages = new Map<string, number>();
+	/** chosen and running rooms of the robot pages */
+	private readonly robots = new Map<string, RobotMemory>();
 	private readonly charts = new Map<string, { at: number; points: ChartPoint[] }>();
 	private readonly chartsLoading = new Set<string>();
 	/** changes of the switching times made on the panel */
@@ -382,6 +378,7 @@ export class PanelRuntime {
 			accent: normalizeAccent(settings.accent),
 			startPage: entry.startPage,
 			onActivity: () => {
+				this.forgetRobots();
 				this.restartIdleTimer();
 				this.restartHomeTimer();
 			},
@@ -396,6 +393,7 @@ export class PanelRuntime {
 							this.rooms[index],
 							id => host.values.get(id),
 							tile => this.tileText(`tile:r:${index}:${tile.slot}`, tile),
+							this.pageInfo,
 						)
 					: undefined,
 			getMenu: () => this.menuEntries(),
@@ -407,6 +405,7 @@ export class PanelRuntime {
 			onDetailTap: (key, tap) => void this.detailTap(key, tap),
 			onRoomTap: index => void this.toggle(this.rooms[index]?.stateId, this.rooms[index]?.name),
 			floors: settings.floors ?? [],
+			floorPages: settings.floorPages,
 			planTitle: settings.planTitle || 'HAUS',
 			log: this.adapter.log,
 		});
@@ -429,6 +428,17 @@ export class PanelRuntime {
 			...this.pages.flatMap(page => this.pageIds(page)),
 			...this.rules.map(rule => rule.id),
 		];
+	}
+
+	/**
+	 * May this datapoint be missing? Not every robot can do everything.
+	 *
+	 * @param id datapoint
+	 */
+	public isOptional(id: string): boolean {
+		return this.pages.some(
+			page => page.type === 'robot' && isValetudo(page.robot) && robotIds(page.robot).includes(id),
+		);
 	}
 
 	private get rules(): ReturnType<typeof parseRules> {
@@ -582,6 +592,7 @@ export class PanelRuntime {
 		void this.panel.sendTime();
 		void this.runSchedules(new Date());
 		void this.showNotice();
+		this.forgetRobots();
 		this.checkPages();
 		// the minutes of the departures run on
 		void this.panel.sendOwnPage();
@@ -966,7 +977,7 @@ export class PanelRuntime {
 	 */
 	private timerText(key: string, minutes: number | undefined): string {
 		const timer = this.timers.get(key);
-		return timer ? timerClock(timer.left) : `${minutes ?? TIMER_DEFAULT_MINUTES} MIN`;
+		return timer ? timerClock(timer.left) : timerIdleText(minutes);
 	}
 
 	private timerOf(key: string, minutes: number | undefined): { left: number; running: boolean; ends: number } {
@@ -1219,7 +1230,7 @@ export class PanelRuntime {
 		const tile = this.tileOf(key);
 		if (tile && detailKind(tile)) {
 			await this.panel.showDetail(key);
-		} else if (tile?.type === 'heating' && tile.pageId) {
+		} else if ((tile?.type === 'heating' || tile?.type === 'page') && tile.pageId) {
 			await this.panel.showPage(tile.pageId);
 		}
 	}
@@ -1345,6 +1356,44 @@ export class PanelRuntime {
 			await this.panel.sendPage();
 		} else if (page.type === 'schedule') {
 			await this.scheduleAction(page, action);
+		} else if (page.type === 'robot') {
+			await this.robotAction(page, action);
+		}
+	}
+
+	private robotMemory(id: string): RobotMemory {
+		let memory = this.robots.get(id);
+		if (!memory) {
+			memory = newRobotMemory();
+			this.robots.set(id, memory);
+		}
+		return memory;
+	}
+
+	private async robotAction(page: PageConfig, action: string): Promise<void> {
+		const memory = this.robotMemory(page.id);
+		const { writes, release } = robotTap(page.robot, memory, action, id => this.host.values.get(id));
+		if (memory.done) {
+			this.adapter.setTimeout(() => {
+				memory.done = undefined;
+				void this.panel.sendOwnPage();
+			}, PRESSED_MS);
+		}
+		await this.panel.sendOwnPage();
+		await this.write(writes);
+		if (release.length > 0) {
+			this.adapter.setTimeout(() => void this.write(release), RELEASE_MS);
+		}
+	}
+
+	/** A robot page that was left starts with its rooms again, nothing is chosen. */
+	private forgetRobots(): void {
+		for (const [id, memory] of this.robots) {
+			if (this.panel.shownPage !== id) {
+				memory.care = false;
+				memory.selected = [];
+				memory.page = 0;
+			}
 		}
 	}
 
@@ -1590,6 +1639,9 @@ export class PanelRuntime {
 		if (page.type === 'alarm') {
 			return alarmIds(page.alarm);
 		}
+		if (page.type === 'robot') {
+			return robotIds(page.robot);
+		}
 		if (page.type === 'chart') {
 			return page.chart?.jsonId ? [page.chart.jsonId] : [];
 		}
@@ -1633,6 +1685,12 @@ export class PanelRuntime {
 		}
 		if (page.type === 'alarm') {
 			return { kind: 'drawn', page: buildAlarmPage(theme, page.name, page.alarm, get) };
+		}
+		if (page.type === 'robot') {
+			return {
+				kind: 'drawn',
+				page: buildRobotPage(theme, page.name, page.robot, get, this.robotMemory(id)),
+			};
 		}
 		if (page.type === 'chart') {
 			const range = this.ranges.get(id) ?? 0;
@@ -1685,8 +1743,13 @@ export class PanelRuntime {
 			? { kind: 'trash', page: buildTrashPage(page.trash, get(trashJsonId(page.trash)), new Date()) }
 			: {
 					kind: 'tiles',
-					page: buildTilesPage(page.name, '', page.tiles ?? [], get, tile =>
-						this.tileText(`tile:p:${id}:${tile.slot}`, tile),
+					page: buildTilesPage(
+						page.name,
+						'',
+						page.tiles ?? [],
+						get,
+						tile => this.tileText(`tile:p:${id}:${tile.slot}`, tile),
+						this.pageInfo,
 					),
 				};
 	}
@@ -1694,7 +1757,7 @@ export class PanelRuntime {
 	private menuEntries(): MenuEntry[] {
 		return this.pages
 			.filter(page => page.menu !== false)
-			.map(page => ({ id: page.id, name: page.name, symbol: page.symbol, ...this.pageStatus(page) }));
+			.map(page => ({ id: page.id, page: this.pageInfo(page.id) }));
 	}
 
 	/**
@@ -1725,6 +1788,8 @@ export class PanelRuntime {
 		}
 		if (changed) {
 			void this.panel.sendRooms();
+			// page tiles on a room page show the status, too
+			void this.panel.sendRoomPage();
 			void this.panel.sendOwnPage();
 		}
 	}
@@ -1788,55 +1853,23 @@ export class PanelRuntime {
 	 *
 	 * @param page page settings
 	 */
-	private pageStatus(page: PageConfig): { icon: number; status: string; attention: boolean } {
-		const icon = PAGE_ICONS.indexOf(iconOf(page));
-		const values = this.host.values;
-		if (page.type === 'climate') {
-			return { icon, ...climateStatus(page.climate, stateId => values.get(stateId)) };
-		}
-		if (page.type === 'alarm') {
-			return { icon, ...alarmStatus(page.alarm, stateId => values.get(stateId)) };
-		}
-		if (page.type === 'chart') {
-			return { icon, ...chartStatus(page.chart, this.chartPoints(page)) };
-		}
-		if (page.type === 'schedule') {
-			const items = scheduleItems(page.id, page.schedule, this.scheduleChanges);
-			return { icon, ...scheduleStatus(items, new Date()) };
-		}
-		if (page.type === 'trash') {
-			return { icon, ...trashStatus(page.trash, values.get(trashJsonId(page.trash)), new Date()) };
-		}
-		if (page.type === 'energy') {
-			return { icon, ...energyStatus(page.energy, stateId => values.get(stateId)) };
-		}
-		if (page.type === 'wallbox') {
-			return { icon, ...wallboxStatus(page.wallbox, stateId => values.get(stateId)) };
-		}
-		if (page.type === 'service') {
-			return { icon, ...serviceStatus() };
-		}
-		if (page.type === 'music') {
-			return { icon, ...musicStatus(page.music, stateId => values.get(stateId) ?? null) };
-		}
-		if (page.type === 'network') {
-			return { icon, ...networkStatus(page.network, stateId => values.get(stateId) ?? null) };
-		}
-		if (page.type === 'screen') {
-			return { icon, ...screenStatus(page.screen, stateId => values.get(stateId) ?? null) };
-		}
-		if (page.type === 'shutters') {
-			return { icon, ...shuttersStatus(page.shutters, stateId => values.get(stateId) ?? null) };
-		}
-		if (page.type === 'departures') {
-			return {
-				icon,
-				...departuresStatus(page.departures, values.get(departuresId(page.departures)), new Date()),
-			};
-		}
-		const count = (page.tiles ?? []).length;
-		return { icon, status: count === 1 ? t('1 Kachel') : t('%s Kacheln', count), attention: false };
+	private pageStatus(page: PageConfig): PageStatus {
+		return pageStatus(page, id => this.host.values.get(id), new Date(), this.pageData);
 	}
+
+	/** data of the pages that is in no datapoint */
+	private readonly pageData: PageData = {
+		points: page => this.chartPoints(page),
+		schedule: page => scheduleItems(page.id, page.schedule, this.scheduleChanges),
+	};
+
+	private readonly pageInfo: PageInfoOf = id =>
+		pageTileInfo(
+			this.pages.find(page => page.id === id),
+			stateId => this.host.values.get(stateId),
+			new Date(),
+			this.pageData,
+		);
 
 	private roomViewOf(room: RoomConfig): RoomView {
 		const opens = opensOf(room);
@@ -1905,6 +1938,11 @@ export class PanelRuntime {
 	 * @param part touched part of the tile
 	 */
 	private openedByTile(tile: RoomTileConfig, part: TilePart): boolean {
+		if (tile.type === 'page') {
+			// a page that is gone: nothing happens
+			void this.panel.showPage(tile.pageId ?? '');
+			return true;
+		}
 		if ((tile.type !== 'screen' && tile.type !== 'music') || !tile.pageId || part !== 'body') {
 			return false;
 		}
@@ -1935,6 +1973,9 @@ export class PanelRuntime {
 	 */
 	public stateChanged(id: string): void {
 		this.watchShutter(id);
+		for (const page of this.pages.filter(entry => entry.type === 'robot' && robotIds(entry.robot).includes(id))) {
+			robotSeen(page.robot, this.robotMemory(page.id), stateId => this.host.values.get(stateId), id);
+		}
 		this.checkRules(id);
 		void this.panel.sendDetail();
 		if (weatherStateIds(this.weather).includes(id)) {

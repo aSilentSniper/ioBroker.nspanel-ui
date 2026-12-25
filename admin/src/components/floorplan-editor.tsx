@@ -1,7 +1,10 @@
 import { t } from '../../../src/lib/i18n';
 import React, { useEffect, useRef, useState } from 'react';
-import type { AdminConnection as Connection } from '@iobroker/adapter-react-v5';
-import { DEFAULT_THEME, INK_ON_COLOR } from '../../../src/lib/protocol';
+import { ALIGN, FONT } from '../../../src/lib/draw';
+import { pageStatus } from '../../../src/lib/pagestatus';
+import PanelText from './panel-text';
+import { useChartPoints, useLive, useNow } from './live';
+import { DEFAULT_THEME } from '../../../src/lib/protocol';
 import {
 	BORDER,
 	fitRect,
@@ -9,6 +12,7 @@ import {
 	PLAN_HEIGHT,
 	PLAN_WIDTH,
 	roomLabel,
+	roomOnFill,
 	roomTempText,
 	seamBridges,
 	type Rect,
@@ -54,8 +58,8 @@ type Drag =
 type Tool = 'select' | 'room' | 'part';
 
 interface Props {
-	/** reads the values shown in the tiles */
-	socket: Connection;
+	/** accent color for lit tiles */
+	accent: string;
 	rooms: RoomConfig[];
 	/** own pages a tap on a tile can open */
 	pages?: PageConfig[];
@@ -68,16 +72,17 @@ interface Props {
 	onPick: (current: string, apply: (id: string) => void) => void;
 	/** shown in the toolbar before the tools (floor buttons) */
 	toolbarStart?: React.ReactNode;
+	/** above the toolbar, hidden while a room page is designed */
+	above?: React.ReactNode;
 	/** shown in the side panel while nothing is selected (floor settings) */
 	idlePanel?: React.ReactNode;
 }
 
-/** colors of the floor plan as the display draws it (off and border are fixed in the HMI) */
+/** colors of the floor plan as the display draws it */
 const COLORS = {
 	bg: DEFAULT_THEME.bg,
-	on: 'var(--panel-accent)',
-	off: '#2B303A',
-	border: '#5B6577',
+	off: DEFAULT_THEME.tile,
+	border: DEFAULT_THEME.tileAlt,
 	text: DEFAULT_THEME.text,
 	muted: DEFAULT_THEME.muted,
 	select: 'var(--select)',
@@ -96,34 +101,15 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 	const [selected, setSelected] = useState<RectRef | null>(null);
 	const [draft, setDraft] = useState<Rect | null>(null);
 	const [tool, setTool] = useState<Tool>('select');
-	const [preview, setPreview] = useState(false);
 	const [view, setView] = useState<'plan' | 'room'>('plan');
 	const [confirm, confirmDialog] = useConfirm();
-	const [values, setValues] = useState<Record<string, unknown>>({});
-	const valueIds = [...new Set(rooms.flatMap(entry => [entry.tempId, entry.humId]).filter(id => !!id))].join('\n');
+	const live = useLive();
+	const points = useChartPoints(live);
+	const now = useNow();
 
-	// the real temperatures, refreshed every few seconds
-	useEffect(() => {
-		let alive = true;
-		const read = (): void => {
-			for (const id of valueIds.split('\n').filter(entry => entry !== '')) {
-				props.socket
-					.getState(id)
-					.then(state => alive && setValues(old => ({ ...old, [id]: state?.val })))
-					.catch(() => alive && setValues(old => ({ ...old, [id]: undefined })));
-			}
-		};
-		read();
-		const timer = setInterval(read, 5000);
-		return () => {
-			alive = false;
-			clearInterval(timer);
-		};
-	}, [props.socket, valueIds]);
-
-	const tempOf = (entry: RoomConfig): string => (entry.tempId ? roomTempText(values[entry.tempId]) || '–' : '');
+	const tempOf = (entry: RoomConfig): string => (entry.tempId ? roomTempText(live(entry.tempId)) || '–' : '');
 	const humOf = (entry: RoomConfig): string => {
-		const value = entry.humId ? values[entry.humId] : undefined;
+		const value = entry.humId ? live(entry.humId) : undefined;
 		const known = value !== undefined && value !== null && value !== '' && Number.isFinite(Number(value));
 		return entry.humId ? (known ? `${Math.round(Number(value))} %` : '–') : '';
 	};
@@ -311,6 +297,7 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 
 	return (
 		<div>
+			{props.above}
 			<div className="ns-toolbar">
 				{props.toolbarStart}
 				{props.toolbarStart && <span className="ns-sep" />}
@@ -347,18 +334,19 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 				>
 					{t('＋ Teil (L-Form)')}
 				</button>
-				<button
-					type="button"
-					className={`ns-btn${preview ? ' on' : ''}`}
-					onClick={() => setPreview(!preview)}
-				>
-					{t('Licht-Vorschau')}
-				</button>
 			</div>
 
 			<div className="ns-editor">
 				<div>
-					<div className="ns-canvas">
+					<div
+						className="ns-canvas"
+						onPointerDown={event => {
+							// the edge around the plan; an L-shape in progress still needs its tile
+							if (event.target === event.currentTarget && tool === 'select') {
+								setSelected(null);
+							}
+						}}
+					>
 						<svg
 							ref={svgRef}
 							data-testid="plan"
@@ -379,28 +367,32 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 								const target = opensOf(r).startsWith('page:')
 									? (props.pages ?? []).find(entry => entry.id === opensOf(r).slice(5))
 									: undefined;
-								// a tile of a page: the trash page "needs attention" in the preview
-								const attention = !!target && preview && target.type === 'trash';
-								const on = target ? attention : preview && !!r.stateId;
+								// the same symbol, status and color as on the panel
+								const state =
+									target &&
+									pageStatus(target, live, now, {
+										points,
+										schedule: entry => entry.schedule?.items ?? [],
+									});
+								const attention = !!state?.attention;
+								const on = target ? attention : !!r.stateId && live(r.stateId) === true;
+								const window = !target && (r.windowIds ?? []).some(id => live(id) === true);
 								const dim = !target && !roomHasFunction(r);
 								const fill = dim
 									? COLORS.bg
 									: on
 										? target
 											? COLORS.attention
-											: COLORS.on
+											: roomOnFill(props.accent)
 										: COLORS.off;
 								// as on the panel: cut at the visible edge
 								const shown = r.rects.map(fitRect);
 								const label = roomLabel(shown, r.name, !!r.tempId);
 								const [rx, ry, rw, rh] = shown[label.index];
-								const status = target
-									? target.type === 'trash'
-										? t('morgen: Gelber Sack')
-										: t('%s Kacheln', (target.tiles ?? []).length)
-									: '';
-								const ink = attention ? INK_ON_COLOR : COLORS.text;
-								const inkMuted = attention ? INK_ON_COLOR : COLORS.muted;
+								const status = state?.status ?? '';
+								const hasStatus = rw - 4 >= 100 && rh - 4 >= 88;
+								const ink = attention ? 'var(--panel-on-accent)' : COLORS.text;
+								const inkMuted = attention ? 'var(--panel-on-accent)' : COLORS.muted;
 								return (
 									<g key={r.id + i}>
 										{shown.map(([x, y, w, h], j) => (
@@ -411,7 +403,7 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 												y={y}
 												width={w}
 												height={h}
-												fill={dim ? COLORS.off : COLORS.border}
+												fill={dim ? COLORS.off : on ? COLORS.attention : COLORS.border}
 											/>
 										))}
 										{shown.map(([x, y, w, h], j) => (
@@ -452,62 +444,69 @@ export default function FloorplanEditor(props: Props): React.JSX.Element {
 														<path d={PAGE_ICON_PATHS[iconOf(target)]} />
 													</svg>
 												)}
-												<text
-													x={rx + 8}
-													y={
-														rh - 4 >= 64
-															? rw >= 100 && rh - 4 >= 88
-																? ry + rh - 34
-																: ry + rh - 12
-															: ry + 20
-													}
-													fontSize={14}
-													fontWeight={700}
+												<PanelText
+													x={rx + 10}
+													y={ry + (rh - 4 < 64 ? 6 : hasStatus ? rh - 54 : rh - 32)}
+													w={rw - 16}
+													h={24}
+													font={FONT.text}
 													fill={ink}
 												>
 													{r.name}
-												</text>
-												{rw >= 100 && rh - 4 >= 88 && (
-													<text
-														x={rx + 8}
-														y={ry + rh - 10}
-														fontSize={12}
-														fontWeight={600}
+												</PanelText>
+												{hasStatus && (
+													<PanelText
+														x={rx + 10}
+														y={ry + rh - 30}
+														w={rw - 16}
+														h={20}
+														font={FONT.small}
 														fill={inkMuted}
 													>
 														{status}
-													</text>
+													</PanelText>
 												)}
 											</g>
 										)}
 										{!target && (
-											<text
+											<PanelText
 												x={rx + 8}
-												y={ry + 24}
-												fontSize={17}
-												fontWeight={700}
+												y={ry + 6}
+												w={rw - 16}
+												h={24}
+												font={FONT.body}
 												fill={dim ? COLORS.muted : COLORS.text}
-												style={{ pointerEvents: 'none' }}
 											>
 												{r.name}
-											</text>
+											</PanelText>
+										)}
+										{window && (
+											<circle
+												cx={rx + rw - 14}
+												cy={ry + 16}
+												r={4}
+												shapeRendering="auto"
+												fill={DEFAULT_THEME.info}
+												style={{ pointerEvents: 'none' }}
+											/>
 										)}
 										{!target && label.temp !== 'none' && (
-											<text
-												x={label.temp === 'beside' ? rx + rw - 22 : rx + 8}
-												y={
-													label.temp === 'beside'
-														? ry + 24
-														: ry + rh - (label.temp === 'small' ? 9 : 12)
-												}
-												textAnchor={label.temp === 'beside' ? 'end' : undefined}
-												fontSize={label.temp === 'large' ? 24 : 18}
-												fontWeight={600}
+											<PanelText
+												{...(label.temp === 'beside'
+													? { x: rx + rw - 86, y: ry + 6, w: 64, h: 24, align: ALIGN.right }
+													: label.temp === 'small'
+														? {
+																x: rx + 8,
+																y: ry + Math.max(30, rh - 28),
+																w: rw - 16,
+																h: 24,
+															}
+														: { x: rx + 8, y: ry + rh - 38, w: rw - 16, h: 34 })}
+												font={FONT.num32}
 												fill={dim ? COLORS.muted : COLORS.text}
-												style={{ pointerEvents: 'none' }}
 											>
 												{tempOf(r)}
-											</text>
+											</PanelText>
 										)}
 									</g>
 								);

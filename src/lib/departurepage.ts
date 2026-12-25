@@ -3,6 +3,7 @@
 import type { DeparturesConfig } from './pages';
 import { clean, DEFAULT_THEME, hexToRgb565 } from './protocol';
 import type { StateValue } from './roompage';
+import { FONT, headerTitle, textWidth } from './draw';
 import { t } from './i18n';
 
 export interface DepartureRow {
@@ -55,21 +56,6 @@ const DESTINATION_LEFT = 102;
 const DESTINATION_WIDTH = 206;
 const STRIKE_TOP = 17;
 const STRIKE_HEIGHT = 2;
-/** letter widths of the destination font (hmi/fonts/manrope22.zi), all others are 10 wide */
-const LETTER_WIDTHS: [string, number][] = [
-	[" '", 4],
-	[',.Iijl|', 5],
-	['!:;f', 6],
-	['-/1[\\]rt', 7],
-	['"()*J{}', 8],
-	['7?FL`ksvxyz', 9],
-	['&0<>ABKPRSVXZ^_Ä', 11],
-	['CDGHNOQU~ÖÜ', 12],
-	['=w', 13],
-	['M', 14],
-	['#%@m', 15],
-	['W', 16],
-];
 
 /**
  * Badge colors by product, see the design: regional red, S-Bahn green. The HMI writes the line in light letters,
@@ -258,7 +244,7 @@ export function departuresStatus(
  * @param page what is shown
  */
 export function departuresHeaderMessage(page: DeparturesPage): string {
-	return `rm~hdr~${clean(page.title)}~${clean(page.chip)}`;
+	return `rm~hdr~${clean(headerTitle(page.title))}~${clean(page.chip)}`;
 }
 
 /** place of the minutes in a row message, everything else stays when only the time runs on */
@@ -285,11 +271,7 @@ export function departureChange(before: string, after: string): string | undefin
  * @param text the destination
  */
 export function destinationWidth(text: string): number {
-	const width = [...clean(text)].reduce(
-		(sum, letter) => sum + (LETTER_WIDTHS.find(([letters]) => letters.includes(letter))?.[1] ?? 10),
-		0,
-	);
-	return Math.min(DESTINATION_WIDTH, width);
+	return Math.min(DESTINATION_WIDTH, textWidth(clean(text), FONT.text));
 }
 
 /**

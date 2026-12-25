@@ -15,6 +15,9 @@ import PreviewFrame from './preview-frame';
 import Switch from './switch';
 import TextField from './text-field';
 import PanelHeader from './panel-header';
+import PanelText from './panel-text';
+import { useLive } from './live';
+import { FONT } from '../../../src/lib/draw';
 import { t } from '../../../src/lib/i18n';
 
 interface Props {
@@ -65,24 +68,26 @@ export function ScreenPreview(props: { page: ScreenPage }): React.JSX.Element {
 				strokeWidth={2.4}
 				strokeLinecap="round"
 			/>
-			<text
+			<PanelText
 				x={34}
-				y={138}
-				fontSize={13}
-				fontWeight={700}
+				y={116}
+				w={234}
+				h={20}
+				font={FONT.small}
 				fill={C.muted}
 			>
 				{t('Status')}
-			</text>
-			<text
+			</PanelText>
+			<PanelText
 				x={34}
-				y={204}
-				fontSize={56}
-				fontWeight={800}
+				y={134}
+				w={240}
+				h={96}
+				font={FONT.num96}
 				fill={C.text}
 			>
 				{page.status}
-			</text>
+			</PanelText>
 			{BUTTONS.map(({ label, shape }, i) => {
 				if (shape === 'stop' && !page.canStop) {
 					return null;
@@ -121,15 +126,16 @@ export function ScreenPreview(props: { page: ScreenPage }): React.JSX.Element {
 								strokeLinejoin="round"
 							/>
 						)}
-						<text
+						<PanelText
 							x={344}
-							y={cy + 6}
-							fontSize={17}
-							fontWeight={800}
+							y={y}
+							w={110}
+							h={51}
+							font={FONT.num24}
 							fill={C.text}
 						>
 							{label}
-						</text>
+						</PanelText>
 					</g>
 				);
 			})}
@@ -155,24 +161,26 @@ export function ScreenPreview(props: { page: ScreenPage }): React.JSX.Element {
 						d="M42 265l10 7-10 7z"
 						fill={C.onAccent}
 					/>
-					<text
+					<PanelText
 						x={70}
-						y={268}
-						fontSize={19}
-						fontWeight={800}
+						y={244}
+						w={380}
+						h={32}
+						font={FONT.num24}
 						fill={C.onAccent}
 					>
 						{page.scene.title}
-					</text>
-					<text
+					</PanelText>
+					<PanelText
 						x={70}
-						y={288}
-						fontSize={12}
-						fontWeight={700}
+						y={276}
+						w={380}
+						h={22}
+						font={FONT.small}
 						fill={C.onAccent}
 					>
 						{page.scene.text}
-					</text>
+					</PanelText>
 				</g>
 			)}
 		</svg>
@@ -190,7 +198,8 @@ export default function ScreenEditor(props: Props): React.JSX.Element {
 	const scene = config.scene ?? [];
 	const patch = (changes: Partial<ScreenConfig>): void => onPatch({ screen: { ...config, ...changes } });
 	const setScene = (next: ScreenConfig['scene']): void => patch({ scene: next });
-	const shown = buildScreenPage(page.name, config, () => false);
+	const live = useLive();
+	const shown = buildScreenPage(page.name, config, id => live(id) ?? null);
 	const [confirm, confirmDialog] = useConfirm();
 
 	const idField = (label: string, value: string, set: (id: string) => void, help?: string): React.JSX.Element => (
@@ -215,7 +224,9 @@ export default function ScreenEditor(props: Props): React.JSX.Element {
 						<ScreenPreview page={shown} />
 					</PreviewFrame>
 					<p className="ns-hint">
-						{t('Vorschau des Panels, vergrößert. Knöpfe ohne Datenpunkt fehlen auf dem Panel.')}
+						{t(
+							'Vorschau des Panels, vergrößert, mit Live-Werten. Knöpfe ohne Datenpunkt fehlen auf dem Panel.',
+						)}
 					</p>
 				</div>
 				<div className="ns-props">

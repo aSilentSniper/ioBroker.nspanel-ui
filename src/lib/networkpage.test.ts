@@ -63,7 +63,34 @@ describe('network page', () => {
 	it('shows offline and no state at all', () => {
 		const offline = networkMessages(buildNetworkPage('N', CONFIG, () => false));
 		expect(offline[0]).to.equal('nw~s~440~OFFLINE~~0');
-		expect(networkMessages(buildNetworkPage('N', {}, () => null))[0]).to.equal('nw~s~440~~~2');
+	});
+
+	it('leaves out what has no datapoint and spreads the rest over the height', () => {
+		const boxes = (config: NetworkConfig): string[] =>
+			networkMessages(buildNetworkPage('N', config, get)).filter(message => message.startsWith('dr~b~'));
+		const place = (message: string): string => message.split('~').slice(2, 6).join(' ');
+		expect(boxes({ devicesId: 'dev' }).map(place)).to.deep.equal(['20 64 440 240']);
+		expect(boxes({ downId: 'down', upId: 'up' }).map(place)).to.deep.equal(['20 64 216 240', '244 64 216 240']);
+		expect(boxes({ downId: 'down', ssid: 'A' }).map(place)).to.deep.equal(['20 64 264 240']);
+		// the last row always ends at the lower edge
+		for (const config of [
+			{ onlineId: 'on', devicesId: 'dev' },
+			{ onlineId: 'on', upId: 'up' },
+			{ sinceId: 'since', downId: 'down', devicesId: 'dev' },
+		]) {
+			const [, , , y, , h] = boxes(config).slice(-1)[0].split('~');
+			expect(Number(y) + Number(h)).to.equal(304);
+		}
+		expect(networkMessages(buildNetworkPage('N', {}, get)).join()).to.contain('Noch keine Datenpunkte');
+	});
+
+	it('shows the big code right away when there is only the guest network', () => {
+		const page = buildNetworkPage('N', { ssid: 'Gaeste', password: 'geheim12345' }, get);
+		const messages = networkMessages(page);
+		expect(messages[0]).to.equal('nw~z~Gaeste~Scannen zum Verbinden~');
+		expect(messages).to.have.length(1 + (page.qr?.length ?? 0));
+		expect(networkTapAt(page, false, 350, 150)).to.equal(undefined);
+		expect(networkTapAt(page, false, 30, 30)).to.equal('back');
 	});
 
 	it('makes a square code that fits the card', () => {

@@ -37,6 +37,11 @@ const ROOMS: RoomView[] = [
 	},
 ];
 
+const menuEntry = (id: string, name: string, info: Partial<MenuEntry['page']> = {}): MenuEntry => ({
+	id,
+	page: { name, symbol: 'delete', status: '', attention: 'none', mark: 'chevron-right', ...info },
+});
+
 const WEATHER: WeatherView = {
 	symbol: 2,
 	temp: '7°',
@@ -109,6 +114,8 @@ describe('Panel', () => {
 		expect(m[3]).to.equal('pg~fp~HAUS~~p2');
 		expect(m[4]).to.equal('fp~hdr~HAUS~EG|OG~0');
 		expect(m[5]).to.equal('fp~clr');
+		// the corners of boxes reach one pixel beyond what the panel clears
+		expect(m.splice(6, 2)).to.deep.equal(['dr~f~460~64~2~242~2178', 'dr~f~20~304~442~2~2178']);
 		expect(m[6]).to.equal('fp~r~8~8~200~130~14658~64325~WOHNEN~21,5°~1~0~');
 		expect(m[7]).to.equal('fp~r~0~150~50~50~6372~8518~L~~0~1~');
 		expect(m[8]).to.equal('fp~r~50~170~50~30~6372~8518~~~0~0~');
@@ -262,7 +269,7 @@ describe('Panel room page', () => {
 				},
 				getRooms: () => ROOMS,
 				onRoomTap: () => undefined,
-				getMenu: () => [{ id: 'muell', name: 'Müll', icon: 0, status: 'morgen: Bio', attention: true }],
+				getMenu: () => [menuEntry('muell', 'Müll', { status: 'morgen: Bio', attention: 'accent' })],
 				getPage: id =>
 					id === 'muell'
 						? { kind: 'trash', page: { title: 'MÜLLABFUHR', date: 'Di 27.10.', rows: [] } }
@@ -279,13 +286,31 @@ describe('Panel room page', () => {
 			await panel.handleMqtt('tele/nspanel_dev/RESULT', result('xy~p2~420~-30'));
 			expect(panel.currentPage).to.equal('menu');
 			expect(sent[0]).to.include('rm~hdr~SEITEN~');
-			expect(sent[0]).to.include('mn~t~0~1~0~MÜLL~morgen: Bio');
+			// the same tile as on a room page, in the accent color because it wants attention
+			expect(sent[0]).to.include('rm~t~0~1~~~~text~0~S');
+			expect(sent[0].some(message => /^dr~t~.*~MÜLL$/.test(message))).to.equal(true);
+			expect(sent[0].some(message => /^dr~t~.*~morgen: Bio$/.test(message))).to.equal(true);
 			sent.length = 0;
 			await panel.handleMqtt('tele/nspanel_dev/RESULT', result('xy~p4~20~20'));
 			expect(panel.currentPage).to.equal('page');
 			expect(panel.shownPage).to.equal('muell');
 			expect(sent[0]).to.include('rm~hdr~MÜLLABFUHR~Di 27.10.');
 			expect(sent[0]).to.include('ls~e~Keine Termine gefunden');
+		});
+
+		it('turns a menu tile red for an alarm without drawing the others again', async () => {
+			let attention: 'none' | 'alarm' = 'none';
+			const { panel, sent } = setup({
+				startPage: 'menu',
+				getMenu: () => [menuEntry('a', 'Alarm', { attention }), menuEntry('b', 'Bad', { mark: 'lock' })],
+			});
+			await panel.sendPage();
+			sent.length = 0;
+			attention = 'alarm';
+			await panel.sendOwnPage();
+			const messages = sent.flat();
+			expect(messages.filter(message => message.startsWith('rm~'))).to.deep.equal(['rm~t~0~0~~~~text~0~S']);
+			expect(messages[1]).to.match(/^dr~b~20~64~/);
 		});
 
 		it('redraws only what changed on a tile page (no flicker)', async () => {
@@ -309,7 +334,7 @@ describe('Panel room page', () => {
 				},
 				getRooms: () => ROOMS,
 				onRoomTap: () => undefined,
-				getMenu: () => [{ id: 'e', name: 'Energie', icon: 2, status: '', attention: false }],
+				getMenu: () => [menuEntry('e', 'Energie')],
 				getPage: () => ({
 					kind: 'tiles',
 					page: { title: 'ENERGIE', chip: '', tiles: [tile(0, value), tile(1, '5')] },
@@ -331,13 +356,7 @@ describe('Panel room page', () => {
 
 		it('turns the menu pages with the chip and by swiping', async () => {
 			const sent: string[][] = [];
-			const entries = Array.from({ length: 8 }, (_, i) => ({
-				id: `s${i}`,
-				name: `Seite ${i}`,
-				icon: 0,
-				status: '',
-				attention: false,
-			}));
+			const entries = Array.from({ length: 8 }, (_, i) => menuEntry(`s${i}`, `Seite ${i}`));
 			const panel = new Panel({
 				topic: 'nspanel_dev',
 				publish: (_topic, payload) => {
@@ -349,21 +368,164 @@ describe('Panel room page', () => {
 				getMenu: () => entries,
 				floors: ['EG'],
 			});
-			const shows = (name: string): boolean => sent[sent.length - 1].some(line => line.includes(name));
-			await panel.handleMqtt('tele/nspanel_dev/RESULT', result('xy~p2~420~-30'));
-			expect(sent[sent.length - 1]).to.include('rm~hdr~SEITEN~1/2');
+			// a page can take several messages: everything since the last touch
+			const shows = (name: string): boolean => sent.flat().some(line => line.includes(name));
+			const touch = async (command: string): Promise<void> => {
+				sent.length = 0;
+				await panel.handleMqtt('tele/nspanel_dev/RESULT', result(command));
+			};
+			await touch('xy~p2~420~-30');
+			expect(sent.flat()).to.include('rm~hdr~SEITEN~1/2');
 			expect(shows('SEITE 0')).to.equal(true);
 			// the chip turns the page
-			await panel.handleMqtt('tele/nspanel_dev/RESULT', result('xy~p4~330~-40'));
-			expect(sent[sent.length - 1]).to.include('rm~hdr~SEITEN~2/2');
+			await touch('xy~p4~330~-40');
+			expect(sent.flat()).to.include('rm~hdr~SEITEN~2/2');
 			expect(shows('SEITE 6')).to.equal(true);
 			// a swipe to the right goes back, it is no tap on a tile
-			await panel.handleMqtt('tele/nspanel_dev/RESULT', result('xy~p4~60~60~200~70'));
+			await touch('xy~p4~60~60~200~70');
 			expect(panel.currentPage).to.equal('menu');
-			expect(sent[sent.length - 1]).to.include('rm~hdr~SEITEN~1/2');
+			expect(sent.flat()).to.include('rm~hdr~SEITEN~1/2');
 			// a short move stays a tap
-			await panel.handleMqtt('tele/nspanel_dev/RESULT', result('xy~p4~60~60~80~62'));
+			await touch('xy~p4~60~60~80~62');
 			expect(panel.currentPage).to.equal('menu');
+		});
+
+		it('turns the pages of a room with many tiles and comes back to the same one', async () => {
+			const sent: string[][] = [];
+			const taps: number[] = [];
+			let value = '1';
+			const tile = (slot: number): RoomPageTile => ({
+				type: 'value',
+				slot,
+				label: `T${slot}`,
+				big: value,
+				sub: '',
+				active: false,
+				role: 'text',
+				buttons: 0,
+			});
+			const slots = [0, 5, 6, 8, 18];
+			const panel = new Panel({
+				topic: 'nspanel_dev',
+				publish: (_topic, payload) => {
+					sent.push((JSON.parse(payload) as { m: string[] }).m);
+					return Promise.resolve();
+				},
+				getRooms: () => ROOMS.map(room => ({ ...room, opens: 'room' as const })),
+				onRoomTap: () => undefined,
+				getRoomPage: () => ({ title: 'WOHNZIMMER', chip: '21,4°  48 %', tiles: slots.map(tile) }),
+				getPage: () => ({ kind: 'tiles', page: { title: 'ANDERE', chip: '', tiles: [tile(0)] } }),
+				onTileTap: (_room, slot) => taps.push(slot),
+				floors: ['EG'],
+			});
+			const shows = (text: string): boolean => sent.flat().some(line => line.includes(text));
+			const touch = async (command: string): Promise<void> => {
+				sent.length = 0;
+				await panel.handleMqtt('tele/nspanel_dev/RESULT', result(command));
+			};
+			const [x, y] = ROOMS[0].rects[0];
+			await touch(`xy~p2~${x + 5}~${y + 5}`);
+			expect(panel.currentPage).to.equal('room');
+			// the empty third page is left out
+			expect(shows('1/3')).to.equal(true);
+			expect(shows('~T5~')).to.equal(true);
+			expect(shows('~T6~')).to.equal(false);
+			// swiping turns, it is no tap on a tile
+			await touch('xy~p4~300~100~100~105');
+			expect(shows('2/3')).to.equal(true);
+			expect(shows('rm~t~2~0~T8~')).to.equal(true);
+			expect(taps).to.deep.equal([]);
+			// a tap reports the place across all pages
+			await touch('xy~p4~20~20');
+			expect(taps).to.deep.equal([6]);
+			// only the changed tiles are sent, no new screen
+			sent.length = 0;
+			value = '2';
+			await panel.sendRoomPage();
+			expect(sent.flat().every(line => line.startsWith('rm~t~'))).to.equal(true);
+			expect(sent.flat()).to.have.length(2);
+			// a page opened from a tile leads back to the same tiles
+			await panel.showPage('x');
+			expect(panel.currentPage).to.equal('page');
+			await touch('xy~p4~-10~-10');
+			expect(shows('2/3')).to.equal(true);
+			// the button at the top right goes on, round and round
+			await touch('xy~p4~400~-40');
+			expect(shows('3/3')).to.equal(true);
+			await touch('xy~p4~400~-40');
+			expect(shows('1/3')).to.equal(true);
+			await touch('xy~p4~100~100~300~105');
+			expect(shows('3/3')).to.equal(true);
+		});
+
+		it('shows a tile page instead of the plan of a floor', async () => {
+			const sent: string[][] = [];
+			const actions: unknown[] = [];
+			let count = 8;
+			let locked = false;
+			let value = '1';
+			const tiles = (): RoomPageTile[] =>
+				Array.from({ length: count }, (_, slot) => ({
+					type: 'value',
+					slot,
+					label: `T${slot}`,
+					big: value,
+					sub: '',
+					active: false,
+					role: 'text',
+					buttons: 0,
+				}));
+			const panel = new Panel({
+				topic: 'nspanel_dev',
+				publish: (_topic, payload) => {
+					sent.push((JSON.parse(payload) as { m: string[] }).m);
+					return Promise.resolve();
+				},
+				getRooms: () => ROOMS,
+				onRoomTap: () => undefined,
+				getPage: id =>
+					id === 'k' ? { kind: 'tiles', page: { title: 'K', chip: '', tiles: tiles() } } : undefined,
+				isProtected: () => locked,
+				onPageAction: (id, action) => actions.push([id, action]),
+				floors: ['EG', 'OG'],
+				floorPages: { EG: 'k', OG: 'weg' },
+			});
+			const last = (): string[] => sent.flat();
+			const touch = async (command: string): Promise<void> => {
+				sent.length = 0;
+				await panel.handleMqtt('tele/nspanel_dev/RESULT', result(command));
+			};
+			await panel.sendPage();
+			expect(last()).to.include('fp~hdr~HAUS 1/2~EG|OG~0');
+			expect(last()).to.include('fp~clr');
+			expect(last().some(line => line.startsWith('rm~t~0~0~T0~'))).to.equal(true);
+			expect(last().some(line => line.startsWith('fp~r~'))).to.equal(false);
+			// the first tile lies where the plan begins
+			await touch('xy~p2~20~20');
+			expect(actions).to.deep.equal([['k', { kind: 'tile', slot: 0, part: 'body' }]]);
+			// swiping and a tap on the title turn the tiles
+			await touch('xy~p2~300~100~100~105');
+			expect(last()).to.include('fp~hdr~HAUS 2/2~EG|OG~0');
+			expect(last().some(line => line.includes('~T7~'))).to.equal(true);
+			await touch('xy~p2~20~-40');
+			expect(last()).to.include('fp~hdr~HAUS 1/2~EG|OG~0');
+			expect(actions).to.have.length(1);
+			// a value only sends its tiles
+			sent.length = 0;
+			value = '2';
+			await panel.sendRooms();
+			expect(last()).to.have.length(6);
+			expect(last().every(line => line.startsWith('rm~t~'))).to.equal(true);
+			// fewer pages: the header changes too
+			sent.length = 0;
+			count = 2;
+			await panel.sendRooms();
+			expect(last()).to.include('fp~hdr~HAUS~EG|OG~0');
+			// a page that is protected leaves the plan
+			locked = true;
+			sent.length = 0;
+			await panel.sendPage();
+			expect(last().some(line => line.startsWith('fp~r~'))).to.equal(true);
 		});
 
 		it('goes back to the menu, then to the floor plan', async () => {
@@ -402,6 +564,72 @@ describe('Panel floor plan updates', () => {
 		expect(sent[0].some(message => message.startsWith('fp~r~8~8~'))).to.equal(true);
 		expect(sent[0].some(message => message.startsWith('fp~r~0~150~'))).to.equal(false);
 		expect(sent[0]).to.not.include('fp~clr');
+	});
+});
+
+describe('Panel tiles of a floor', () => {
+	const floor = (): { panel: Panel; sent: string[][]; show: (status: string) => void } => {
+		const sent: string[][] = [];
+		let status = 'Lädt 7.1 kW';
+		const tile = (slot: number, text: string): RoomPageTile => ({
+			type: 'page',
+			slot,
+			label: '',
+			big: '',
+			sub: '',
+			active: false,
+			role: 'text',
+			buttons: 0,
+			page: { name: `T${slot}`, symbol: '', status: text, attention: 'none' },
+		});
+		const panel = new Panel({
+			topic: 'nspanel_dev',
+			publish: (_topic, payload) => {
+				sent.push((JSON.parse(payload) as { m: string[] }).m);
+				return Promise.resolve();
+			},
+			getRooms: () => ROOMS,
+			onRoomTap: () => undefined,
+			getPage: () => ({
+				kind: 'tiles',
+				page: { title: 'K', chip: '', tiles: [tile(0, status), tile(1, 'zu')] },
+			}),
+			floors: ['EG'],
+			floorPages: { EG: 'k' },
+			sendGap: 0,
+		});
+		return { panel, sent, show: text => (status = text) };
+	};
+	const clears = (sent: string[][]): number => sent.flat().filter(message => message === 'fp~clr').length;
+
+	it('sends only the tile when its status takes another line', async () => {
+		const { panel, sent, show } = floor();
+		await panel.sendPage();
+		const before = sent.flat().filter(message => message.startsWith('dr~t~')).length;
+		sent.length = 0;
+		show('Fahrzeug angeschlossen, lädt mit 7.1 kW');
+		await panel.sendRooms();
+		expect(clears(sent)).to.equal(0);
+		expect(sent.flat().filter(message => message.startsWith('rm~t~'))).to.have.length(1);
+		expect(sent.flat()[0]).to.match(/^rm~t~0~/);
+		// the longer status really has more lines, otherwise this would test nothing
+		const after = sent.flat().filter(message => message.startsWith('dr~t~')).length;
+		sent.length = 0;
+		show('Lädt 7.1 kW');
+		await panel.sendRooms();
+		expect(sent.flat().filter(message => message.startsWith('dr~t~')).length).to.equal(after - 1);
+		expect(clears(sent)).to.equal(0);
+		expect(before).to.be.greaterThan(after - 1);
+	});
+
+	it('does not draw everything again when a value changes while the page is sent', async () => {
+		const { panel, sent, show } = floor();
+		const sending = panel.sendPage();
+		show('Lädt 7.0 kW');
+		await panel.sendRooms();
+		await sending;
+		expect(clears(sent)).to.equal(1);
+		expect(sent.flat().some(message => message.includes('7.0 kW'))).to.equal(true);
 	});
 });
 
@@ -598,7 +826,7 @@ describe('Panel night', () => {
 		};
 		const locked = (): ReturnType<typeof setup> =>
 			setup({
-				getMenu: () => [{ id: 'service', name: 'SERVICE', icon: 6, status: '', attention: false }],
+				getMenu: () => [menuEntry('service', 'SERVICE')],
 				getPage: () => service,
 				isProtected: () => true,
 				checkPin: pin => pin === '1234',
@@ -727,7 +955,16 @@ describe('Panel night', () => {
 	describe('long press', () => {
 		const service: PageView = {
 			kind: 'network',
-			page: { title: 'S', since: '', down: '', up: '', unit: '', devices: '', ssid: '' },
+			page: {
+				title: 'S',
+				shows: { online: false, down: false, up: false, devices: false },
+				since: '',
+				down: '',
+				up: '',
+				unit: '',
+				devices: '',
+				ssid: '',
+			},
 		};
 		const tap = (panel: Panel, x: number, y: number): Promise<void> =>
 			panel.handleMqtt('tele/nspanel_dev/RESULT', result(`xy~p2~${x}~${y}`));
@@ -769,6 +1006,25 @@ describe('Panel night', () => {
 			await new Promise(resolve => setTimeout(resolve, 1100));
 			expect(panel.shownPage).to.equal('');
 		});
+	});
+
+	it('finds the way back through several tile pages and from the keypad', async () => {
+		const tiles: PageView = { kind: 'tiles', page: { title: 'T', chip: '', tiles: [] } };
+		const { panel } = setup({ startPage: 'page:a', getPage: () => tiles, isProtected: id => id === 'geheim' });
+		const back = (): Promise<void> => panel.handleMqtt('tele/nspanel_dev/RESULT', result('xy~p4~20~-30'));
+		await panel.showPage('b');
+		await panel.showPage('c');
+		await panel.showPage('geheim');
+		expect(panel.currentPage).to.equal('pin');
+		// cancelled: the page with the tile, not the floor plan
+		await back();
+		expect(panel.shownPage).to.equal('c');
+		await back();
+		expect(panel.shownPage).to.equal('b');
+		await back();
+		expect(panel.shownPage).to.equal('a');
+		await back();
+		expect(panel.currentPage).to.equal('plan');
 	});
 
 	it('ignores a tile whose page is gone', async () => {

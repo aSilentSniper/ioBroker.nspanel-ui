@@ -3,7 +3,18 @@ import { alarmMode, alarmNeedsPin, alarmStatus, alarmWrites, buildAlarmPage } fr
 import { buildChartPage, chartStatus, historyPoints, parseChartJson } from './chartpage';
 import { buildClimatePage, climateIds, climateStatus, climateWrites } from './climatepage';
 import { buildDetail, detailKind, detailWrites, tapOpensDetail, timerClock } from './detailpage';
-import { Canvas, drawnHeaderMessage, drawnTapAt, fit, hexToHue, hueToHex, isBackTap, themeOf, wrap } from './draw';
+import {
+	Canvas,
+	drawnHeaderMessage,
+	drawnTapAt,
+	fit,
+	hexToHue,
+	hueToHex,
+	isBackTap,
+	textWidth,
+	themeOf,
+	wrap,
+} from './draw';
 import type { RoomTileConfig } from './floorplan';
 import {
 	buildNoticePage,
@@ -17,7 +28,9 @@ import {
 } from './notice';
 import type { AlarmConfig, ClimateConfig } from './pages';
 import { DEMO_CLIMATE_PAGE, DEMO_DETAILS_PAGE, parsePages } from './pages';
-import { buildTile, roomContentMessages, tileAt } from './roompage';
+import { TILE_TYPES } from './floorplan';
+import { setLanguage } from './i18n';
+import { buildTile, roomContentMessages, tileAt, tileTexts } from './roompage';
 import {
 	buildScheduleDetail,
 	buildSchedulePage,
@@ -94,10 +107,10 @@ describe('drawing', () => {
 
 	it('shortens and wraps text', () => {
 		expect(fit('kurz', 100, 5)).to.equal('kurz');
-		expect(fit('ein viel zu langer Text', 45, 5)).to.equal('ein.');
+		expect(fit('ein viel zu langer Text', 45, 5)).to.equal('ein vi.');
 		// "…" turns into three dots before measuring, the panel gets no more than fits
 		const letters = fit('x'.repeat(100), 100, 5).length;
-		expect(fit(`${'a'.repeat(letters - 1)}…`, 100, 5).length).to.be.at.most(letters);
+		expect(textWidth(fit(`${'a'.repeat(letters - 1)}…`, 100, 5), 5)).to.be.at.most(100);
 		expect(wrap('eins zwei drei', 9, 2)).to.deep.equal(['eins zwei', 'drei']);
 	});
 
@@ -209,6 +222,32 @@ describe('tile details', () => {
 		).to.equal(true);
 	});
 
+	it('writes a long title or small text in a smaller font instead of cutting it off', () => {
+		const tile = buildTile({ type: 'music', slot: 0, id: 'm', pageId: 'p', name: 'Arbeitsfläche' }, () => true);
+		const messages = roomContentMessages({ title: '', chip: '', tiles: [tile] }, THEME);
+		expect(messages[0]).to.equal('rm~t~0~0~~SPIELT~~text~0~L');
+		expect(messages[1]).to.match(/^dr~t~32~72~126~24~\d+~\d+~5~0~ARBEITSFLÄCHE$/);
+		expect(messages[2]).to.match(/^dr~t~32~148~126~24~\d+~\d+~5~0~Tippen: Steuerung$/);
+	});
+
+	it('shows every built-in text of the tiles in full', () => {
+		for (const language of ['de', 'en']) {
+			setLanguage(language);
+			for (const type of TILE_TYPES) {
+				for (const value of [true, false]) {
+					for (const settings of [{}, { id: 'x', ids: ['x'] }, { id: 'x', ids: ['x', 'y'], pageId: 'p' }]) {
+						const tile = buildTile({ type, slot: 0, ...settings }, () => value);
+						const { label, value: big, sub } = tileTexts(tile);
+						expect(label.text).to.equal(tile.label);
+						expect(big.text).to.equal(tile.big);
+						expect(sub?.text ?? '').to.equal(tile.buttons ? '' : tile.sub);
+					}
+				}
+			}
+		}
+		setLanguage('de');
+	});
+
 	it('finds the tile under the finger, also on its buttons', () => {
 		const tile = { ...buildTile({ type: 'shutter', slot: 4, id: 's' }, () => 50) };
 		expect(tileAt([tile], 240, 240)).to.equal(4);
@@ -232,8 +271,10 @@ describe('tile details', () => {
 			/~L$/,
 		);
 		expect(
-			roomContentMessages({ title: '', chip: '', tiles: [{ ...tile, big: 'FERNSEHER' }] }, THEME),
-		).to.have.length(1);
+			roomContentMessages({ title: '', chip: '', tiles: [{ ...tile, big: 'FERNSEHER AN' }] }, THEME).some(
+				message => message.includes('~8~1~'),
+			),
+		).to.equal(false);
 		const plain = { ...tile, big: 'UNTEN', icon: undefined };
 		expect(roomContentMessages({ title: '', chip: '', tiles: [plain] }, THEME)[0]).to.match(/~L$/);
 	});

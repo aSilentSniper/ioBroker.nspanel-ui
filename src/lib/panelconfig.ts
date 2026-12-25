@@ -9,7 +9,7 @@ export const PANEL_GROUPS = {
 		get label(): string {
 			return t('Grundriss');
 		},
-		keys: ['rooms', 'floors', 'planTitle'],
+		keys: ['rooms', 'floors', 'floorPages', 'planTitle'],
 	},
 	pages: {
 		get label(): string {

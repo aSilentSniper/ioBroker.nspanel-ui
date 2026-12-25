@@ -1,6 +1,7 @@
 /* eslint-disable jsdoc/require-jsdoc -- self-explanatory types */
 import { clean, DEFAULT_THEME, hexToRgb565 } from './protocol';
 import { decimal, t } from './i18n';
+import { fit, FONT, textWidth } from './draw';
 
 /** area on the panel in pixels, see docs/protocol.md */
 export const PLAN_WIDTH = 440;
@@ -27,10 +28,14 @@ export const TILE_TYPES = [
 	'select',
 	'timer',
 	'lock',
+	'page',
 ] as const;
 export type TileType = (typeof TILE_TYPES)[number];
-/** the room page has 3 x 2 tiles */
-export const MAX_ROOM_TILES = 6;
+/** one page of a room shows 3 x 2 tiles */
+export const TILES_PER_PAGE = 6;
+/** a room and a tiles page have up to 4 pages: the place of a tile counts on, 6 is the first one of page 2 */
+export const MAX_TILE_PAGES = 4;
+export const MAX_ROOM_TILES = TILES_PER_PAGE * MAX_TILE_PAGES;
 
 /** settings of a tile that are read as they are */
 const TILE_TEXTS = [
@@ -68,7 +73,7 @@ export interface RoomTileConfig {
 	sub?: string;
 	/** decimals of a value tile, default automatic */
 	decimals?: number;
-	/** screen tile: the screen page it opens; it then shows the status of that page */
+	/** page tile: the page it opens; screen, music and heating tile: a page of their kind */
 	pageId?: string;
 	/** screen tile: the datapoint counts the other way round, taken from the page */
 	invert?: boolean;
@@ -156,10 +161,12 @@ const ROOM_ON_SHARE = 0.2;
 const TEMP_MIN_WIDTH = 72;
 const TEMP_MIN_HEIGHT = 64;
 /** lower rooms get the temperature in the smaller font below the name, very low ones beside it */
-const TEMP_SMALL_HEIGHT = 58;
+const TEMP_SMALL_HEIGHT = 56;
 const TEMP_BESIDE_HEIGHT = 34;
 /** size of the smaller temperature, and the space it keeps free on the right for the dot of an open window */
 const TEMP_SMALL_BOX = 24;
+/** the name ends here, seen from the top of the tile */
+const NAME_BOTTOM = 30;
 const TEMP_BESIDE_WIDTH = 64;
 const TEMP_BESIDE_RIGHT = 22;
 /** number of the smaller font on the panel (FONT.num24) */
@@ -167,11 +174,8 @@ const TEMP_SMALL_FONT = 6;
 /** design position of the drawing area, for the general drawing commands */
 const DRAW_LEFT = 20;
 const DRAW_TOP = 64;
-/** rough width of a name on the panel: per character, and the margins of the rectangle */
-const NAME_CHAR_WIDTH = 11;
+/** margins of the rectangle beside the name */
 const NAME_MARGIN = 16;
-/** rough width of a character of the title in the header */
-const TITLE_CHAR_WIDTH = 13;
 
 export const DEFAULT_ROOMS: RoomConfig[] = [
 	{
@@ -204,6 +208,7 @@ export const DEFAULT_ROOMS: RoomConfig[] = [
 		tiles: [
 			{ type: 'socket', ids: ['nspanel-ui.0.demo.steckdose'], powerId: 'nspanel-ui.0.demo.leistung' },
 			{ type: 'button', id: 'nspanel-ui.0.demo.taster' },
+			{ type: 'page', pageId: 'muell' },
 		],
 	},
 	{ id: 'bad', name: 'BAD', rects: [[326, 8, 114, 70]] },
@@ -414,6 +419,43 @@ export function floorOf(room: { floor?: string }, floors: string[]): string {
 	return room.floor && floors.includes(room.floor) ? room.floor : floors[0];
 }
 
+/** tile page a floor shows instead of the floor plan, by floor name */
+export type FloorPages = Record<string, string>;
+
+/**
+ * Tile page of a floor.
+ *
+ * @param pages setting, maybe missing or damaged
+ * @param floor name of the floor
+ * @returns page id, undefined for the floor plan
+ */
+export function floorPageOf(pages: FloorPages | undefined, floor: string): string | undefined {
+	const id: unknown = pages?.[floor];
+	return typeof id === 'string' && id !== '' ? id : undefined;
+}
+
+/**
+ * Gives a floor a tile page, or the floor plan again. Entries of floors that are gone are dropped.
+ *
+ * @param pages setting so far
+ * @param floors names of all floors
+ * @param floor name of the floor
+ * @param id page id, undefined for the floor plan
+ */
+export function withFloorPage(
+	pages: FloorPages | undefined,
+	floors: string[],
+	floor: string,
+	id: string | undefined,
+): FloorPages {
+	return Object.fromEntries(
+		floors.flatMap(name => {
+			const page = name === floor ? id : floorPageOf(pages, name);
+			return page ? [[name, page]] : [];
+		}),
+	);
+}
+
 /** most floor tabs the header can show */
 export const MAX_FLOORS = 3;
 
@@ -441,7 +483,7 @@ const TITLE_MARGIN = 28;
  * @param index tab number
  * @param count number of tabs
  */
-function tabLeft(index: number, count: number): number {
+export function tabLeft(index: number, count: number): number {
 	return TAB_LAST_X - (Math.min(count, MAX_FLOORS) - 1 - index) * TAB_STEP;
 }
 
@@ -452,7 +494,30 @@ function tabLeft(index: number, count: number): number {
  * @param floors number of floors
  */
 export function titleFits(title: string, floors: number): boolean {
-	return title.length * TITLE_CHAR_WIDTH <= tabLeft(0, Math.max(1, floors)) - TITLE_MARGIN;
+	return textWidth(title, FONT.num32) <= tabLeft(0, Math.max(1, floors)) - TITLE_MARGIN;
+}
+
+/**
+ * Title of a floor with several pages of tiles: the page stands behind it, a long title is shortened for it.
+ *
+ * @param title text on the left
+ * @param floors number of floors
+ * @param turn page, e.g. 1/2
+ */
+export function titleWithTurn(title: string, floors: number, turn: string): string {
+	const width = tabLeft(0, Math.max(1, floors)) - TITLE_MARGIN - textWidth(` ${turn}`, FONT.num32);
+	return `${fit(title, width, FONT.num32)} ${turn}`;
+}
+
+/**
+ * Was the title touched? It ends where the floor tabs begin.
+ *
+ * @param x screen x
+ * @param y screen y
+ * @param count number of tabs
+ */
+export function isTitleTap(x: number, y: number, count: number): boolean {
+	return y < 60 && x < tabLeft(0, Math.max(1, count)) - 4;
 }
 
 /**
@@ -522,7 +587,7 @@ function tempPlace([, , w, h]: Rect, name: string): TempPlace {
 	if (w >= TEMP_MIN_WIDTH && h >= TEMP_SMALL_HEIGHT) {
 		return 'small';
 	}
-	const beside = name.length * NAME_CHAR_WIDTH + NAME_MARGIN / 2 + TEMP_BESIDE_WIDTH + TEMP_BESIDE_RIGHT;
+	const beside = textWidth(name, FONT.body) + NAME_MARGIN / 2 + TEMP_BESIDE_WIDTH + TEMP_BESIDE_RIGHT;
 	return h >= TEMP_BESIDE_HEIGHT && w >= beside ? 'beside' : 'none';
 }
 
@@ -547,7 +612,7 @@ export function roomTempText(value: unknown): string {
  * @returns index of the rectangle, and where the temperature stands in it
  */
 export function roomLabel(rects: Rect[], name: string, hasTemp: boolean): { index: number; temp: TempPlace } {
-	const fitsName = ([, , w]: Rect): boolean => w >= name.length * NAME_CHAR_WIDTH + NAME_MARGIN;
+	const fitsName = ([, , w]: Rect): boolean => w >= textWidth(name, FONT.body) + NAME_MARGIN;
 	const score = (rect: Rect): number[] => [
 		fitsName(rect) && hasTemp ? TEMP_RANK[tempPlace(rect, name)] : 0,
 		fitsName(rect) ? 1 : 0,
@@ -573,7 +638,7 @@ export function roomLabel(rects: Rect[], name: string, hasTemp: boolean): { inde
  */
 export function nameFits(rects: Rect[], name: string, hasTemp: boolean): boolean {
 	const fitted = rects.map(fitRect);
-	return fitted[roomLabel(fitted, name, hasTemp).index][2] >= name.length * NAME_CHAR_WIDTH + NAME_MARGIN;
+	return fitted[roomLabel(fitted, name, hasTemp).index][2] >= textWidth(name, FONT.body) + NAME_MARGIN;
 }
 
 export function floorplanMessages(rooms: RoomView[], accent: string = DEFAULT_THEME.accent): string[] {
@@ -609,7 +674,7 @@ export function floorplanMessages(rooms: RoomView[], accent: string = DEFAULT_TH
 			const [x, y, w, h] = rects[label.index];
 			const small = label.temp === 'small';
 			const left = DRAW_LEFT + x + (small ? NAME_MARGIN / 2 : w - TEMP_BESIDE_RIGHT - TEMP_BESIDE_WIDTH);
-			const top = DRAW_TOP + y + (small ? h - 4 - TEMP_SMALL_BOX : 6);
+			const top = DRAW_TOP + y + (small ? Math.max(NAME_BOTTOM, h - 4 - TEMP_SMALL_BOX) : 6);
 			const width = small ? w - NAME_MARGIN : TEMP_BESIDE_WIDTH;
 			const color = hexToRgb565(room.dim ? DEFAULT_THEME.muted : DEFAULT_THEME.text);
 			messages.push(

@@ -1,18 +1,27 @@
 import React, { useRef, useState } from 'react';
 import SymbolPicker from './symbol-picker';
+import { robotCommands } from '../../../src/lib/robotpage';
 import { useConfirm } from './confirm';
 import { DEFAULT_THEME } from '../../../src/lib/protocol';
-import { MAX_ROOM_TILES, TILE_TYPES, type RoomTileConfig, type TileType } from '../../../src/lib/floorplan';
 import {
-	buildTile,
+	MAX_TILE_PAGES,
+	TILE_TYPES,
+	TILES_PER_PAGE,
+	type RoomTileConfig,
+	type TileType,
+} from '../../../src/lib/floorplan';
+import {
+	buildTilesPage,
 	emptyIds,
-	isBigValue,
 	MULTI_TILES,
-	type PageTile,
+	pageOfSlot,
 	symbolPlace,
 	TILE_LABELS,
 	tileHasSettings,
+	pageTileTexts,
 	tileRect,
+	tileTexts,
+	timerIdleText,
 	withoutTypeSettings,
 } from '../../../src/lib/roompage';
 import { symbolGlyph } from '../../../src/lib/symbols';
@@ -21,7 +30,15 @@ import IdField from './id-field';
 import IdListField from './id-list-field';
 import NumberField from './number-field';
 import TextField from './text-field';
-import PanelHeader, { PANEL_NUMBER_FONT } from './panel-header';
+import PanelHeader from './panel-header';
+import PanelText from './panel-text';
+import { useChartPoints, useLive, useNow } from './live';
+import { pageTileInfo } from '../../../src/lib/pagestatus';
+import { ALARM_RED, ALIGN, FONT } from '../../../src/lib/draw';
+import type { PageConfig } from '../../../src/lib/pages';
+import { pageNeedsPin } from '../../../src/lib/pinpage';
+import { pageTypeLabel } from './page-types';
+import { linkScreenTiles } from '../../../src/lib/screenpage';
 import { t } from '../../../src/lib/i18n';
 
 interface Props {
@@ -29,21 +46,27 @@ interface Props {
 	heading: string;
 	/** title drawn in the picture */
 	title: string;
-	/** sample text of the chip on the right, empty for none */
+	/** text of the chip on the right, empty for none */
 	chipText: string;
 	/** tiles with their place on the screen */
 	tiles: (RoomTileConfig & { slot: number })[];
 	onTiles: (tiles: RoomTileConfig[]) => void;
 	onPick: (current: string, apply: (id: string) => void) => void;
 	/** pages a tile can open */
-	linkPages?: { id: string; name: string; type: string }[];
+	linkPages?: PageConfig[];
+	/** id of the page these tiles are on: they do not open it themselves */
+	ownPageId?: string;
 	/** jumps to the editor of a page a tile opens */
 	onOpenPage?: (id: string) => void;
 	/** a PIN is set, without one protected tiles stay locked */
 	hasPin: boolean;
 	/** label of the back button */
-	backLabel: string;
-	onBack: () => void;
+	backLabel?: string;
+	onBack?: () => void;
+	/** toolbar in place of the back button and the heading */
+	toolbar?: React.ReactNode;
+	/** draws another header into the picture, with the page like 1/2 if there are several */
+	head?: (turn: string | undefined) => React.ReactNode;
 	/** extra fields under the tiles (header datapoints of a room) */
 	extra?: (
 		idField: (label: string, value: string, set: (id: string) => void) => React.JSX.Element,
@@ -108,24 +131,10 @@ const HINTS: Record<TileType, string> = {
 	get lock(): string {
 		return t('true = abgeschlossen. Antippen öffnet die Steuerung.');
 	},
+	get page(): string {
+		return t('Öffnet eine Seite und zeigt vorher ihren Status. In Akzentfarbe, wenn die Seite etwas meldet.');
+	},
 };
-
-/**
- * Preview of one tile with sample values, so the layout is visible without live data.
- *
- * @param tile tile settings
- */
-function preview(tile: RoomTileConfig): PageTile {
-	const built = buildTile(tile, () => true);
-	const shown = { ...built, icon: (built.active ? tile.iconOn : undefined) ?? tile.icon };
-	if (tile.type === 'shutter') {
-		return { ...shown, big: '100%' };
-	}
-	if (tile.type === 'heating') {
-		return { ...shown, big: '22°' };
-	}
-	return shown;
-}
 
 /**
  * The room page as on the panel (480 x 320): tiles are selected and configured right in the picture.
@@ -141,9 +150,49 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 	const tileAt = (place: number): (RoomTileConfig & { slot: number }) | undefined =>
 		tiles.find(entry => entry.slot === place);
 	const tile = tileAt(slot);
+	const live = useLive();
+	const points = useChartPoints(live);
+	const now = useNow();
+	// what the panel shows right now; tiles of a screen or music page take their datapoint from it
+	const shown = buildTilesPage(
+		'',
+		'',
+		linkScreenTiles(tiles, props.linkPages ?? []),
+		live,
+		entry => (entry.type === 'timer' ? timerIdleText(entry.minutes) : ''),
+		id =>
+			pageTileInfo(
+				(props.linkPages ?? []).find(page => page.id === id),
+				live,
+				now,
+				{
+					points,
+					schedule: page => page.schedule?.items ?? [],
+				},
+			),
+	).tiles;
+	/** pages added here that have no tile yet */
+	const [added, setAdded] = useState(1);
+	const used = [...new Set(tiles.map(entry => pageOfSlot(entry.slot)))].sort((a, b) => a - b);
+	const pageCount = Math.max(added, pageOfSlot(slot) + 1, ...used.map(entry => entry + 1));
+	const pageIndex = pageOfSlot(slot);
+	/** first place of the page that is shown */
+	const first = pageIndex * TILES_PER_PAGE;
+	const places = Array.from({ length: TILES_PER_PAGE }, (_, i) => first + i);
+	const freeOn = (target: number): number | undefined =>
+		Array.from({ length: TILES_PER_PAGE }, (_, i) => target * TILES_PER_PAGE + i).find(place => !tileAt(place));
 
-	const linkable = (type: TileType): { id: string; name: string }[] =>
-		(props.linkPages ?? []).filter(page => page.type === (type === 'heating' ? 'climate' : type));
+	const linkable = (type: TileType): PageConfig[] =>
+		(props.linkPages ?? []).filter(page =>
+			type === 'page' ? page.id !== props.ownPageId : page.type === (type === 'heating' ? 'climate' : type),
+		);
+	/** rooms and buttons of the robots, for tiles of the kind button */
+	const robotButtons =
+		tile?.type === 'button'
+			? (props.linkPages ?? [])
+					.filter(page => page.type === 'robot')
+					.flatMap(page => robotCommands(page.robot, live).map(entry => ({ ...entry, page: page.name })))
+			: [];
 	const setTiles = (next: RoomTileConfig[]): void => props.onTiles(next);
 	const patchTile = (patch: Partial<RoomTileConfig>): void =>
 		setTiles(tiles.map(entry => (entry.slot === slot ? { ...entry, ...patch } : entry)));
@@ -153,7 +202,7 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 	 * @param target
 	 */
 	const moveTo = (target: number): void => {
-		if (!tile || target < 0 || target >= MAX_ROOM_TILES || target === slot) {
+		if (!tile || target < 0 || target >= pageCount * TILES_PER_PAGE || target === slot) {
 			return;
 		}
 		setTiles(
@@ -163,13 +212,52 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 		);
 		setSlot(target);
 	};
+	const titleOf = (entry: RoomTileConfig): string =>
+		entry.name ||
+		(entry.type === 'page' && (props.linkPages ?? []).find(page => page.id === entry.pageId)?.name) ||
+		TILE_LABELS[entry.type];
+	/** page the selected tile opens */
+	const target = (props.linkPages ?? []).find(page => page.id === tile?.pageId);
 	const column = slot % 3;
+	const turn =
+		used.length > 1 && used.includes(pageIndex) ? `${used.indexOf(pageIndex) + 1}/${used.length}` : undefined;
+	const lowerRow = slot - first >= 3;
+
+	/** deletes the page that is shown with its tiles, the ones behind it move up */
+	const deletePage = (): void => {
+		const lost = tiles.filter(entry => pageOfSlot(entry.slot) === pageIndex);
+		const run = (): void => {
+			if (tiles.some(entry => entry.slot >= first)) {
+				setTiles(
+					tiles
+						.filter(entry => pageOfSlot(entry.slot) !== pageIndex)
+						.map(entry =>
+							pageOfSlot(entry.slot) > pageIndex
+								? { ...entry, slot: entry.slot - TILES_PER_PAGE }
+								: entry,
+						),
+				);
+			}
+			setAdded(pageCount - 1);
+			setSlot(Math.max(0, pageIndex - 1) * TILES_PER_PAGE);
+		};
+		if (lost.length === 0) {
+			run();
+			return;
+		}
+		confirm({
+			title: t('Seite %s löschen?', pageIndex + 1),
+			text: t('Ihre Kacheln gehen verloren: %s', lost.map(titleOf).join(', ')),
+			ok: t('Löschen'),
+			run,
+		});
+	};
 
 	const placeAt = (event: React.PointerEvent): number => {
 		const box = svgRef.current!.getBoundingClientRect();
 		const x = ((event.clientX - box.left) * 480) / box.width;
 		const y = ((event.clientY - box.top) * 320) / box.height;
-		for (let i = 0; i < MAX_ROOM_TILES; i++) {
+		for (const i of places) {
 			const [tx, ty, tw, th] = tileRect(i);
 			if (x >= tx && x < tx + tw && y >= ty && y < ty + th) {
 				return i;
@@ -208,14 +296,62 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 
 	return (
 		<div>
-			<EditorHeader
-				title={props.heading}
-				backLabel={props.backLabel}
-				onBack={props.onBack}
-			/>
+			{props.toolbar ? (
+				<div className="ns-toolbar">{props.toolbar}</div>
+			) : (
+				<EditorHeader
+					title={props.heading}
+					backLabel={props.backLabel}
+					onBack={() => props.onBack?.()}
+				/>
+			)}
 
 			<div className="ns-editor">
 				<div>
+					<div
+						className="ns-chips"
+						role="group"
+						aria-label={t('Seiten der Kacheln')}
+						style={{ marginBottom: 12 }}
+					>
+						{pageCount > 1 &&
+							Array.from({ length: pageCount }, (_, i) => (
+								<button
+									key={i}
+									type="button"
+									className={`ns-btn${i === pageIndex ? ' on' : ''}`}
+									aria-pressed={i === pageIndex}
+									onClick={() => {
+										// a new page stays while others are looked at
+										setAdded(pageCount);
+										setSlot(i * TILES_PER_PAGE);
+									}}
+								>
+									{t('Seite %s', i + 1)}
+								</button>
+							))}
+						{pageCount < MAX_TILE_PAGES && (
+							<button
+								type="button"
+								className="ns-btn"
+								onClick={() => {
+									setAdded(pageCount + 1);
+									setSlot(pageCount * TILES_PER_PAGE);
+								}}
+							>
+								{t('＋ Seite')}
+							</button>
+						)}
+						{pageCount > 1 && (
+							<button
+								type="button"
+								className="ns-btn danger"
+								onClick={deletePage}
+							>
+								{t('Seite löschen')}
+							</button>
+						)}
+					</div>
 					<div className="ns-canvas">
 						<svg
 							ref={svgRef}
@@ -246,15 +382,23 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 								}
 							}}
 						>
-							<PanelHeader
-								title={props.title.toUpperCase()}
-								chip={props.chipText}
-							/>
-							{Array.from({ length: MAX_ROOM_TILES }, (_, i) => {
+							{props.head ? (
+								props.head(turn)
+							) : (
+								<PanelHeader
+									title={props.title.toUpperCase()}
+									chip={props.chipText}
+									turn={turn}
+								/>
+							)}
+							{places.map(i => {
 								const [x, y, w, h] = tileRect(i);
 								const entry = tileAt(i);
-								const view = entry ? preview(entry) : undefined;
-								const fill = view?.active ? C.accent : C.tile;
+								const view = shown.find(built => built.slot === i);
+								const texts = view && tileTexts(view);
+								const place = view && symbolPlace(view);
+								const alarm = view?.page?.attention === 'alarm';
+								const fill = alarm ? ALARM_RED : view?.active ? C.accent : C.tile;
 								const ink = view?.active ? 'var(--panel-on-accent)' : C.text;
 								const sub = view?.active ? 'var(--panel-on-accent)' : C.muted;
 								const roleColor =
@@ -286,53 +430,73 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 											stroke={view ? 'none' : C.muted}
 											strokeDasharray={view ? undefined : '5 4'}
 										/>
-										{view ? (
+										{view && texts ? (
 											<>
-												<text
-													x={x + 12}
-													y={y + 26}
-													fontSize={14}
-													fontWeight={800}
-													letterSpacing={1.2}
-													fill={sub}
-												>
-													{view.label}
-												</text>
-												{view.icon && symbolPlace(view) && (
-													<text
-														x={symbolPlace(view)!.x + 16}
-														y={symbolPlace(view)!.y + 16}
-														style={{ fontFamily: "'NSPanel MDI'" }}
-														fontSize={28}
-														textAnchor="middle"
-														dominantBaseline="central"
+												{view.page &&
+													pageTileTexts(view, view.page).map((text, n) => (
+														<PanelText
+															key={n}
+															x={text.x}
+															y={text.y}
+															w={text.w}
+															h={text.h}
+															font={text.font}
+															align={text.align}
+															fill={
+																alarm
+																	? C.text
+																	: view.active
+																		? 'var(--panel-on-accent)'
+																		: {
+																				text: C.text,
+																				soft: C.muted,
+																				mark: C.accent,
+																			}[text.ink]
+															}
+														>
+															{text.text}
+														</PanelText>
+													))}
+												{!view.page &&
+													[texts.label, texts.sub].map(
+														(text, n) =>
+															text && (
+																<PanelText
+																	key={n}
+																	x={text.x}
+																	y={text.y}
+																	w={text.w}
+																	h={text.h}
+																	font={text.font}
+																	fill={sub}
+																>
+																	{text.text}
+																</PanelText>
+															),
+													)}
+												{view.icon && place && (
+													<PanelText
+														x={place.x}
+														y={place.y}
+														w={place.size}
+														h={place.size}
+														font={FONT.mdi}
 														fill={sub}
+														align={ALIGN.center}
 													>
-														{symbolGlyph(view.icon)}
-													</text>
+														{symbolGlyph(view.icon) ?? ''}
+													</PanelText>
 												)}
-												{/* like the panel: Barlow 48 or 32; Nextion counts the line height, the letters are 1.2 times smaller */}
-												<text
-													x={x + 12}
-													y={y + (isBigValue(view) ? 70 : 68)}
-													style={{ fontFamily: PANEL_NUMBER_FONT }}
-													fontSize={isBigValue(view) ? 40 : 27}
-													fontWeight={800}
+												<PanelText
+													x={texts.value.x}
+													y={texts.value.y}
+													w={texts.value.w}
+													h={texts.value.h}
+													font={texts.value.font}
 													fill={roleColor}
 												>
-													{view.big}
-												</text>
-												{view.buttons === 0 && view.sub && (
-													<text
-														x={x + 12}
-														y={y + h - 14}
-														fontSize={11}
-														fontWeight={700}
-														fill={sub}
-													>
-														{view.sub}
-													</text>
-												)}
+													{texts.value.text}
+												</PanelText>
 												{view.buttons > 0 &&
 													[0, 1].map(b => (
 														<g key={b}>
@@ -395,9 +559,20 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 					</div>
 					<p className="ns-help">
 						{t(
-							'Kachel anklicken oder Platz in der Liste wählen = bearbeiten · leeren Platz anklicken = neue Kachel · Werte in der Vorschau sind Beispiele',
+							'Kachel anklicken oder Platz in der Liste wählen = bearbeiten · leeren Platz anklicken = neue Kachel · die Werte sind live',
 						)}
 					</p>
+					{pageCount > 1 && (
+						<p className="ns-help">
+							{props.head
+								? t(
+										'Am Panel blättert man durch Wischen oder mit einem Tipp auf den Titel. Leere Seiten erscheinen dort nicht.',
+									)
+								: t(
+										'Am Panel blättert man mit dem Knopf oben rechts oder durch Wischen. Leere Seiten erscheinen dort nicht.',
+									)}
+						</p>
+					)}
 				</div>
 
 				<div className="ns-props">
@@ -406,7 +581,7 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 						role="group"
 						aria-label={t('Platz wählen')}
 					>
-						{Array.from({ length: MAX_ROOM_TILES }, (_, i) => {
+						{places.map(i => {
 							const entry = tileAt(i);
 							return (
 								<button
@@ -416,8 +591,8 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 									className={i === slot ? 'on' : ''}
 									onClick={() => setSlot(i)}
 								>
-									{t('Platz')} {i + 1}
-									<small>{entry ? entry.name || TILE_LABELS[entry.type] : t('leer')}</small>
+									{t('Platz')} {i - first + 1}
+									<small>{entry ? titleOf(entry) : t('leer')}</small>
 								</button>
 							);
 						})}
@@ -425,7 +600,7 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 					{tile ? (
 						<>
 							<h3>
-								{t('Kachel auf Platz')} {slot + 1}
+								{t('Kachel auf Platz')} {slot - first + 1}
 							</h3>
 							<label className="ns-field">
 								{t('Art')}
@@ -458,7 +633,10 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 								</select>
 								<small>{HINTS[tile.type]}</small>
 							</label>
-							{(tile.type === 'screen' || tile.type === 'music' || tile.type === 'heating') && (
+							{(tile.type === 'screen' ||
+								tile.type === 'music' ||
+								tile.type === 'heating' ||
+								tile.type === 'page') && (
 								<div className="ns-field">
 									<label className="ns-field">
 										{tile.type === 'heating'
@@ -468,16 +646,37 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 											value={tile.pageId ?? ''}
 											onChange={e => patchTile({ pageId: e.target.value || undefined })}
 										>
-											<option value="">{t('keine (nur umschalten)')}</option>
+											<option value="">
+												{tile.type === 'page' ? t('Bitte wählen') : t('keine (nur umschalten)')}
+											</option>
 											{linkable(tile.type).map(page => (
 												<option
 													key={page.id}
 													value={page.id}
 												>
-													{page.name}
+													{tile.type === 'page'
+														? `${page.name} (${pageTypeLabel(page.type)})`
+														: page.name}
 												</option>
 											))}
 										</select>
+										{tile.type === 'page' && !tile.pageId && (
+											<small className="ns-warn">
+												{t('⚠ Noch keine Seite gewählt: Antippen macht nichts.')}
+											</small>
+										)}
+										{tile.type === 'page' && tile.pageId && !target && (
+											<small className="ns-warn">
+												{t('⚠ Diese Seite gibt es nicht mehr. Bitte eine andere wählen.')}
+											</small>
+										)}
+										{tile.type === 'page' && target && pageNeedsPin(target) && (
+											<small>
+												{t(
+													'Am Panel kommt zuerst die PIN-Eingabe. Der Status steht trotzdem auf der Kachel.',
+												)}
+											</small>
+										)}
 										{linkable(tile.type).length === 0 && (
 											<small>{t('Noch keine passende Seite angelegt (unter Seiten).')}</small>
 										)}
@@ -494,7 +693,39 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 									)}
 								</div>
 							)}
-							{MULTI_TILES.includes(tile.type) ? (
+							{tile.type === 'button' && robotButtons.length > 0 && (
+								<label className="ns-field">
+									{t('Vom Saugroboter (optional)')}
+									<select
+										value={robotButtons.findIndex(
+											entry => entry.id === tile.id && entry.value === tile.writeValue,
+										)}
+										onChange={e => {
+											const chosen = robotButtons[Number(e.target.value)];
+											if (chosen) {
+												patchTile({
+													id: chosen.id,
+													writeValue: chosen.value,
+													name: chosen.name.slice(0, 20),
+													icon: chosen.symbol,
+												});
+											}
+										}}
+									>
+										<option value={-1}>{t('nichts gewählt')}</option>
+										{robotButtons.map((entry, i) => (
+											<option
+												key={i}
+												value={i}
+											>
+												{entry.page}: {entry.name}
+											</option>
+										))}
+									</select>
+									<small>{t('Füllt Datenpunkt, Wert, Titel und Symbol aus.')}</small>
+								</label>
+							)}
+							{tile.type === 'page' ? null : MULTI_TILES.includes(tile.type) ? (
 								<IdListField
 									key={slot}
 									label={t('Datenpunkte')}
@@ -510,7 +741,8 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 								value={tile.name}
 								limit={20}
 								hard
-								placeholder={TILE_LABELS[tile.type]}
+								placeholder={(tile.type === 'page' && target?.name) || TILE_LABELS[tile.type]}
+								help={tile.type === 'page' ? t('Leer = Name der Seite.') : undefined}
 								onChange={name => patchTile({ name: name || undefined })}
 							/>
 							{(tile.type === 'value' || tile.type === 'switch' || tile.type === 'button') && (
@@ -686,16 +918,45 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 							<SymbolPicker
 								label={t('Symbol (optional)')}
 								value={tile.icon}
-								none={t('keins')}
+								none={tile.type === 'page' ? t('wie die Seite') : t('keins')}
 								onChange={name => patchTile({ icon: name, iconOn: name ? tile.iconOn : undefined })}
 							/>
-							{tile.icon && (
+							{tile.icon && tile.type !== 'page' && (
 								<SymbolPicker
 									label={t('Symbol, solange es an ist (optional)')}
 									value={tile.iconOn}
 									none={t('wie oben')}
 									onChange={name => patchTile({ iconOn: name })}
 								/>
+							)}
+							{pageCount > 1 && (
+								<label className="ns-field">
+									{t('Auf Seite')}
+									<select
+										value={pageIndex}
+										onChange={e => {
+											const free = freeOn(Number(e.target.value));
+											if (free !== undefined) {
+												setAdded(pageCount);
+												moveTo(free);
+											}
+										}}
+									>
+										{Array.from({ length: pageCount }, (_, i) => {
+											const full = i !== pageIndex && freeOn(i) === undefined;
+											return (
+												<option
+													key={i}
+													value={i}
+													disabled={full}
+												>
+													{t('Seite %s', i + 1)}
+													{full ? ` (${t('Voll')})` : ''}
+												</option>
+											);
+										})}
+									</select>
+								</label>
 							)}
 							<div className="ns-field">
 								{t('Position')}
@@ -713,7 +974,7 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 										type="button"
 										className="ns-btn icon"
 										title={t('Nach oben')}
-										disabled={slot < 3}
+										disabled={!lowerRow}
 										onClick={() => moveTo(slot - 3)}
 									>
 										▲
@@ -722,7 +983,7 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 										type="button"
 										className="ns-btn icon"
 										title={t('Nach unten')}
-										disabled={slot >= 3}
+										disabled={lowerRow}
 										onClick={() => moveTo(slot + 3)}
 									>
 										▼
@@ -744,7 +1005,7 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 												setTiles(tiles.filter(entry => entry.slot !== slot));
 											if (tileHasSettings(tile)) {
 												confirm({
-													title: t('Kachel auf Platz %s löschen?', slot + 1),
+													title: t('Kachel auf Platz %s löschen?', slot - first + 1),
 													text: t('Ihre Einstellungen gehen verloren.'),
 													ok: t('Löschen'),
 													run: remove,
@@ -762,7 +1023,7 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 					) : (
 						<>
 							<p className="ns-hint">
-								{t('Platz')} {slot + 1} {t('ist leer.')} {t('Welche Kachel soll hier hin?')}
+								{t('Platz')} {slot - first + 1} {t('ist leer.')} {t('Welche Kachel soll hier hin?')}
 							</p>
 							<div className="ns-chips">
 								{TILE_TYPES.map(type => (

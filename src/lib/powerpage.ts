@@ -2,6 +2,7 @@
 // Energy page (grid power, phases, today) and wallbox page (charging power, session, button), after the design.
 import type { EnergyConfig, HeroColor, WallboxConfig } from './pages';
 import { clean } from './protocol';
+import { headerTitle } from './draw';
 import type { StateValue } from './roompage';
 import { decimal, t } from './i18n';
 
@@ -229,24 +230,121 @@ export function wallboxIds(config: WallboxConfig | undefined): string[] {
 		config?.powerId,
 		config?.chargingId,
 		config?.connectedId,
+		config?.stateId,
 		config?.energyId,
 		config?.durationId,
 		config?.enableId,
 	].filter((id): id is string => !!id);
 }
 
+export type WallboxState = 'none' | 'ready' | 'waiting' | 'charging' | 'paused' | 'error';
+
+/** states of the Weidmüller AC SMART (register 302, list 2933050000/02): 0 to 15 */
+const WEIDMUELLER_STATES: WallboxState[] = [
+	'none',
+	'ready', // cable is being locked
+	'ready', // cable is being unlocked
+	'waiting', // waits for the authorization
+	'ready', // self-test
+	'ready', // B1
+	'ready', // B2
+	'ready', // wakeup
+	'ready',
+	'ready',
+	'ready',
+	'charging', // C2
+	'paused', // C1
+	'none', // cable pulled
+	'error',
+	'error',
+];
+
+const IEC_STATES: Record<string, WallboxState> = {
+	A: 'none',
+	B: 'ready',
+	C: 'charging',
+	D: 'charging',
+	E: 'error',
+	F: 'error',
+};
+
+/**
+ * What the state datapoint of a wallbox means.
+ *
+ * @param config settings
+ * @param value value of the datapoint
+ * @returns undefined without a value or with an unknown one
+ */
+export function wallboxStateOf(
+	config: WallboxConfig | undefined,
+	value: StateValue | undefined,
+): WallboxState | undefined {
+	const text = String(value ?? '')
+		.trim()
+		.toUpperCase();
+	if (text === '') {
+		return undefined;
+	}
+	if (config?.stateMap === 'weidmueller') {
+		return WEIDMUELLER_STATES[Number(text)];
+	}
+	if (config?.stateMap === 'iec') {
+		// letters like C or C2, or their ASCII number 67
+		const code = Number(text);
+		return IEC_STATES[Number.isFinite(code) ? String.fromCharCode(code) : text[0]];
+	}
+	const has = (list: string | undefined): boolean =>
+		(list ?? '').split(/[,;\s]+/).some(entry => entry !== '' && entry.toUpperCase() === text);
+	if (has(config?.errorValues)) {
+		return 'error';
+	}
+	if (has(config?.chargingValues)) {
+		return 'charging';
+	}
+	return has(config?.connectedValues) ? 'ready' : 'none';
+}
+
 function wallboxState(
 	config: WallboxConfig | undefined,
 	get: (id: string) => StateValue | undefined,
-): { kilowatts: number | undefined; charging: boolean; connected: boolean } {
+): { kilowatts: number | undefined; state: WallboxState; charging: boolean; connected: boolean } {
 	const raw = config?.powerId ? num(get(config.powerId)) : undefined;
 	const kilowatts = raw === undefined ? undefined : config?.powerUnit === 'kW' ? raw : raw / 1000;
+	const known = config?.stateId ? wallboxStateOf(config, get(config.stateId)) : undefined;
+	if (known) {
+		return { kilowatts, state: known, charging: known === 'charging', connected: known !== 'none' };
+	}
 	const charging = config?.chargingId
 		? get(config.chargingId) === true
 		: kilowatts !== undefined && kilowatts * 1000 > CHARGING_WATTS;
 	const connected = config?.connectedId ? get(config.connectedId) === true || charging : charging;
-	return { kilowatts, charging, connected };
+	return { kilowatts, state: charging ? 'charging' : connected ? 'ready' : 'none', charging, connected };
 }
+
+/**
+ * Label of the big tile.
+ *
+ * @param state state of the wallbox
+ */
+function stateLabel(state: WallboxState): string {
+	switch (state) {
+		case 'charging':
+			return t('LÄDT');
+		case 'paused':
+			return t('PAUSIERT');
+		case 'waiting':
+			return t('FREIGABE FEHLT');
+		case 'error':
+			return t('FEHLER');
+		case 'ready':
+			return t('BEREIT');
+		default:
+			return t('NICHT VERBUNDEN');
+	}
+}
+
+/** parts of a kWh by unit */
+const ENERGY_PARTS = { kWh: 1, Wh: 1000, mWh: 1_000_000 } as const;
 
 /**
  * Everything the wallbox page shows.
@@ -258,10 +356,11 @@ export function buildWallboxPage(
 	config: WallboxConfig | undefined,
 	get: (id: string) => StateValue | undefined,
 ): BoxesPage {
-	const { kilowatts, charging, connected } = wallboxState(config, get);
+	const { kilowatts, state, charging, connected } = wallboxState(config, get);
 	const cards: { label: string; value: string }[] = [];
 	if (config?.energyId) {
-		const kwh = num(get(config.energyId));
+		const raw = num(get(config.energyId));
+		const kwh = raw === undefined ? undefined : raw / ENERGY_PARTS[config.energyUnit ?? 'kWh'];
 		cards.push({ label: t('Geladen'), value: kwh === undefined ? '--' : `${fixed(kwh, 1)} kWh` });
 	}
 	if (config?.durationId) {
@@ -285,8 +384,15 @@ export function buildWallboxPage(
 			y: TOP,
 			w: heroWidth,
 			h: rowHeight,
-			role: charging ? BOX_ROLES.ok : connected ? BOX_ROLES.info : BOX_ROLES.tile,
-			label: charging ? t('LÄDT') : connected ? t('BEREIT') : t('NICHT VERBUNDEN'),
+			role:
+				state === 'error'
+					? BOX_ROLES.warn
+					: charging
+						? BOX_ROLES.ok
+						: connected
+							? BOX_ROLES.info
+							: BOX_ROLES.tile,
+			label: stateLabel(state),
 			value: kilowatts === undefined ? '--' : fixed(kilowatts, 1),
 			unit: 'kW',
 		},
@@ -304,7 +410,7 @@ export function buildWallboxPage(
 	});
 	let button: BoxesPage['button'];
 	if (hasButton) {
-		const on = get(config.enableId!) === true;
+		const on = isEnabled(get(config.enableId!));
 		button = [LEFT, TOP + HEIGHT - BUTTON_H, WIDTH, BUTTON_H];
 		boxes.push({
 			kind: 'button',
@@ -316,7 +422,8 @@ export function buildWallboxPage(
 			label: on ? t('LADEN STOPPEN') : t('LADEN STARTEN'),
 		});
 	}
-	return { title: t('WALLBOX'), chip: connected ? t('Verbunden') : t('Kein Auto'), boxes, button };
+	const chip = state === 'error' ? t('Fehler') : connected ? t('Verbunden') : t('Kein Auto');
+	return { title: t('WALLBOX'), chip, boxes, button };
 }
 
 /**
@@ -329,14 +436,32 @@ export function wallboxStatus(
 	config: WallboxConfig | undefined,
 	get: (id: string) => StateValue | undefined,
 ): { status: string; attention: boolean } {
-	const { kilowatts, charging, connected } = wallboxState(config, get);
+	const { kilowatts, state, charging, connected } = wallboxState(config, get);
+	if (state === 'error') {
+		return { status: t('Fehler'), attention: true };
+	}
 	if (charging) {
 		return {
 			status: kilowatts === undefined ? t('lädt') : t('lädt %s kW', fixed(kilowatts, 1)),
 			attention: true,
 		};
 	}
-	return { status: connected ? 'bereit' : t('kein Auto'), attention: false };
+	if (state === 'waiting') {
+		return { status: t('Freigabe fehlt'), attention: false };
+	}
+	if (state === 'paused') {
+		return { status: t('pausiert'), attention: false };
+	}
+	return { status: connected ? t('bereit') : t('kein Auto'), attention: false };
+}
+
+/**
+ * Is charging allowed? Numbers above 0 count, like a current or 1.
+ *
+ * @param value value of the datapoint
+ */
+function isEnabled(value: StateValue | undefined): boolean {
+	return typeof value === 'number' ? value > 0 : value === true;
 }
 
 /**
@@ -349,8 +474,13 @@ export function wallboxStatus(
 export function wallboxToggle(
 	config: WallboxConfig | undefined,
 	get: (id: string) => StateValue | undefined,
-): { id: string; value: boolean }[] {
-	return config?.enableId ? [{ id: config.enableId, value: get(config.enableId) !== true }] : [];
+): { id: string; value: boolean | number }[] {
+	if (!config?.enableId) {
+		return [];
+	}
+	const now = get(config.enableId);
+	const next = !isEnabled(now);
+	return [{ id: config.enableId, value: typeof now === 'number' ? (next ? (config.enableValue ?? 1) : 0) : next }];
 }
 
 /**
@@ -359,7 +489,7 @@ export function wallboxToggle(
  * @param page what is shown
  */
 export function boxesHeaderMessage(page: BoxesPage): string {
-	return `rm~hdr~${clean(page.title)}~${clean(page.chip)}`;
+	return `rm~hdr~${clean(headerTitle(page.title))}~${clean(page.chip)}`;
 }
 
 /**

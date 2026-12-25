@@ -1,9 +1,10 @@
 /* eslint-disable jsdoc/require-jsdoc -- self-explanatory types */
 // Shutter page after the design: filter bar with commands for all, below 2 x 2 tiles with the single shutters.
 import type { ShuttersConfig } from './pages';
-import { FONT, lettersFor } from './draw';
+import { ALIGN, Canvas, FONT, fontFor, headerTitle, lettersFor, themeOf, type Theme } from './draw';
 import { clean, BACK_TAP_WIDTH } from './protocol';
 import type { StateValue } from './roompage';
+import { symbolGlyph } from './symbols';
 import { t } from './i18n';
 
 /** design coordinates inside the safe area x 20..460, y 64..304 */
@@ -16,9 +17,12 @@ const BAR_HEIGHT = 58;
 const GRID_TOP = 130;
 const CHIP = { left: 27, step: 64, width: 58 };
 const BAR_BUTTONS = { left: 297, step: 54, width: 48 };
-/** the two buttons of a tile, measured from its left edge */
-const TILE_BUTTONS = [114, 164];
-const TILE_BUTTON_WIDTH = 44;
+/** buttons of a tile: their row, measured from the edges of the tile */
+const TILE_BUTTONS = { left: 8, top: 33, width: 200, height: 44, gap: 7 };
+const SYMBOL = 32;
+/** the symbol font lost the space to the left of its symbols: an arrow up or down stands this far too far left */
+const ARROW_SHIFT = 8;
+const STOP_SIZE = 12;
 const HEADER_BOTTOM = 60;
 const BACK_WIDTH = BACK_TAP_WIDTH;
 const PAGER_LEFT = 334;
@@ -27,8 +31,11 @@ const PAGER_LEFT = 334;
 export const SHUTTER_TILES = 4;
 /** groups in the filter bar, besides ALLE */
 export const MAX_SHUTTER_GROUPS = 3;
-/** letters of the name in a tile, the panel cuts off the rest (100 px, small font) */
-export const SHUTTER_NAME_LETTERS = lettersFor(100, FONT.small);
+/** the line above the buttons: the name, and on the right how far the shutter is open */
+const NAME_WIDTH = 100;
+const VALUE_WIDTH = 88;
+/** letters of the name in a tile, the rest is cut off */
+export const SHUTTER_NAME_LETTERS = lettersFor(NAME_WIDTH, FONT.small);
 /** a shutter counts as moving for this long after its position changed */
 export const MOVING_MS = 4000;
 
@@ -44,7 +51,7 @@ export interface ShutterItem {
 	index: number;
 	name: string;
 	group: string;
-	/** text below the name */
+	/** how far it is open */
 	text: string;
 	role: number;
 	moving: Direction;
@@ -118,13 +125,12 @@ function statusOf(open: number | undefined, moving: Direction): { text: string; 
 	if (open === undefined) {
 		return { text: '--', role: ROLE.muted };
 	}
+	// a bare number leaves open whether it means open or closed
+	const text = open === 0 ? t('ZU') : open === 100 ? t('OFFEN') : t('%s% offen', open);
 	if (moving !== DIRECTION.none) {
-		return { text: `${open}%`, role: ROLE.accent };
+		return { text, role: ROLE.accent };
 	}
-	if (open === 0) {
-		return { text: t('ZU'), role: ROLE.muted };
-	}
-	return { text: `${open}%`, role: open === 100 ? ROLE.text : ROLE.info };
+	return { text, role: open === 0 ? ROLE.muted : open === 100 ? ROLE.text : ROLE.info };
 }
 
 /**
@@ -215,25 +221,93 @@ export function nextShutterPage(page: ShuttersPage, view: ShutterView): ShutterV
  */
 export function shuttersHeaderMessage(page: ShuttersPage, view: ShutterView): string {
 	const { pages, at } = shownShutters(page, view);
-	return `rm~hdr~${clean(page.title)}~${pages > 1 ? `${at + 1} / ${pages}` : ''}`;
+	return `rm~hdr~${clean(headerTitle(page.title))}~${pages > 1 ? `${at + 1} / ${pages}` : ''}`;
+}
+
+function tilePlace(slot: number): { x: number; y: number } {
+	return {
+		x: LEFT + (slot % 2) * (TILE_WIDTH + TILE_GAP),
+		y: GRID_TOP + Math.floor(slot / 2) * (TILE_HEIGHT + TILE_GAP),
+	};
 }
 
 /**
- * Everything below the header; always the same number of messages, so single tiles can be redrawn.
+ * The buttons of a shutter: stop has a place of its own, whether the shutter is known to move or not.
+ *
+ * @param item the shutter
+ */
+function tileButtons(item: ShutterItem): { command: ShutterCommand; left: number; width: number }[] {
+	const commands: ShutterCommand[] = item.canStop ? ['up', 'stop', 'down'] : ['up', 'down'];
+	const { left, gap } = TILE_BUTTONS;
+	const width = Math.floor((TILE_BUTTONS.width - (commands.length - 1) * gap) / commands.length);
+	return commands.map((command, i) => ({ command, left: left + i * (width + gap), width }));
+}
+
+function drawTile(canvas: Canvas, item: ShutterItem, slot: number): void {
+	const { theme } = canvas;
+	const { x, y } = tilePlace(slot);
+	const color = [theme.text, theme.info, theme.muted, theme.accent][item.role];
+	canvas.box(x, y, TILE_WIDTH, TILE_HEIGHT);
+	canvas.text(x + 12, y + 6, NAME_WIDTH, 24, item.name, { font: FONT.small, color: theme.muted });
+	canvas.text(x + TILE_WIDTH - 12 - VALUE_WIDTH, y + 6, VALUE_WIDTH, 24, item.text, {
+		font: fontFor(item.text, VALUE_WIDTH, [FONT.num24, FONT.small]),
+		color,
+		align: ALIGN.right,
+	});
+	for (const { command, left, width } of tileButtons(item)) {
+		// while the shutter moves, stop stands out
+		const on = command === 'stop' && item.moving !== DIRECTION.none;
+		const bg = on ? theme.accent : theme.tileAlt;
+		const ink = on ? theme.onAccent : theme.text;
+		const top = y + TILE_BUTTONS.top;
+		canvas.box(x + left, top, width, TILE_BUTTONS.height, bg, 8);
+		if (command === 'stop') {
+			const middle = x + left + Math.floor((width - STOP_SIZE) / 2);
+			canvas.fill(middle, top + (TILE_BUTTONS.height - STOP_SIZE) / 2, STOP_SIZE, STOP_SIZE, ink);
+		} else {
+			const glyph = symbolGlyph(command === 'up' ? 'chevron-up' : 'chevron-down') ?? '';
+			const middle = x + left + Math.floor((width - SYMBOL) / 2) + ARROW_SHIFT;
+			canvas.text(middle, top + (TILE_BUTTONS.height - SYMBOL) / 2, SYMBOL, SYMBOL, glyph, {
+				font: FONT.mdi,
+				color: ink,
+				bg,
+				align: ALIGN.center,
+			});
+		}
+	}
+}
+
+/**
+ * What the adapter draws itself: the tiles, and what the bar of the panel cannot do.
  *
  * @param page content of the page
  * @param view what is shown
+ * @param theme colors of the panel
  */
-export function shuttersMessages(page: ShuttersPage, view: ShutterView): string[] {
-	const filters = [t('ALLE'), ...page.groups].map(name => clean(name.toUpperCase()));
-	const { items } = shownShutters(page, view);
-	const tiles = Array.from({ length: SHUTTER_TILES }, (_, slot) => {
-		const item = items[slot];
-		return item
-			? `rl~t~${slot}~${clean(item.name)}~${clean(item.text)}~${item.role}~${item.moving}~${item.canStop ? 1 : 0}`
-			: `rl~t~${slot}~`;
-	});
-	return [`rl~bar~${filters.join('|')}~${view.filter}`, ...tiles];
+export function shuttersDrawing(page: ShuttersPage, view: ShutterView, theme: Theme): string[] {
+	const canvas = new Canvas(theme);
+	if (page.groups.length === 0) {
+		canvas.text(LEFT + 14, BAR_TOP + 9, 200, 40, t('Alle Rollos'), { font: FONT.text });
+	}
+	if (!filtered(page, view).some(item => item.canStop)) {
+		canvas.fill(BAR_BUTTONS.left + BAR_BUTTONS.step, BAR_TOP + 7, BAR_BUTTONS.width + 1, 45, theme.tile);
+	}
+	shownShutters(page, view).items.forEach((item, slot) => drawTile(canvas, item, slot));
+	return canvas.build('').groups.flat();
+}
+
+/**
+ * Everything below the header; the same view always has the same number of messages, so single ones can be sent.
+ *
+ * @param page content of the page
+ * @param view what is shown
+ * @param theme colors of the panel
+ */
+export function shuttersMessages(page: ShuttersPage, view: ShutterView, theme: Theme = themeOf()): string[] {
+	// a filter with nothing but ALLE would only look like a button
+	const filters = page.groups.length > 0 ? [t('ALLE'), ...page.groups] : [];
+	const names = filters.map(name => clean(name.toUpperCase()));
+	return [`rl~bar~${names.join('|')}~${view.filter}`, ...shuttersDrawing(page, view, theme)];
 }
 
 /**
@@ -274,7 +348,7 @@ export function shutterTapAt(page: ShuttersPage, view: ShutterView, x: number, y
 		return pages > 1 && x >= PAGER_LEFT ? { kind: 'next' } : undefined;
 	}
 	if (y >= BAR_TOP && y < BAR_TOP + BAR_HEIGHT) {
-		for (let filter = 0; filter <= page.groups.length; filter++) {
+		for (let filter = 0; page.groups.length > 0 && filter <= page.groups.length; filter++) {
 			if (inside(x, CHIP.left + filter * CHIP.step, CHIP.width)) {
 				return { kind: 'filter', filter };
 			}
@@ -286,7 +360,9 @@ export function shutterTapAt(page: ShuttersPage, view: ShutterView, x: number, y
 		}
 		const all = filtered(page, view);
 		const targets = commands[hit] === 'stop' ? all.filter(item => item.canStop) : all;
-		return { kind: 'command', items: targets.map(item => item.index), command: commands[hit] };
+		return targets.length > 0
+			? { kind: 'command', items: targets.map(item => item.index), command: commands[hit] }
+			: undefined;
 	}
 	if (y < GRID_TOP) {
 		return undefined;
@@ -297,13 +373,16 @@ export function shutterTapAt(page: ShuttersPage, view: ShutterView, x: number, y
 	if (!item) {
 		return undefined;
 	}
-	const tileLeft = LEFT + column * (TILE_WIDTH + TILE_GAP);
-	if (inside(x, tileLeft + TILE_BUTTONS[0], TILE_BUTTON_WIDTH)) {
-		return { kind: 'command', items: [item.index], command: 'up' };
+	const place = tilePlace(row * 2 + column);
+	// the line with the name does nothing, a finger a little beside a button still hits it
+	if (y < place.y + TILE_BUTTONS.top - 6) {
+		return undefined;
 	}
-	if (inside(x, tileLeft + TILE_BUTTONS[1], TILE_BUTTON_WIDTH)) {
-		const stops = item.canStop && item.moving !== DIRECTION.none;
-		return { kind: 'command', items: [item.index], command: stops ? 'stop' : 'down' };
+	const button = tileButtons(item).find(({ left, width }) =>
+		inside(x, place.x + left - TILE_BUTTONS.gap / 2, width + TILE_BUTTONS.gap),
+	);
+	if (button) {
+		return { kind: 'command', items: [item.index], command: button.command };
 	}
 	return undefined;
 }

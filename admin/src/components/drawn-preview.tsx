@@ -1,12 +1,9 @@
 import { t } from '../../../src/lib/i18n';
 import React from 'react';
 import { DEFAULT_THEME } from '../../../src/lib/protocol';
-import { FONT, rgb565ToHex, type DrawnPage } from '../../../src/lib/draw';
+import { rgb565ToHex, type DrawnPage, type Font } from '../../../src/lib/draw';
 import PanelHeader from './panel-header';
-
-/** size of the fonts of the panel */
-const FONT_SIZE: Record<number, number> = { 0: 24, 1: 32, 2: 96, 3: 48, 4: 22, 5: 17, 6: 24, 7: 28, 8: 28 };
-const NUMBER_FONTS: number[] = [FONT.num24, FONT.num32, FONT.num48, FONT.num96];
+import PanelText from './panel-text';
 
 /**
  * One message of the panel as a picture.
@@ -14,7 +11,7 @@ const NUMBER_FONTS: number[] = [FONT.num24, FONT.num32, FONT.num48, FONT.num96];
  * @param message the message
  * @param key key of the element
  */
-function shape(message: string, key: number): React.JSX.Element | null {
+export function shape(message: string, key: number): React.JSX.Element | null {
 	const [, kind, ...fields] = message.split('~');
 	const [a, b, c, d, color] = fields.slice(0, 5).map(Number);
 	if (kind === 'f' || kind === 'b') {
@@ -45,29 +42,20 @@ function shape(message: string, key: number): React.JSX.Element | null {
 	if (kind !== 't') {
 		return null;
 	}
-	const font = Number(fields[6]);
-	const align = Number(fields[7]);
+	const font = Number(fields[6]) as Font;
 	return (
-		<text
+		<PanelText
 			key={key}
-			x={align === 0 ? a : align === 1 ? a + c / 2 : a + c}
-			y={b + d / 2}
-			dominantBaseline="central"
-			textAnchor={align === 0 ? 'start' : align === 1 ? 'middle' : 'end'}
-			fontSize={FONT_SIZE[font]}
-			fontWeight={NUMBER_FONTS.includes(font) ? 800 : 700}
-			style={{
-				fontFamily:
-					font === FONT.mdi
-						? "'NSPanel MDI'"
-						: NUMBER_FONTS.includes(font)
-							? "'Barlow Condensed', sans-serif"
-							: 'Manrope, sans-serif',
-			}}
+			x={a}
+			y={b}
+			w={c}
+			h={d}
+			font={font}
+			align={Number(fields[7])}
 			fill={rgb565ToHex(color)}
 		>
 			{fields.slice(8).join('~')}
-		</text>
+		</PanelText>
 	);
 }
 

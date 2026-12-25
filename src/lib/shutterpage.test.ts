@@ -52,11 +52,11 @@ describe('shutter page', () => {
 	it('shows the status like the design', () => {
 		const text = page.items.map(item => [item.text, item.role]);
 		expect(text).to.deep.equal([
-			['100%', 0],
-			['60%', 1],
+			['OFFEN', 0],
+			['60% offen', 1],
 			['ZU', 2],
-			['35%', 3],
-			['100%', 0],
+			['35% offen', 3],
+			['OFFEN', 0],
 		]);
 	});
 
@@ -91,16 +91,39 @@ describe('shutter page', () => {
 		expect(shuttersHeaderMessage(page, { filter: 1, page: 0 })).to.equal('rm~hdr~ROLLOS~');
 	});
 
-	it('always builds the same number of messages', () => {
-		const messages = shuttersMessages(page, { filter: 1, page: 0 });
-		expect(messages).to.deep.equal([
-			'rl~bar~ALLE|EG|OG~1',
-			'rl~t~0~Wohnzimmer~100%~0~0~1',
-			'rl~t~1~Küche~60%~1~0~0',
-			'rl~t~2~',
-			'rl~t~3~',
-		]);
-		expect(shuttersMessages(page, ALL)[4]).to.equal('rl~t~3~Büro~35%~3~2~1');
+	it('draws the tiles, always with the same number of messages', () => {
+		const view = { filter: 1, page: 0 };
+		const messages = shuttersMessages(page, view);
+		expect(messages[0]).to.equal('rl~bar~ALLE|EG|OG~1');
+		// Wohnzimmer with three buttons, Küche without stop has two
+		expect(messages.filter(message => message.startsWith('dr~b~'))).to.have.length(2 + 3 + 2);
+		const moved = buildShuttersPage(
+			'ROLLOS',
+			CONFIG,
+			() => 20,
+			() => DIRECTION.up,
+		);
+		expect(shuttersMessages(moved, view)).to.have.length(messages.length);
+	});
+
+	it('keeps everything inside the visible area', () => {
+		for (const message of shuttersMessages(page, ALL).slice(1)) {
+			const [x, y, w, h] = message.split('~').slice(2, 6).map(Number);
+			expect(x, message).to.be.at.least(20);
+			expect(x + w, message).to.be.at.most(460);
+			expect(y + h, message).to.be.at.most(304);
+		}
+	});
+
+	it('has no filter without groups and no stop button without a stop datapoint', () => {
+		const plain = buildShuttersPage('R', { items: [{ name: 'Bad', levelId: 'e' }] }, () => 0);
+		const messages = shuttersMessages(plain, ALL);
+		expect(messages[0]).to.equal('rl~bar~~0');
+		expect(messages[1]).to.contain('Alle Rollos');
+		expect(messages[2]).to.match(/^dr~f~351~71~/);
+		expect(shutterTapAt(plain, ALL, 40, 90)).to.equal(undefined);
+		expect(shutterTapAt(plain, ALL, 370, 90)).to.equal(undefined);
+		expect(shutterTapAt(plain, ALL, 310, 90)).to.deep.equal({ kind: 'command', items: [0], command: 'up' });
 	});
 
 	it('knows the header and the filter bar', () => {
@@ -125,12 +148,19 @@ describe('shutter page', () => {
 		});
 	});
 
-	it('knows the buttons of a tile, a moving one stops', () => {
-		expect(shutterTapAt(page, ALL, 140, 170)).to.deep.equal({ kind: 'command', items: [0], command: 'up' });
-		expect(shutterTapAt(page, ALL, 190, 170)).to.deep.equal({ kind: 'command', items: [0], command: 'down' });
-		expect(shutterTapAt(page, ALL, 414, 260)).to.deep.equal({ kind: 'command', items: [3], command: 'stop' });
-		expect(shutterTapAt(page, ALL, 40, 170)).to.equal(undefined);
-		expect(shutterTapAt(page, { filter: 1, page: 0 }, 140, 260)).to.equal(undefined);
+	it('knows the buttons of a tile; stop is always there, moving or not', () => {
+		const at = (x: number, y: number): unknown => shutterTapAt(page, ALL, x, y);
+		expect(at(50, 190)).to.deep.equal({ kind: 'command', items: [0], command: 'up' });
+		expect(at(128, 190)).to.deep.equal({ kind: 'command', items: [0], command: 'stop' });
+		expect(at(200, 190)).to.deep.equal({ kind: 'command', items: [0], command: 'down' });
+		expect(at(352, 280)).to.deep.equal({ kind: 'command', items: [3], command: 'stop' });
+		expect(at(424, 280)).to.deep.equal({ kind: 'command', items: [3], command: 'down' });
+		// without a stop datapoint there are two wide buttons
+		expect(at(300, 190)).to.deep.equal({ kind: 'command', items: [1], command: 'up' });
+		expect(at(400, 190)).to.deep.equal({ kind: 'command', items: [1], command: 'down' });
+		// the line with the name
+		expect(at(40, 145)).to.equal(undefined);
+		expect(shutterTapAt(page, { filter: 1, page: 0 }, 140, 280)).to.equal(undefined);
 	});
 
 	it('writes the right values', () => {

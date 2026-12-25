@@ -1,9 +1,8 @@
 import { t } from '../../../src/lib/i18n';
 import React, { useState } from 'react';
-import type { EnergyConfig, HeroColor, PageConfig, WallboxConfig } from '../../../src/lib/pages';
+import type { EnergyConfig, HeroColor, PageConfig, WallboxConfig, WallboxStateMap } from '../../../src/lib/pages';
 import { HERO_COLORS } from '../../../src/lib/pages';
 import { DEFAULT_THEME, INK_ON_COLOR } from '../../../src/lib/protocol';
-import type { StateValue } from '../../../src/lib/roompage';
 import { type Box, type BoxesPage, buildEnergyPage, buildWallboxPage } from '../../../src/lib/powerpage';
 import EditorHeader from './editor-header';
 import IdField from './id-field';
@@ -11,6 +10,9 @@ import NumberField from './number-field';
 import PreviewFrame from './preview-frame';
 import TextField from './text-field';
 import PanelHeader from './panel-header';
+import PanelText from './panel-text';
+import { useLive } from './live';
+import { ALIGN, FONT, type StateValue } from '../../../src/lib/draw';
 
 interface Props {
 	page: PageConfig;
@@ -36,54 +38,12 @@ const HERO_LABELS: Record<HeroColor, string> = {
 	},
 };
 
-/**
- * Example values so the preview shows every element without live data.
- *
- * @param page page settings
- * @returns getter for the sample value of a datapoint
- */
-function sampleValues(page: PageConfig): (id: string) => StateValue {
-	const values = new Map<string, StateValue>();
-	const energy = page.energy;
-	if (energy) {
-		values.set(energy.gridId ?? '', 1284);
-		(energy.phases ?? []).forEach((phase, i) => values.set(phase.id, [612, 418, 254][i] ?? 0));
-		values.set(energy.todayId ?? '', 9.6);
-		values.set(energy.costId ?? '', 3.07);
-	}
-	const wallbox = page.wallbox;
-	if (wallbox) {
-		const kilowatts = wallbox.powerUnit === 'kW';
-		values.set(wallbox.powerId ?? '', kilowatts ? 7.4 : 7400);
-		values.set(wallbox.chargingId ?? '', true);
-		values.set(wallbox.connectedId ?? '', true);
-		values.set(wallbox.energyId ?? '', 12.8);
-		values.set(wallbox.durationId ?? '', wallbox.durationUnit === 's' ? 6120 : 102);
-		values.set(wallbox.enableId ?? '', true);
-	}
-	return id => values.get(id) ?? null;
-}
-
 function roleColor(role: number): { fill: string; ink: string } {
 	const fills = [C.accent, C.ok, C.warn, C.info, C.tile];
 	return {
 		fill: fills[role] ?? C.accent,
 		ink: role === 4 ? C.text : role === 0 ? 'var(--panel-on-accent)' : INK_ON_COLOR,
 	};
-}
-
-/**
- * Size of the big number. The panel font is much narrower than the one of the admin, here the number has to shrink
- * to leave the unit free.
- *
- * @param box the big tile
- * @param box.w width
- * @param box.value number
- * @param box.unit unit
- */
-function heroFontSize(box: { w: number; value: string; unit: string }): number {
-	const free = box.w - 28 - box.unit.length * 20 - 6;
-	return Math.min(76, free / (box.value.length * 0.62));
 }
 
 function BoxShape(props: { box: Box }): React.JSX.Element {
@@ -100,35 +60,37 @@ function BoxShape(props: { box: Box }): React.JSX.Element {
 					rx={16}
 					fill={fill}
 				/>
-				<text
+				<PanelText
 					x={box.x + 14}
-					y={box.y + 28}
-					fontSize={18}
-					fontWeight={800}
-					letterSpacing={1.5}
+					y={box.y + 10}
+					w={box.w - 28}
+					h={26}
+					font={FONT.num24}
 					fill={ink}
 				>
 					{box.label}
-				</text>
-				<text
+				</PanelText>
+				<PanelText
 					x={box.x + 14}
-					y={box.y + box.h - 14}
-					fontSize={heroFontSize(box)}
-					fontWeight={800}
+					y={box.y + box.h - 100}
+					w={box.w - 28}
+					h={96}
+					font={FONT.num96}
 					fill={ink}
 				>
 					{box.value}
-				</text>
-				<text
-					x={box.x + box.w - 14}
-					y={box.y + box.h - 14}
-					fontSize={28}
-					fontWeight={800}
+				</PanelText>
+				<PanelText
+					x={box.x + box.w - 14 - (box.unit.length * 18 + 6)}
+					y={box.y + box.h - 44}
+					w={box.unit.length * 18 + 6}
+					h={32}
+					font={FONT.num32}
 					fill={ink}
-					textAnchor="end"
+					align={ALIGN.right}
 				>
 					{box.unit}
-				</text>
+				</PanelText>
 			</g>
 		);
 	}
@@ -143,52 +105,56 @@ function BoxShape(props: { box: Box }): React.JSX.Element {
 					rx={16}
 					fill={C.tile}
 				/>
-				<text
+				<PanelText
 					x={box.x + 14}
-					y={box.y + 26}
-					fontSize={13}
-					fontWeight={700}
+					y={box.y + 8}
+					w={box.w - 28}
+					h={20}
+					font={FONT.small}
 					fill={C.muted}
 				>
 					{box.label}
-				</text>
-				<text
+				</PanelText>
+				<PanelText
 					x={box.x + 14}
-					y={box.y + 58}
-					fontSize={32}
-					fontWeight={800}
+					y={box.y + 30}
+					w={box.w - 28}
+					h={36}
+					font={FONT.num32}
 					fill={C.text}
 				>
 					{box.value}
-				</text>
+				</PanelText>
 			</g>
 		);
 	}
 	if (box.kind === 'row') {
 		return (
 			<g>
-				<text
+				<PanelText
 					x={box.x}
-					y={box.y + 14}
-					fontSize={13}
-					fontWeight={700}
+					y={box.y}
+					w={box.w / 2}
+					h={20}
+					font={FONT.small}
 					fill={C.muted}
 				>
 					{box.label}
-				</text>
-				<text
-					x={box.x + box.w}
-					y={box.y + 14}
-					fontSize={13}
-					fontWeight={700}
+				</PanelText>
+				<PanelText
+					x={box.x + box.w / 2}
+					y={box.y}
+					w={box.w / 2}
+					h={20}
+					font={FONT.small}
 					fill={C.text}
-					textAnchor="end"
+					align={ALIGN.right}
 				>
 					{box.text}
-				</text>
+				</PanelText>
 				<rect
 					x={box.x}
-					y={box.y + 22}
+					y={box.y + 24}
 					width={box.w}
 					height={6}
 					rx={3}
@@ -196,7 +162,7 @@ function BoxShape(props: { box: Box }): React.JSX.Element {
 				/>
 				<rect
 					x={box.x}
-					y={box.y + 22}
+					y={box.y + 24}
 					width={(box.w * box.percent) / 100}
 					height={6}
 					rx={3}
@@ -216,17 +182,17 @@ function BoxShape(props: { box: Box }): React.JSX.Element {
 				rx={16}
 				fill={fill}
 			/>
-			<text
-				x={box.x + box.w / 2}
-				y={box.y + box.h / 2 + 10}
-				fontSize={28}
-				fontWeight={800}
-				letterSpacing={2}
+			<PanelText
+				x={box.x + 14}
+				y={box.y + (box.h - 32) / 2}
+				w={box.w - 28}
+				h={32}
+				font={FONT.num32}
 				fill={ink}
-				textAnchor="middle"
+				align={ALIGN.center}
 			>
 				{box.label}
-			</text>
+			</PanelText>
 		</g>
 	);
 }
@@ -299,7 +265,7 @@ const ELEMENT_TITLES: Record<Element, string> = {
 };
 
 /** area of the chip in the header */
-const CHIP_AREA = { x: 330, y: 16, w: 134, h: 34 };
+const CHIP_AREA = { x: 334, y: 16, w: 126, h: 30 };
 
 /**
  * The page as on the panel (480 x 320): elements are clicked to configure them.
@@ -337,11 +303,13 @@ function BoxesPreview(props: {
 			aria-label={t('Vorschau %s', page.title)}
 			style={{ background: C.bg, display: 'block', fontFamily: 'Manrope, sans-serif', userSelect: 'none' }}
 		>
-			<PanelHeader title={page.title} />
+			<PanelHeader
+				title={page.title}
+				chip={page.chip}
+			/>
 			{page.chip && (
 				<g
 					style={{ cursor: 'pointer' }}
-					opacity={configured('state') ? 1 : 0.4}
 					onClick={() => onSelect('state')}
 				>
 					<rect
@@ -349,18 +317,11 @@ function BoxesPreview(props: {
 						y={CHIP_AREA.y}
 						width={CHIP_AREA.w}
 						height={CHIP_AREA.h}
-						fill="transparent"
+						fill={C.bg}
+						// dim like the other elements without a datapoint
+						opacity={configured('state') ? 0 : 0.6}
+						pointerEvents="all"
 					/>
-					<text
-						x={464}
-						y={36}
-						fontSize={13}
-						fontWeight={700}
-						fill={C.muted}
-						textAnchor="end"
-					>
-						{page.chip}
-					</text>
 				</g>
 			)}
 			{page.boxes.map((box, i) => {
@@ -419,13 +380,12 @@ export default function PowerEditor(props: Props): React.JSX.Element {
 	const fullWallbox: WallboxConfig = {
 		...wallbox,
 		powerId: wallbox.powerId || '#power',
-		chargingId: wallbox.chargingId || '#charging',
-		connectedId: wallbox.connectedId || '#connected',
 		energyId: wallbox.energyId || '#kwh',
 		durationId: wallbox.durationId || '#min',
 		enableId: wallbox.enableId || '#enable',
 	};
-	const get = sampleValues({ ...page, energy: fullEnergy, wallbox: fullWallbox });
+	const live = useLive();
+	const get = (id: string): StateValue | undefined => (id.startsWith('#') ? undefined : live(id));
 	const shown = isEnergy ? buildEnergyPage(fullEnergy, get) : buildWallboxPage(fullWallbox, get);
 	const elements = isEnergy ? ENERGY_ELEMENTS : WALLBOX_ELEMENTS;
 	// every element once, the chip of the wallbox in reading order after the big tile
@@ -446,7 +406,7 @@ export default function PowerEditor(props: Props): React.JSX.Element {
 			case 'power':
 				return !!wallbox.powerId;
 			case 'state':
-				return !!wallbox.chargingId || !!wallbox.connectedId;
+				return !!wallbox.stateId || !!wallbox.chargingId || !!wallbox.connectedId;
 			case 'energy':
 				return !!wallbox.energyId;
 			case 'duration':
@@ -579,17 +539,81 @@ export default function PowerEditor(props: Props): React.JSX.Element {
 		case 'state':
 			form = (
 				<>
-					{idField(t('Lädt (boolean, sonst gilt über 100 W)'), wallbox.chargingId, id =>
-						patchWallbox({ chargingId: id }),
+					{idField(t('Ladestatus (Zahl oder Buchstabe, optional)'), wallbox.stateId, id =>
+						patchWallbox({ stateId: id }),
 					)}
-					{idField(t('Auto verbunden (boolean)'), wallbox.connectedId, id =>
-						patchWallbox({ connectedId: id }),
+					{wallbox.stateId ? (
+						<>
+							<label className="ns-field">
+								{t('Bedeutung der Werte')}
+								<select
+									value={wallbox.stateMap ?? 'own'}
+									onChange={e => patchWallbox({ stateMap: e.target.value as WallboxStateMap })}
+								>
+									<option value="weidmueller">{t('Weidmüller AC SMART (0 bis 15)')}</option>
+									<option value="iec">{t('A bis F (IEC 61851)')}</option>
+									<option value="own">{t('Eigene Werte')}</option>
+								</select>
+							</label>
+							{(wallbox.stateMap ?? 'own') === 'own' && (
+								<>
+									<TextField
+										label={t('Werte für „lädt“')}
+										value={wallbox.chargingValues}
+										limit={40}
+										placeholder="3, 4"
+										onChange={chargingValues => patchWallbox({ chargingValues })}
+									/>
+									<TextField
+										label={t('Werte für „verbunden“')}
+										value={wallbox.connectedValues}
+										limit={40}
+										placeholder="1, 2"
+										onChange={connectedValues => patchWallbox({ connectedValues })}
+									/>
+									<TextField
+										label={t('Werte für „Fehler“')}
+										value={wallbox.errorValues}
+										limit={40}
+										placeholder="9"
+										onChange={errorValues => patchWallbox({ errorValues })}
+									/>
+									<p className="ns-hint">
+										{t('Mehrere Werte mit Komma trennen. Alle anderen bedeuten „kein Auto“.')}
+									</p>
+								</>
+							)}
+						</>
+					) : (
+						<>
+							{idField(t('Lädt (boolean, sonst gilt über 100 W)'), wallbox.chargingId, id =>
+								patchWallbox({ chargingId: id }),
+							)}
+							{idField(t('Auto verbunden (boolean)'), wallbox.connectedId, id =>
+								patchWallbox({ connectedId: id }),
+							)}
+						</>
 					)}
 				</>
 			);
 			break;
 		case 'energy':
-			form = idField(t('Geladen in kWh'), wallbox.energyId, id => patchWallbox({ energyId: id }));
+			form = (
+				<>
+					{idField(t('Geladene Energie'), wallbox.energyId, id => patchWallbox({ energyId: id }))}
+					<label className="ns-field">
+						{t('Einheit der Energie')}
+						<select
+							value={wallbox.energyUnit ?? 'kWh'}
+							onChange={e => patchWallbox({ energyUnit: e.target.value as 'kWh' | 'Wh' | 'mWh' })}
+						>
+							<option value="kWh">kWh</option>
+							<option value="Wh">Wh</option>
+							<option value="mWh">mWh</option>
+						</select>
+					</label>
+				</>
+			);
 			break;
 		case 'duration':
 			form = (
@@ -609,8 +633,23 @@ export default function PowerEditor(props: Props): React.JSX.Element {
 			);
 			break;
 		default:
-			form = idField(t('Laden erlaubt (boolean, der Knopf schaltet um)'), wallbox.enableId, id =>
-				patchWallbox({ enableId: id }),
+			form = (
+				<>
+					{idField(t('Laden erlaubt (der Knopf schaltet um)'), wallbox.enableId, id =>
+						patchWallbox({ enableId: id }),
+					)}
+					<label className="ns-field">
+						{t('Wert für „Laden starten“ (nur bei Zahlen)')}
+						<NumberField
+							value={wallbox.enableValue}
+							min={1}
+							optional
+							placeholder="1"
+							onCommit={enableValue => patchWallbox({ enableValue })}
+						/>
+						<small>{t('Bei true/false egal. „Laden stoppen“ schreibt 0.')}</small>
+					</label>
+				</>
 			);
 	}
 
@@ -633,7 +672,7 @@ export default function PowerEditor(props: Props): React.JSX.Element {
 					</PreviewFrame>
 					<p className="ns-help">
 						{t(
-							'Element anklicken oder in der Liste wählen = Datenpunkt einstellen · blasse Elemente haben noch keinen Datenpunkt und fehlen auf dem Panel · Werte in der Vorschau sind Beispiele',
+							'Element anklicken oder in der Liste wählen = Datenpunkt einstellen · blasse Elemente haben noch keinen Datenpunkt und fehlen auf dem Panel · die Werte sind live',
 						)}
 					</p>
 				</div>

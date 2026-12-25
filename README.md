@@ -20,7 +20,7 @@ own display software and Tasmota driver.
 - **Floor plan** with tiles per room and several floors, values like temperature right on the plan
 - **Pages:** room tiles (light, socket, shutter, heating, fan, selection, timer, lock and more), shutters, thermostat,
   energy and wallbox, waste collection, public transport departures, music (Alexa, Spotify), guest Wi-Fi with QR code,
-  alarm, charts, schedules and a service page
+  robot vacuum (with extra support for Valetudo), alarm, charts, schedules and a service page
 - **Notices** from any datapoint, with rules
 - **Screensaver** with clock and weather, night mode, accent color of your choice
 - **Seasons:** boot animation and screensaver decorated for Christmas and New Year, fireworks at midnight (can be
@@ -198,6 +198,23 @@ endorsed by Sonoff or ITEAD. Tasmota is an independent open source project.
 	Placeholder for the next version (at the beginning of the line):
 	### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+* (Christian Lerch) Room pages and tile pages take up to 24 tiles on 4 pages, turned by swiping or with the button at the top right
+* (Christian Lerch) Wallbox page: the charging state can be a number or a letter, with a preset for the Weidmüller AC SMART; energy in Wh and mWh
+* (Christian Lerch) A floor can show a tile page instead of the floor plan
+* (Christian Lerch) New tile "Page": opens a page and shows its symbol and status, in the accent color when it reports something, red for an alarm
+* (Christian Lerch) Floor plan: tiles from a height of 56 px show the temperature
+* (Christian Lerch) Floor plan editor: a click beside the plan clears the selection
+* (Christian Lerch) Tiles: a long title or text gets a smaller font instead of being cut off, measured with the real letter widths of the display
+* (Christian Lerch) Admin: all previews show live values, and text in the size of the panel
+* (Christian Lerch) Panel: no small dots left over from buttons of the page before, and a page is no longer drawn twice when a value changes meanwhile
+* (Christian Lerch) Network page: values without a datapoint are left out; with only the guest network set up, the QR code is shown large right away
+* (Christian Lerch) Shutter page: every shutter has its own stop button all the time, and says OPEN or CLOSED instead of a bare percentage
+* (Christian Lerch) Menu: the tiles look like the page tiles, with arrow or lock, two lines of status and red for an alarm
+* (Christian Lerch) Pages in the admin: pages that are not in the menu have their own list, with the symbols of the panel
+* (Christian Lerch) New page "Robot vacuum": rooms, status, battery and buttons of any robot with own datapoints; for Valetudo only the folder is chosen, rooms, suction, water, mode and wear parts come from the robot
+* (Christian Lerch) Tiles of the kind "Button" offer the rooms and buttons of the robot vacuum
+
 ### 0.2.0 (2026-12-25)
 * (Christian Lerch) The panels page shows the next step until driver and display software are installed
 * (Christian Lerch) Floor plan: low tiles show the temperature in a smaller font, the editor shows the real values

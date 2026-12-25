@@ -2,6 +2,9 @@ import { expect } from 'chai';
 import {
 	DEFAULT_ROOMS,
 	floorNameProblem,
+	floorPageOf,
+	titleWithTurn,
+	withFloorPage,
 	floorNames,
 	floorOf,
 	floorplanMessages,
@@ -20,10 +23,10 @@ import {
 
 describe('floorplan', () => {
 	it('gives the title the space the floor tabs leave', () => {
-		expect(titleFits('A'.repeat(25), 1)).to.equal(true);
-		expect(titleFits('A'.repeat(25), 3)).to.equal(false);
-		expect(titleFits('A'.repeat(17), 3)).to.equal(true);
-		expect(titleFits('A'.repeat(30), 1)).to.equal(false);
+		expect(titleFits('A'.repeat(30), 1)).to.equal(true);
+		expect(titleFits('A'.repeat(30), 3)).to.equal(false);
+		expect(titleFits('A'.repeat(20), 3)).to.equal(true);
+		expect(titleFits('A'.repeat(45), 1)).to.equal(false);
 	});
 
 	it('knows when a name does not fit where it is written', () => {
@@ -89,6 +92,8 @@ describe('floorplan', () => {
 
 		it('makes the temperature smaller in low tiles and puts it beside the name in very low ones', () => {
 			expect(roomLabel([[0, 0, 168, 60]], 'Kinderzimmer', true).temp).to.equal('small');
+			expect(roomLabel([[4, 96, 160, 56]], 'Kinderzimmer', true).temp).to.equal('small');
+			expect(roomLabel([[4, 96, 160, 55]], 'Kinderzimmer', true).temp).to.equal('none');
 			expect(roomLabel([[0, 0, 240, 40]], 'Kinderzimmer', true).temp).to.equal('beside');
 			expect(roomLabel([[0, 0, 168, 40]], 'Kinderzimmer', true).temp).to.equal('none');
 			const room = {
@@ -405,6 +410,18 @@ describe('floorplan', () => {
 			]);
 		expect(tile(false)[1]).to.equal('fp~r~0~0~136~96~6372~8518~Müll~~0~0~1~morgen: Gelber Sack');
 		expect(tile(true)[1]).to.equal('fp~r~0~0~136~96~64325~64325~Müll~~1~0~1~morgen: Gelber Sack');
+	});
+
+	it('keeps the tile pages of the floors', () => {
+		expect(floorPageOf(undefined, 'EG')).to.equal(undefined);
+		expect(floorPageOf({}, 'constructor')).to.equal(undefined);
+		const pages = withFloorPage(undefined, ['EG', 'OG'], 'EG', 'k');
+		expect(pages).to.deep.equal({ EG: 'k' });
+		// renamed, then deleted
+		expect(withFloorPage(pages, ['KG', 'OG'], 'KG', 'k')).to.deep.equal({ KG: 'k' });
+		expect(withFloorPage(pages, ['OG'], 'EG', undefined)).to.deep.equal({});
+		expect(titleWithTurn('HAUS', 2, '1/2')).to.equal('HAUS 1/2');
+		expect(titleWithTurn('EIN SEHR LANGER TITEL VOM HAUS', 3, '1/2')).to.match(/^EIN .* 1\/2$/);
 	});
 
 	it('accepts only floor names that keep the floors apart', () => {

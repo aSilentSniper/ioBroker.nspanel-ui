@@ -37,6 +37,8 @@ declare global {
 			pages: string;
 			/** floor names, e.g. EG, OG */
 			floors: string[];
+			/** tile page a floor shows instead of the floor plan: page id by floor name */
+			floorPages: Record<string, string>;
 			planTitle: string;
 			/** seconds without touch until the screensaver, 0 = never */
 			saverTimeout: number;

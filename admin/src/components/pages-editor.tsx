@@ -1,9 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { AdminConnection as Connection } from '@iobroker/adapter-react-v5';
-import type { RoomConfig } from '../../../src/lib/floorplan';
+import { MAX_ROOM_TILES, type RoomConfig } from '../../../src/lib/floorplan';
 import {
-	iconOf,
-	PAGE_ICON_PATHS,
 	PAGE_ICONS,
 	PAGE_TYPES,
 	readSecrets,
@@ -20,6 +18,8 @@ import {
 	DEMO_DETAILS_PAGE,
 	DEMO_ENERGY_PAGE,
 	DEMO_MUSIC_PAGE,
+	DEMO_ROBOT_PAGE,
+	DEMO_VALETUDO_PAGE,
 	DEMO_SCHEDULE_PAGE,
 	DEMO_NETWORK_PAGE,
 	DEMO_SERVICE_PAGE,
@@ -28,7 +28,7 @@ import {
 	DEMO_WALLBOX_PAGE,
 } from '../../../src/lib/pages';
 import { pageNeedsPin } from '../../../src/lib/pinpage';
-import { FONT, rgb565ToHex } from '../../../src/lib/draw';
+import { ALIGN, FONT, rgb565ToHex } from '../../../src/lib/draw';
 import { symbolGlyph } from '../../../src/lib/symbols';
 import SymbolPicker from './symbol-picker';
 import { useConfirm } from './confirm';
@@ -36,6 +36,7 @@ import DrawnEditor from './drawn-editor';
 import MusicEditor from './music-editor';
 import NetworkEditor from './network-editor';
 import PowerEditor from './power-editor';
+import RobotEditor from './robot-editor';
 import ScreenEditor from './screen-editor';
 import ShutterEditor from './shutter-editor';
 import { DEFAULT_THEME, INK_ON_COLOR } from '../../../src/lib/protocol';
@@ -46,6 +47,7 @@ import {
 	LIST_FULL,
 	LIST_WITH_CARD,
 	rowName,
+	trashJsonId,
 	ROW_HEIGHT,
 	ROW_STEP,
 	ROW_TOP,
@@ -54,18 +56,24 @@ import {
 import {
 	buildDeparturesPage,
 	DEFAULT_ROWS,
+	departuresId,
+	destinationWidth,
 	ROW_STEP as DEP_STEP,
 	ROW_TOP as DEP_TOP,
 	type DeparturesPage,
 } from '../../../src/lib/departurepage';
 import RoomPageEditor from './roompage-editor';
+import { TYPE_INFO } from './page-types';
 import EditorHeader from './editor-header';
 import NumberField from './number-field';
 import PreviewFrame from './preview-frame';
 import Switch from './switch';
 import TextField from './text-field';
 import Empty from './empty';
-import PanelHeader, { PANEL_FONT, PANEL_NUMBER_FONT } from './panel-header';
+import PanelHeader from './panel-header';
+import PanelText from './panel-text';
+import { ICON_SYMBOLS, pageSymbol } from '../../../src/lib/pagestatus';
+import { useLive, useNow } from './live';
 import { t } from '../../../src/lib/i18n';
 
 interface Props {
@@ -97,163 +105,6 @@ interface Props {
 
 const C = { ...DEFAULT_THEME, accent: 'var(--panel-accent)' };
 
-const TYPE_INFO: Record<PageType, { label: string; sub: string; kind: string }> = {
-	tiles: {
-		get label(): string {
-			return t('Kachelseite');
-		},
-		get sub(): string {
-			return t('3 × 2 freie Plätze');
-		},
-		get kind(): string {
-			return t('Kachelseite');
-		},
-	},
-	trash: {
-		get label(): string {
-			return t('Müll');
-		},
-		get sub(): string {
-			return t('Kalender, nächste Termine');
-		},
-		get kind(): string {
-			return t('Listenseite · Müll');
-		},
-	},
-	departures: {
-		get label(): string {
-			return t('Abfahrten');
-		},
-		get sub(): string {
-			return t('Haltestelle, nächste Verbindungen');
-		},
-		get kind(): string {
-			return t('Listenseite · Abfahrten');
-		},
-	},
-	energy: {
-		get label(): string {
-			return t('Energie');
-		},
-		get sub(): string {
-			return t('Netzbezug, Phasen, Heute');
-		},
-		get kind(): string {
-			return t('Energieseite');
-		},
-	},
-	wallbox: {
-		get label(): string {
-			return t('Wallbox');
-		},
-		get sub(): string {
-			return t('Laden, Leistung, Start/Stopp');
-		},
-		get kind(): string {
-			return t('Wallboxseite');
-		},
-	},
-	shutters: {
-		get label(): string {
-			return t('Rollos');
-		},
-		get sub(): string {
-			return t('alle Rollos, Filter, ▲ ▼');
-		},
-		get kind(): string {
-			return t('Rolloseite');
-		},
-	},
-	screen: {
-		get label(): string {
-			return t('Leinwand');
-		},
-		get sub(): string {
-			return t('Hoch, Runter, Kino-Szene');
-		},
-		get kind(): string {
-			return t('Leinwandseite');
-		},
-	},
-	network: {
-		get label(): string {
-			return t('Netzwerk');
-		},
-		get sub(): string {
-			return t('Speed, Geräte, Gast-WLAN-QR');
-		},
-		get kind(): string {
-			return t('Netzwerkseite');
-		},
-	},
-	music: {
-		get label(): string {
-			return t('Musik');
-		},
-		get sub(): string {
-			return t('Alexa, Spotify oder frei');
-		},
-		get kind(): string {
-			return t('Musikseite');
-		},
-	},
-	service: {
-		get label(): string {
-			return t('Service');
-		},
-		get sub(): string {
-			return t('Update, Info, Relais, Neustart, mit PIN');
-		},
-		get kind(): string {
-			return t('Serviceseite');
-		},
-	},
-	climate: {
-		get label(): string {
-			return t('Thermostat');
-		},
-		get sub(): string {
-			return t('Heizkreise, Soll, Betriebsart');
-		},
-		get kind(): string {
-			return t('Thermostatseite');
-		},
-	},
-	alarm: {
-		get label(): string {
-			return t('Alarm');
-		},
-		get sub(): string {
-			return t('Scharf, unscharf, mit PIN');
-		},
-		get kind(): string {
-			return t('Alarmseite');
-		},
-	},
-	chart: {
-		get label(): string {
-			return t('Diagramm');
-		},
-		get sub(): string {
-			return t('Säulen oder Linie aus dem Verlauf');
-		},
-		get kind(): string {
-			return t('Diagrammseite');
-		},
-	},
-	schedule: {
-		get label(): string {
-			return t('Zeitplan');
-		},
-		get sub(): string {
-			return t('Schaltzeiten, am Panel änderbar');
-		},
-		get kind(): string {
-			return t('Zeitplanseite');
-		},
-	},
-};
-
 const ICON_LABELS: Record<PageIcon, string> = {
 	get bin(): string {
 		return t('Tonne');
@@ -277,38 +128,12 @@ const ICON_LABELS: Record<PageIcon, string> = {
 };
 
 /**
- * Line drawing of a menu symbol.
- *
- * @param props
- * @param props.icon which symbol
- * @param props.size size in pixels
- */
-function Icon(props: { icon: PageIcon; size?: number }): React.JSX.Element {
-	const size = props.size ?? 22;
-	return (
-		<svg
-			width={size}
-			height={size}
-			viewBox="0 0 24 24"
-			fill="none"
-			stroke="currentColor"
-			strokeWidth={2}
-			strokeLinecap="round"
-			strokeLinejoin="round"
-			aria-hidden="true"
-		>
-			<path d={PAGE_ICON_PATHS[props.icon]} />
-		</svg>
-	);
-}
-
-/**
  * Makes an id from a page name that no other page uses.
  *
  * @param name page name
  * @param pages existing pages
  */
-function newId(name: string, pages: PageConfig[]): string {
+export function newId(name: string, pages: PageConfig[]): string {
 	const base =
 		name
 			.toLowerCase()
@@ -324,72 +149,29 @@ function newId(name: string, pages: PageConfig[]): string {
 	return id;
 }
 
-const SAMPLE = (days: number[]): string =>
-	JSON.stringify(
-		[
-			[t('Gelber Sack'), '#ffd60a'],
-			[t('Biotonne'), '#8b5e3c'],
-			[t('Papiertonne'), '#2f6feb'],
-			[t('Restmüll'), '#9aa0aa'],
-		].map(([name, color], i) => ({
-			name,
-			_color: color,
-			daysLeft: days[i],
-			// Wed 28.10.2026 is "tomorrow" in the sample
-			nextDate: new Date(2026, 9, 27 + days[i]).getTime(),
-			_completed: false,
-		})),
-	);
+const SAMPLE_DAYS = [1, 2, 6, 8];
+/** garbage collections of the example */
+const SAMPLE = JSON.stringify(
+	[
+		[t('Gelber Sack'), '#ffd60a'],
+		[t('Biotonne'), '#8b5e3c'],
+		[t('Papiertonne'), '#2f6feb'],
+		[t('Restmüll'), '#9aa0aa'],
+	].map(([name, color], i) => ({
+		name,
+		_color: color,
+		daysLeft: SAMPLE_DAYS[i],
+		// Wed 28.10.2026 is "tomorrow" in the sample
+		nextDate: new Date(2026, 9, 27 + SAMPLE_DAYS[i]).getTime(),
+		_completed: false,
+	})),
+);
 
 /** Tuesday 27.10.2026, 19:00: tomorrow's bin is due */
 const SAMPLE_NOW = new Date(2026, 9, 27, 19, 0);
 
-const dep = (minutes: number): string => new Date(SAMPLE_NOW.getTime() + minutes * 60_000).toISOString();
-const DEPARTURE_SAMPLE = JSON.stringify([
-	{
-		category: 'RE',
-		line: 'RE 5',
-		get destination(): string {
-			return t('Hauptbahnhof');
-		},
-		plannedTime: dep(3),
-		actualTime: dep(6),
-		platform: '2',
-	},
-	{
-		category: 'S',
-		line: 'S 1',
-		get destination(): string {
-			return t('Flughafen');
-		},
-		plannedTime: dep(11),
-		actualTime: dep(11),
-		platform: '4',
-	},
-	{
-		category: 'S',
-		line: 'S 3',
-		get destination(): string {
-			return t('Nordstadt');
-		},
-		plannedTime: dep(18),
-		actualTime: dep(18),
-		platform: '3',
-	},
-	{
-		category: 'RB',
-		line: 'RB 12',
-		get destination(): string {
-			return t('Südring');
-		},
-		plannedTime: dep(24),
-		actualTime: dep(24),
-		cancelled: true,
-	},
-]);
-
 /**
- * The departure board as on the panel (480 x 320) with sample data.
+ * The departure board as on the panel (480 x 320) .
  *
  * @param props
  * @param props.page what the panel shows
@@ -429,57 +211,68 @@ function DeparturesPreview(props: { page: DeparturesPage }): React.JSX.Element {
 							rx={8}
 							fill={rgb565ToHex(row.color)}
 						/>
-						<text
-							x={60}
-							y={y + 33}
-							fontSize={18}
-							fontWeight={800}
-							fill="#ffffff"
-							textAnchor="middle"
+						<PanelText
+							x={30}
+							y={y + 11}
+							w={60}
+							h={32}
+							font={FONT.num24}
+							fill={'#ffffff'}
+							align={ALIGN.center}
 						>
 							{row.line}
-						</text>
-						<text
+						</PanelText>
+						<PanelText
 							x={102}
-							y={y + 22}
-							fontSize={16}
-							fontWeight={700}
+							y={y + 5}
+							w={206}
+							h={24}
+							font={FONT.text}
 							fill={row.cancelled ? C.muted : C.text}
-							textDecoration={row.cancelled ? 'line-through' : undefined}
 						>
 							{row.direction}
-						</text>
-						<text
+						</PanelText>
+						{row.cancelled && (
+							<rect
+								x={102}
+								y={y + 17}
+								width={destinationWidth(row.direction)}
+								height={2}
+								fill={C.muted}
+							/>
+						)}
+						<PanelText
 							x={102}
-							y={y + 43}
-							fontSize={12}
-							fontWeight={700}
+							y={y + 30}
+							w={206}
+							h={20}
+							font={FONT.small}
 							fill={row.cancelled ? C.accent : C.muted}
 						>
 							{row.sub}
-						</text>
+						</PanelText>
 						{row.delay > 0 && (
-							<text
-								x={356}
-								y={y + 34}
-								fontSize={18}
-								fontWeight={800}
+							<PanelText
+								x={310}
+								y={y + 15}
+								w={44}
+								h={24}
+								font={FONT.num24}
 								fill={C.accent}
-								textAnchor="end"
-							>
-								+{row.delay}
-							</text>
+								align={ALIGN.right}
+							>{`+${row.delay}`}</PanelText>
 						)}
-						<text
-							x={450}
-							y={y + 38}
-							fontSize={30}
-							fontWeight={800}
+						<PanelText
+							x={356}
+							y={y + 7}
+							w={94}
+							h={40}
+							font={FONT.num32}
 							fill={row.cancelled ? C.muted : C.text}
-							textAnchor="end"
+							align={ALIGN.right}
 						>
 							{row.when}
-						</text>
+						</PanelText>
 					</g>
 				);
 			})}
@@ -488,27 +281,7 @@ function DeparturesPreview(props: { page: DeparturesPage }): React.JSX.Element {
 }
 
 /**
- * Lines of a text that the panel wraps at word boundaries (xstr), with an estimated number of letters per line.
- *
- * @param text the text
- * @param letters letters that fit into one line
- * @param max lines that fit into the box
- */
-function wrapped(text: string, letters: number, max: number): string[] {
-	const lines = text.split(' ').reduce<string[]>((all, word) => {
-		const last = all[all.length - 1];
-		if (last !== undefined && `${last} ${word}`.length <= letters) {
-			all[all.length - 1] = `${last} ${word}`;
-		} else {
-			all.push(word);
-		}
-		return all;
-	}, []);
-	return lines.slice(0, max);
-}
-
-/**
- * The garbage page as on the panel (480 x 320) with sample data. Positions as in the HMI (ls~c, ls~r),
+ * The garbage page as on the panel (480 x 320). Positions as in the HMI (ls~c, ls~r),
  * moved 10 px to the right into design coordinates.
  *
  * @param props
@@ -518,10 +291,6 @@ function TrashPreview(props: { page: TrashPage }): React.JSX.Element {
 	const { page } = props;
 	const card = page.card;
 	const [lx, lw] = card ? LIST_WITH_CARD : LIST_FULL;
-	// title: Barlow 48 for short words, else Barlow 32, in a box of 168 x 96
-	const titleSize = card?.big ? 48 : 32;
-	const titleLines = card ? wrapped(card.title, card.big ? 7 : 10, card.big ? 2 : 3) : [];
-	const subLines = card ? wrapped(card.sub, 18, 2) : [];
 	return (
 		<svg
 			viewBox="0 0 480 320"
@@ -529,7 +298,7 @@ function TrashPreview(props: { page: TrashPage }): React.JSX.Element {
 			height={320}
 			role="img"
 			aria-label={t('Vorschau der Müllseite')}
-			style={{ background: C.bg, display: 'block', fontFamily: PANEL_FONT, userSelect: 'none' }}
+			style={{ background: C.bg, display: 'block', userSelect: 'none' }}
 		>
 			<PanelHeader
 				title={page.title}
@@ -545,41 +314,39 @@ function TrashPreview(props: { page: TrashPage }): React.JSX.Element {
 						rx={16}
 						fill={rgb565ToHex(card.color)}
 					/>
-					<text
+					<PanelText
 						x={32}
-						y={88}
-						dominantBaseline="central"
-						fontSize={24}
-						fontWeight={800}
-						style={{ fontFamily: PANEL_NUMBER_FONT }}
+						y={74}
+						w={168}
+						h={28}
+						font={FONT.num24}
+						fill={INK_ON_COLOR}
 					>
 						{card.top}
-					</text>
-					{titleLines.map((line, i) => (
-						<text
-							key={line}
-							x={32}
-							y={104 + i * titleSize + titleSize / 2}
-							dominantBaseline="central"
-							fontSize={titleSize}
-							fontWeight={800}
-							style={{ fontFamily: PANEL_NUMBER_FONT }}
-						>
-							{line}
-						</text>
-					))}
-					{subLines.map((line, i) => (
-						<text
-							key={line}
-							x={32}
-							y={204 + i * 18 + 9}
-							dominantBaseline="central"
-							fontSize={17}
-							fontWeight={700}
-						>
-							{line}
-						</text>
-					))}
+					</PanelText>
+					{/* Barlow 48 for short words, else Barlow 32 */}
+					<PanelText
+						x={32}
+						y={104}
+						w={168}
+						h={96}
+						font={card.big ? FONT.num48 : FONT.num32}
+						lines={card.big ? 2 : 4}
+						fill={INK_ON_COLOR}
+					>
+						{card.title}
+					</PanelText>
+					<PanelText
+						x={32}
+						y={204}
+						w={168}
+						h={36}
+						font={FONT.small}
+						lines={2}
+						fill={INK_ON_COLOR}
+					>
+						{card.sub}
+					</PanelText>
 					{card.button && (
 						<g>
 							<rect
@@ -589,17 +356,17 @@ function TrashPreview(props: { page: TrashPage }): React.JSX.Element {
 								height={44}
 								rx={11}
 							/>
-							<text
-								x={116}
-								y={270}
-								dominantBaseline="central"
-								fontSize={22}
-								fontWeight={700}
+							<PanelText
+								x={32}
+								y={248}
+								w={168}
+								h={44}
+								font={FONT.text}
 								fill={C.text}
-								textAnchor="middle"
+								align={ALIGN.center}
 							>
 								{card.button}
-							</text>
+							</PanelText>
 						</g>
 					)}
 				</g>
@@ -625,54 +392,52 @@ function TrashPreview(props: { page: TrashPage }): React.JSX.Element {
 							height={ROW_HEIGHT - 28}
 							fill={rgb565ToHex(row.color)}
 						/>
-						<text
+						<PanelText
 							x={lx + 20}
-							y={y + 17}
-							dominantBaseline="central"
-							fontSize={name.font === FONT.text ? 22 : 17}
-							fontWeight={700}
+							y={y + 5}
+							w={name.width}
+							h={24}
+							font={name.font}
 							fill={C.text}
 						>
 							{name.text}
-						</text>
-						<text
+						</PanelText>
+						<PanelText
 							x={lx + 20}
-							y={y + 40}
-							dominantBaseline="central"
-							fontSize={17}
-							fontWeight={700}
+							y={y + 30}
+							w={128}
+							h={20}
+							font={FONT.small}
 							fill={C.muted}
 						>
 							{row.date}
-						</text>
-						<text
-							x={lx + lw - 10}
-							y={y + 27}
-							dominantBaseline="central"
-							fontSize={32}
-							fontWeight={800}
+						</PanelText>
+						<PanelText
+							x={lx + lw - 118}
+							y={y + 7}
+							w={108}
+							h={40}
+							font={FONT.num32}
 							fill={C.text}
-							textAnchor="end"
-							style={{ fontFamily: PANEL_NUMBER_FONT }}
+							align={ALIGN.right}
 						>
 							{row.when}
-						</text>
+						</PanelText>
 					</g>
 				);
 			})}
 			{page.rows.length === 0 && !card && (
-				<text
-					x={240}
-					y={168}
-					dominantBaseline="central"
-					fontSize={32}
-					fontWeight={800}
+				<PanelText
+					x={20}
+					y={150}
+					w={440}
+					h={36}
+					font={FONT.num32}
 					fill={C.muted}
-					textAnchor="middle"
-					style={{ fontFamily: PANEL_NUMBER_FONT }}
+					align={ALIGN.center}
 				>
 					{t('Keine Termine gefunden')}
-				</text>
+				</PanelText>
 			)}
 		</svg>
 	);
@@ -695,6 +460,8 @@ function demoPages(): { key: string; label: string; page: PageConfig }[] {
 		{ key: 'music', label: t('Musik'), page: DEMO_MUSIC_PAGE },
 		{ key: 'climate', label: t('Thermostat'), page: DEMO_CLIMATE_PAGE },
 		{ key: 'alarm', label: t('Alarm'), page: DEMO_ALARM_PAGE },
+		{ key: 'robot', label: t('Saugroboter'), page: DEMO_ROBOT_PAGE },
+		{ key: 'valetudo', label: 'Valetudo', page: DEMO_VALETUDO_PAGE },
 		{ key: 'chart', label: t('Diagramm'), page: DEMO_CHART_PAGE },
 		{ key: 'schedule', label: t('Zeitplan'), page: DEMO_SCHEDULE_PAGE },
 		{ key: 'details', label: t('Details'), page: DEMO_DETAILS_PAGE },
@@ -717,7 +484,10 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 	);
 	const [designing, setDesigning] = useState(false);
 	const [picking, setPicking] = useState(false);
-	const [tomorrow, setTomorrow] = useState(true);
+	/** the garbage page with a collection tomorrow, in place of the live data */
+	const [example, setExample] = useState(false);
+	const live = useLive();
+	const now = useNow();
 	const [confirm, confirmDialog] = useConfirm();
 	const typesRef = useRef<HTMLDivElement>(null);
 	const propsRef = useRef<HTMLDivElement>(null);
@@ -735,11 +505,7 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 	const patch = (changes: Partial<PageConfig>): void =>
 		onChange(pages.map((entry, i) => (i === index ? { ...entry, ...changes } : entry)));
 	const patchTrash = (changes: Partial<TrashConfig>): void => patch({ trash: { ...page?.trash, ...changes } });
-	const move = (at: number, by: number): void => {
-		const target = at + by;
-		if (target < 0 || target >= pages.length) {
-			return;
-		}
+	const swap = (at: number, target: number): void => {
 		const next = [...pages];
 		[next[at], next[target]] = [next[target], next[at]];
 		onChange(next);
@@ -773,13 +539,30 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 		setPicking(false);
 		showProps();
 	};
+	/**
+	 * room pages and tile pages with a tile that opens a page
+	 *
+	 * @param id id of the page
+	 */
+	const tilesTo = (id: string): string[] => [
+		...rooms
+			.filter(room => room.tiles?.some(tile => tile.pageId === id))
+			.map(room => t('Raumseite „%s“', room.name)),
+		...pages
+			.filter(entry => entry.tiles?.some(tile => tile.pageId === id))
+			.map(entry => t('Seite „%s“', entry.name)),
+	];
 	const remove = (): void =>
 		confirm({
 			title: t('Seite „%s“ löschen?', page?.name),
-			text:
+			text: [
 				page?.type === 'network'
 					? t('Alle Einstellungen der Seite und das WLAN-Passwort gehen verloren.')
 					: t('Alle Einstellungen der Seite gehen verloren.'),
+				...(page && tilesTo(page.id).length > 0
+					? [t('Kacheln, die sie öffnen: %s.', tilesTo(page.id).join(', '))]
+					: []),
+			].join(' '),
 			ok: t('Löschen'),
 			run: () => {
 				const rest = pages.filter((_, i) => i !== index);
@@ -815,7 +598,11 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 												? t('%s Zeiten', (entry.schedule?.items ?? []).length)
 												: entry.type === 'alarm' || entry.type === 'chart'
 													? TYPE_INFO[entry.type].label
-													: t('%s von 6 Kacheln', (entry.tiles ?? []).length);
+													: entry.type === 'robot'
+														? entry.robot?.kind === 'valetudo'
+															? 'Valetudo'
+															: t('%s Räume', (entry.robot?.rooms ?? []).length)
+														: t('%s Kacheln', (entry.tiles ?? []).length);
 
 	if (
 		designing &&
@@ -845,6 +632,27 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 		);
 	}
 
+	if (designing && page?.type === 'robot') {
+		return (
+			<RobotEditor
+				page={page}
+				accent={props.accent}
+				onPatch={patch}
+				onBack={() => setDesigning(false)}
+				onPick={onPick}
+				socket={props.socket}
+				onTilePage={tiles => {
+					const name = t('REINIGUNG');
+					onChange([
+						...pages,
+						{ id: newId(name, pages), name, type: 'tiles', tiles: tiles.slice(0, MAX_ROOM_TILES) },
+					]);
+					setSelected(pages.length);
+				}}
+			/>
+		);
+	}
+
 	if (designing && page?.type === 'music') {
 		return (
 			<MusicEditor
@@ -862,6 +670,7 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 		return (
 			<NetworkEditor
 				page={page}
+				accent={props.accent}
 				onPatch={patch}
 				onBack={() => setDesigning(false)}
 				onPick={onPick}
@@ -893,6 +702,7 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 		return (
 			<ShutterEditor
 				page={page}
+				accent={props.accent}
 				onPatch={patch}
 				onBack={() => setDesigning(false)}
 				onPick={onPick}
@@ -908,6 +718,7 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 				chipText=""
 				tiles={normalizeTiles(page.tiles ?? [])}
 				linkPages={pages}
+				ownPageId={page.id}
 				onOpenPage={id => setSelected(pages.findIndex(entry => entry.id === id))}
 				hasPin={props.hasPin}
 				onTiles={next => patch({ tiles: next })}
@@ -920,8 +731,9 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 
 	if (designing && page?.type === 'trash') {
 		const config = page.trash;
-		// "nothing tomorrow": the next bin is 3 days away
-		const shown = buildTrashPage(config, SAMPLE(tomorrow ? [1, 2, 6, 8] : [3, 4, 6, 8]), SAMPLE_NOW);
+		const shown = example
+			? buildTrashPage(config, SAMPLE, SAMPLE_NOW)
+			: buildTrashPage(config, live(trashJsonId(config)), now);
 		return (
 			<div>
 				<EditorHeader
@@ -931,17 +743,12 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 					<span style={{ flexGrow: 1 }} />
 					<button
 						type="button"
-						className={`ns-btn${tomorrow ? ' on' : ''}`}
-						onClick={() => setTomorrow(true)}
+						className={`ns-btn${example ? ' on' : ''}`}
+						aria-pressed={example}
+						title={t('Zeigt die große Karte mit erfundenen Terminen statt der Live-Daten')}
+						onClick={() => setExample(!example)}
 					>
-						{t('Vorschau: morgen Abholung')}
-					</button>
-					<button
-						type="button"
-						className={`ns-btn${tomorrow ? '' : ' on'}`}
-						onClick={() => setTomorrow(false)}
-					>
-						{t('Vorschau: nichts morgen')}
+						{t('Beispiel: morgen Abholung')}
 					</button>
 				</EditorHeader>
 				<div className="ns-editor">
@@ -951,7 +758,7 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 						</PreviewFrame>
 						<p className="ns-hint">
 							{t(
-								'Vorschau des Panels, vergrößert, mit Beispieldaten. Die große Karte erscheint, sobald eine Abholung ansteht; sonst zeigt die Seite nur die Liste.',
+								'Vorschau des Panels, vergrößert, mit Live-Daten. Die große Karte erscheint, sobald eine Abholung ansteht; sonst zeigt die Seite nur die Liste.',
 							)}
 						</p>
 					</div>
@@ -1033,7 +840,7 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 
 	if (designing && page?.type === 'departures') {
 		const config = page.departures;
-		const shown = buildDeparturesPage(config, DEPARTURE_SAMPLE, SAMPLE_NOW);
+		const shown = buildDeparturesPage(config, live(departuresId(config)), now);
 		const patchDep = (changes: Partial<DeparturesConfig>): void => patch({ departures: { ...config, ...changes } });
 		const source = config?.source ?? 'dbtimetables';
 		return (
@@ -1049,7 +856,7 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 						</PreviewFrame>
 						<p className="ns-hint">
 							{t(
-								'Vorschau des Panels, vergrößert, mit Beispieldaten. Das „+3“ ist die Verspätung in Minuten, eine ausfallende Fahrt ist durchgestrichen und mit „Fällt aus“ markiert.',
+								'Vorschau des Panels, vergrößert, mit Live-Daten. Ein „+3“ ist die Verspätung in Minuten, eine ausfallende Fahrt ist durchgestrichen und mit „Fällt aus“ markiert.',
 							)}
 						</p>
 					</div>
@@ -1122,7 +929,57 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 		? rooms
 				.filter(room => opensOf(room) === `page:${page.id}`)
 				.map(room => t('Kachel „%s“%s', room.name, room.floor ? ` (${room.floor})` : ''))
+				.concat(tilesTo(page.id))
 		: [];
+
+	// the order only counts in the menu, so only its pages have arrows; new pages end up at the end of the menu
+	const inMenu = pages.flatMap((entry, i) => (entry.menu === false ? [] : [i]));
+	const notInMenu = pages.flatMap((entry, i) => (entry.menu === false ? [i] : []));
+	const arrow = (i: number, target: number | undefined, up: boolean): React.JSX.Element => (
+		<button
+			type="button"
+			className="ns-btn icon"
+			aria-label={up ? t('%s nach oben', pages[i].name) : t('%s nach unten', pages[i].name)}
+			title={up ? t('Nach oben') : t('Nach unten')}
+			disabled={target === undefined}
+			onClick={() => target !== undefined && swap(i, target)}
+		>
+			{up ? '↑' : '↓'}
+		</button>
+	);
+	const pageRow = (i: number, before?: number, after?: number): React.JSX.Element => {
+		const entry = pages[i];
+		return (
+			<div
+				key={entry.id}
+				className={`ns-pagerow${i === index ? ' active' : ''}`}
+			>
+				<button
+					type="button"
+					className="ns-pagerow-main"
+					aria-current={i === index ? 'true' : undefined}
+					onClick={() => {
+						setSelected(i);
+						showProps();
+					}}
+				>
+					<span
+						className="ns-pageicon"
+						aria-hidden="true"
+					>
+						<span className="ns-mdi">{symbolGlyph(pageSymbol(entry))}</span>
+					</span>
+					<span className="ns-pagename">
+						<strong>{entry.name}</strong>
+						<small>{TYPE_INFO[entry.type].kind}</small>
+					</span>
+					<span className="ns-pagestatus">{status(entry)}</span>
+				</button>
+				{entry.menu !== false && arrow(i, before, true)}
+				{entry.menu !== false && arrow(i, after, false)}
+			</div>
+		);
+	};
 
 	return (
 		<div className="ns-card">
@@ -1217,61 +1074,22 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 							onAction={togglePicking}
 						/>
 					)}
-					{pages.map((entry, i) => (
-						<div
-							key={entry.id}
-							className={`ns-pagerow${i === index ? ' active' : ''}`}
-						>
-							<button
-								type="button"
-								className="ns-pagerow-main"
-								aria-current={i === index ? 'true' : undefined}
-								onClick={() => {
-									setSelected(i);
-									showProps();
-								}}
-							>
-								<span
-									className="ns-pageicon"
-									aria-hidden="true"
-								>
-									{entry.symbol ? (
-										<span className="ns-mdi">{symbolGlyph(entry.symbol)}</span>
-									) : (
-										<Icon icon={iconOf(entry)} />
-									)}
-								</span>
-								<span className="ns-pagename">
-									<strong>{entry.name}</strong>
-									<small>{TYPE_INFO[entry.type].kind}</small>
-								</span>
-								<span className="ns-pagestatus">{status(entry)}</span>
-								<span className={`ns-badge${entry.menu === false ? '' : ' on'}`}>
-									{entry.menu === false ? t('nicht im Menü') : t('im Menü')}
-								</span>
-							</button>
-							<button
-								type="button"
-								className="ns-btn icon"
-								aria-label={t('%s nach oben', entry.name)}
-								title={t('Nach oben')}
-								disabled={i === 0}
-								onClick={() => move(i, -1)}
-							>
-								↑
-							</button>
-							<button
-								type="button"
-								className="ns-btn icon"
-								aria-label={t('%s nach unten', entry.name)}
-								title={t('Nach unten')}
-								disabled={i === pages.length - 1}
-								onClick={() => move(i, 1)}
-							>
-								↓
-							</button>
-						</div>
-					))}
+					{inMenu.length > 0 && (
+						<>
+							<h3 className="ns-listhead">
+								{t('Im Menü')} <small>{t('in dieser Reihenfolge am Panel')}</small>
+							</h3>
+							{inMenu.map((i, at) => pageRow(i, inMenu[at - 1], inMenu[at + 1]))}
+						</>
+					)}
+					{notInMenu.length > 0 && (
+						<>
+							<h3 className="ns-listhead">
+								{t('Nicht im Menü')} <small>{t('nur über Kacheln oder langen Druck erreichbar')}</small>
+							</h3>
+							{notInMenu.map(i => pageRow(i))}
+						</>
+					)}
 				</div>
 
 				{page && (
@@ -1303,14 +1121,18 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 							pictures={PAGE_ICONS.map(icon => ({
 								name: icon,
 								label: t('Bild %s', ICON_LABELS[icon]),
-								node: <Icon icon={icon} />,
-								on: iconOf(page) === icon,
+								node: <span className="ns-mdi">{symbolGlyph(ICON_SYMBOLS[icon])}</span>,
+								on: page.icon === icon,
 								choose: () => patch({ icon, symbol: undefined }),
 							}))}
 							reset={{
 								name: 'standard',
-								label: t('Standard: %s', ICON_LABELS[iconOf({ ...page, icon: undefined })]),
-								node: t('Standard'),
+								label: t('Standard'),
+								node: (
+									<span className="ns-mdi">
+										{symbolGlyph(pageSymbol({ ...page, icon: undefined, symbol: undefined }))}
+									</span>
+								),
 								on: !page.icon,
 								choose: () => patch({ icon: undefined, symbol: undefined }),
 							}}

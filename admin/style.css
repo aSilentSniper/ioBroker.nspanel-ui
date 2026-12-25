@@ -868,6 +868,19 @@ html body {
 }
 
 /* ---------- Pages ---------- */
+.ns .ns-card h3.ns-listhead {
+	margin: var(--space-4) 0 var(--space-2);
+}
+.ns .ns-card h3.ns-listhead:first-child {
+	margin-top: 0;
+}
+.ns .ns-listhead small {
+	margin-left: 6px;
+	color: var(--muted);
+	font-weight: 500;
+	letter-spacing: normal;
+	text-transform: none;
+}
 .ns .ns-pagerow {
 	display: flex;
 	align-items: center;
@@ -1741,4 +1754,14 @@ html body {
 	.ns .ns-update-note {
 		order: 9;
 	}
+}
+
+/* rooms of a Valetudo robot: order and visibility */
+.ns .ns-robotroom {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+.ns .ns-robotroom .ns-switchrow {
+	flex-grow: 1;
 }

@@ -3,10 +3,10 @@ import type { PageConfig, ShutterConfig } from '../../../src/lib/pages';
 import { DEFAULT_THEME } from '../../../src/lib/protocol';
 import {
 	buildShuttersPage,
-	DIRECTION,
 	MAX_SHUTTER_GROUPS,
 	SHUTTER_NAME_LETTERS,
 	shownShutters,
+	shuttersDrawing,
 	type ShuttersPage,
 } from '../../../src/lib/shutterpage';
 import { useConfirm } from './confirm';
@@ -17,19 +17,21 @@ import Switch from './switch';
 import TextField from './text-field';
 import Empty from './empty';
 import PanelHeader from './panel-header';
+import PanelText from './panel-text';
+import { useLive } from './live';
+import { shape as drawn } from './drawn-preview';
+import { ALIGN, FONT, themeOf } from '../../../src/lib/draw';
 import { t } from '../../../src/lib/i18n';
 
 interface Props {
 	page: PageConfig;
+	accent: string;
 	onPatch: (changes: Partial<PageConfig>) => void;
 	onBack: () => void;
 	onPick: (current: string, apply: (id: string) => void) => void;
 }
 
 const C = { ...DEFAULT_THEME, accent: 'var(--panel-accent)', onAccent: 'var(--panel-on-accent)' };
-const ROLE_COLORS = [C.text, C.info, C.muted, C.accent];
-const TILE_WIDTH = 216;
-const TILE_HEIGHT = 83;
 
 /**
  * a button with an arrow or a stop square
@@ -40,7 +42,6 @@ const TILE_HEIGHT = 83;
  * @param props.w
  * @param props.h
  * @param props.shape
- * @param props.active
  */
 function Button(props: {
 	x: number;
@@ -48,11 +49,10 @@ function Button(props: {
 	w: number;
 	h: number;
 	shape: 'up' | 'down' | 'stop';
-	active?: boolean;
 }): React.JSX.Element {
-	const { x, y, w, h, shape, active } = props;
+	const { x, y, w, h, shape } = props;
 	const [cx, cy] = [x + w / 2, y + h / 2];
-	const ink = active ? C.onAccent : C.text;
+	const ink = C.text;
 	return (
 		<g>
 			<rect
@@ -61,7 +61,7 @@ function Button(props: {
 				width={w}
 				height={h}
 				rx={8}
-				fill={active ? C.accent : C.tileAlt}
+				fill={C.tileAlt}
 			/>
 			{shape === 'stop' ? (
 				<rect
@@ -95,11 +95,12 @@ function Button(props: {
  * @param props content and the filter that is shown
  * @param props.page
  * @param props.filter
+ * @param props.accent
  */
-function Preview(props: { page: ShuttersPage; filter: number }): React.JSX.Element {
+function Preview(props: { page: ShuttersPage; filter: number; accent: string }): React.JSX.Element {
 	const { page, filter } = props;
-	const { items, pages } = shownShutters(page, { filter, page: 0 });
-	const filters = ['ALLE', ...page.groups];
+	const { pages } = shownShutters(page, { filter, page: 0 });
+	const filters = page.groups.length > 0 ? [t('ALLE'), ...page.groups] : [];
 	return (
 		<svg
 			width={480}
@@ -129,16 +130,17 @@ function Preview(props: { page: ShuttersPage; filter: number }): React.JSX.Eleme
 						rx={8}
 						fill={i === filter ? C.accent : C.tileAlt}
 					/>
-					<text
-						x={56 + i * 64}
-						y={99}
-						fontSize={15}
-						fontWeight={800}
-						textAnchor="middle"
+					<PanelText
+						x={27 + i * 64}
+						y={71}
+						w={58}
+						h={44}
+						font={FONT.num24}
 						fill={i === filter ? C.onAccent : C.text}
+						align={ALIGN.center}
 					>
 						{name.toUpperCase().slice(0, 5)}
-					</text>
+					</PanelText>
 				</g>
 			))}
 			{(['up', 'stop', 'down'] as const).map((shape, i) => (
@@ -151,57 +153,7 @@ function Preview(props: { page: ShuttersPage; filter: number }): React.JSX.Eleme
 					shape={shape}
 				/>
 			))}
-			{items.map((item, slot) => {
-				const x = 20 + (slot % 2) * (TILE_WIDTH + 8);
-				const y = 130 + Math.floor(slot / 2) * (TILE_HEIGHT + 8);
-				const moving = item.moving !== DIRECTION.none;
-				return (
-					<g key={item.index}>
-						<rect
-							x={x}
-							y={y}
-							width={TILE_WIDTH}
-							height={TILE_HEIGHT}
-							rx={14}
-							fill={C.tile}
-						/>
-						<text
-							x={x + 12}
-							y={y + 26}
-							fontSize={13}
-							fontWeight={700}
-							fill={C.muted}
-						>
-							{item.name}
-						</text>
-						<text
-							x={x + 12}
-							y={y + 64}
-							fontSize={30}
-							fontWeight={800}
-							fill={ROLE_COLORS[item.role]}
-						>
-							{moving ? (item.moving === DIRECTION.up ? '▲ ' : '▼ ') : ''}
-							{item.text}
-						</text>
-						<Button
-							x={x + 114}
-							y={y + 20}
-							w={44}
-							h={44}
-							shape="up"
-						/>
-						<Button
-							x={x + 164}
-							y={y + 20}
-							w={44}
-							h={44}
-							shape={moving && item.canStop ? 'stop' : 'down'}
-							active={moving && item.canStop}
-						/>
-					</g>
-				);
-			})}
+			{shuttersDrawing(page, { filter, page: 0 }, themeOf(props.accent)).map(drawn)}
 		</svg>
 	);
 }
@@ -223,14 +175,8 @@ export default function ShutterEditor(props: Props): React.JSX.Element {
 	const patch = (changes: Partial<ShutterConfig>): void =>
 		setItems(items.map((entry, i) => (i === selected ? { ...entry, ...changes } : entry)));
 
-	// sample positions, the fourth one moves
-	const samples = [100, 60, 0, 35];
-	const shown = buildShuttersPage(
-		page.name,
-		page.shutters,
-		id => samples[items.findIndex(entry => entry.levelId === id) % samples.length] ?? 100,
-		id => (items.findIndex(entry => entry.levelId === id) === 3 ? DIRECTION.down : DIRECTION.none),
-	);
+	const live = useLive();
+	const shown = buildShuttersPage(page.name, page.shutters, id => live(id) ?? null);
 	const groupCount = new Set(items.map(entry => (entry.group ?? '').trim()).filter(Boolean)).size;
 
 	const idField = (label: string, value: string, set: (id: string) => void, help?: string): React.JSX.Element => (
@@ -255,10 +201,11 @@ export default function ShutterEditor(props: Props): React.JSX.Element {
 						<Preview
 							page={shown}
 							filter={Math.min(filter, shown.groups.length)}
+							accent={props.accent}
 						/>
 					</PreviewFrame>
 					<div className="ns-chips">
-						{['ALLE', ...shown.groups].map((name, i) => (
+						{(shown.groups.length > 0 ? [t('ALLE'), ...shown.groups] : []).map((name, i) => (
 							<button
 								key={name}
 								type="button"
@@ -271,7 +218,7 @@ export default function ShutterEditor(props: Props): React.JSX.Element {
 					</div>
 					<p className="ns-hint">
 						{t(
-							'Vorschau des Panels, vergrößert, mit Beispielwerten, das vierte Rollo fährt gerade. Ab fünf Rollos blättert das Panel mit der Anzeige oben rechts.',
+							'Vorschau des Panels, vergrößert, mit Live-Werten. Ab fünf Rollos blättert das Panel mit der Anzeige oben rechts.',
 						)}
 					</p>
 				</div>
@@ -365,7 +312,9 @@ export default function ShutterEditor(props: Props): React.JSX.Element {
 							)}
 							<Switch
 								label={t('Umgekehrt zählen')}
-								help={t('Der Datenpunkt meldet 100 = zu')}
+								help={t(
+									'Der Datenpunkt meldet 100 = zu. Einschalten, wenn das Panel OFFEN zeigt, obwohl das Rollo zu ist.',
+								)}
 								on={!!item.invert}
 								onChange={on => patch({ invert: on })}
 							/>

@@ -1,6 +1,6 @@
 /* eslint-disable jsdoc/require-jsdoc -- self-explanatory types */
 // Own pages of the panel (besides the floor plan and the room pages): tile pages and special pages.
-import { DEMO_SHUTTERS } from './demo';
+import { DEMO_ROBOT_ROOMS, DEMO_SHUTTERS } from './demo';
 import { MAX_ROOM_TILES, TILE_TYPES, type RoomTileConfig } from './floorplan';
 import { t } from './i18n';
 
@@ -20,6 +20,7 @@ export const PAGE_TYPES = [
 	'alarm',
 	'chart',
 	'schedule',
+	'robot',
 ] as const;
 export type PageType = (typeof PAGE_TYPES)[number];
 
@@ -78,6 +79,9 @@ export interface EnergyConfig {
 	color?: HeroColor;
 }
 
+/** known meanings of the state: register 302 of the Weidmüller AC SMART, or A to F after IEC 61851 */
+export type WallboxStateMap = 'weidmueller' | 'iec' | 'own';
+
 export interface WallboxConfig {
 	/** charging power, the big tile */
 	powerId?: string;
@@ -87,14 +91,26 @@ export interface WallboxConfig {
 	chargingId?: string;
 	/** boolean: a car is plugged in; without it "charging" counts */
 	connectedId?: string;
-	/** energy of the session in kWh */
+	/** state of the wallbox as a number or letter; it goes before chargingId and connectedId */
+	stateId?: string;
+	/** what its values mean, default: own lists */
+	stateMap?: WallboxStateMap;
+	/** own values, separated by commas; every other value means "no car" */
+	chargingValues?: string;
+	connectedValues?: string;
+	errorValues?: string;
+	/** energy of the session */
 	energyId?: string;
+	/** unit of that datapoint, default kWh */
+	energyUnit?: 'kWh' | 'Wh' | 'mWh';
 	/** duration of the session */
 	durationId?: string;
 	/** unit of that datapoint, default min */
 	durationUnit?: 'min' | 's';
-	/** boolean that allows charging: the button at the bottom switches it */
+	/** allows charging, true/false or a number: the button at the bottom switches it */
 	enableId?: string;
+	/** what a number gets to start charging, default 1; 0 stops */
+	enableValue?: number;
 }
 
 export interface ShutterConfig {
@@ -204,6 +220,44 @@ export interface ChartConfig {
 	unit?: string;
 	kind?: 'bars' | 'line';
 	decimals?: number;
+}
+
+export interface RobotRoomConfig {
+	name: string;
+	/** datapoint that starts the room */
+	id?: string;
+	/** what it gets, default true */
+	value?: string;
+}
+
+/** robot vacuum: own datapoints, or a robot with Valetudo */
+export interface RobotConfig {
+	kind?: 'own' | 'valetudo';
+	/** Valetudo: folder of the robot, e.g. mqtt.0.valetudo.robot */
+	base?: string;
+	/** Valetudo: ids of the rooms in their order, and the ones that are not shown */
+	order?: string[];
+	hidden?: string[];
+	/** own datapoints: everything that is missing is left out on the panel */
+	rooms?: RobotRoomConfig[];
+	statusId?: string;
+	/** what the status means: words are understood, numbers like Xiaomi and Roborock, or own values */
+	statusMap?: 'auto' | 'roborock' | 'own';
+	/** values per state, separated by commas */
+	values?: Partial<Record<'docked' | 'cleaning' | 'paused' | 'returning' | 'error' | 'idle', string>>;
+	batteryId?: string;
+	/** name of the room the robot is in, or the value of a room */
+	currentId?: string;
+	errorId?: string;
+	pauseId?: string;
+	pauseValue?: string;
+	/** without it the pause datapoint is written again */
+	resumeId?: string;
+	resumeValue?: string;
+	stopId?: string;
+	stopValue?: string;
+	homeId?: string;
+	homeValue?: string;
 }
 
 export interface ScheduleItem {
@@ -326,6 +380,8 @@ export interface PageConfig {
 	chart?: ChartConfig;
 	/** settings of the schedule page */
 	schedule?: ScheduleConfig;
+	/** settings of the robot vacuum page */
+	robot?: RobotConfig;
 }
 
 /** pages of a new installation */
@@ -377,6 +433,8 @@ export const DEMO_WALLBOX_PAGE: PageConfig = {
 	type: 'wallbox',
 	wallbox: {
 		powerId: 'nspanel-ui.0.demo.wallbox_leistung',
+		stateId: 'nspanel-ui.0.demo.wallbox_status',
+		stateMap: 'weidmueller',
 		chargingId: 'nspanel-ui.0.demo.wallbox_laden',
 		connectedId: 'nspanel-ui.0.demo.wallbox_verbunden',
 		energyId: 'nspanel-ui.0.demo.wallbox_kwh',
@@ -510,6 +568,42 @@ export const DEMO_ALARM_PAGE: PageConfig = {
 	name: 'ALARM',
 	type: 'alarm',
 	alarm: { modeId: 'nspanel-ui.0.demo.alarm_modus', triggeredId: 'nspanel-ui.0.demo.alarm_ausgeloest' },
+};
+
+const DEMO_ROBOT = 'nspanel-ui.0.demo.valetudo';
+const DEMO_OPERATION = `${DEMO_ROBOT}.BasicControlCapability.operation.set`;
+
+/** any robot: the datapoints of the demo robot, one by one */
+export const DEMO_ROBOT_PAGE: PageConfig = {
+	id: 'roboter',
+	name: 'ROBOTER',
+	type: 'robot',
+	robot: {
+		kind: 'own',
+		rooms: DEMO_ROBOT_ROOMS.slice(0, 6).map(([key, name]) => ({
+			name,
+			id: `${DEMO_ROBOT}.MapSegmentationCapability.clean.set`,
+			value: `{"segment_ids":["${key}"]}`,
+		})),
+		statusId: `${DEMO_ROBOT}.StatusStateAttribute.status`,
+		batteryId: `${DEMO_ROBOT}.BatteryStateAttribute.level`,
+		errorId: `${DEMO_ROBOT}.StatusStateAttribute.error_description`,
+		pauseId: DEMO_OPERATION,
+		pauseValue: 'PAUSE',
+		resumeId: DEMO_OPERATION,
+		resumeValue: 'START',
+		stopId: DEMO_OPERATION,
+		stopValue: 'STOP',
+		homeId: DEMO_OPERATION,
+		homeValue: 'HOME',
+	},
+};
+
+export const DEMO_VALETUDO_PAGE: PageConfig = {
+	id: 'valetudo',
+	name: 'VALETUDO',
+	type: 'robot',
+	robot: { kind: 'valetudo', base: DEMO_ROBOT },
 };
 
 export const DEMO_CHART_PAGE: PageConfig = {
@@ -727,6 +821,14 @@ export function parsePages(json: string, dev = false): { pages: PageConfig[]; er
 			}
 			if (page.type === 'alarm') {
 				parsed.alarm = { ...page.alarm };
+			}
+			if (page.type === 'robot') {
+				parsed.robot = {
+					...page.robot,
+					rooms: Array.isArray(page.robot?.rooms) ? page.robot.rooms : undefined,
+					order: Array.isArray(page.robot?.order) ? page.robot.order : undefined,
+					hidden: Array.isArray(page.robot?.hidden) ? page.robot.hidden : undefined,
+				};
 			}
 			if (page.type === 'chart') {
 				parsed.chart = { ...page.chart };

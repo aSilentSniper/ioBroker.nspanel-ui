@@ -1,6 +1,7 @@
 /* eslint-disable jsdoc/require-jsdoc -- self-explanatory types */
 // Service page after the design, without the tiles for brightness and screensaver: update, info, relays and restart.
 import { clean, BACK_TAP_WIDTH } from './protocol';
+import { headerTitle } from './draw';
 import { t } from './i18n';
 
 /** design coordinates inside the safe area x 20..460, y 64..304 */
@@ -39,7 +40,7 @@ export interface ServicePage {
  * @param page content of the page
  */
 export function serviceHeaderMessage(page: ServicePage): string {
-	return `rm~hdr~${clean(page.title)}~SPERREN`;
+	return `rm~hdr~${clean(headerTitle(page.title))}~SPERREN`;
 }
 
 /**

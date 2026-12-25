@@ -110,11 +110,11 @@ describe('trashpage', () => {
 		expect(rowName('Restabfalltonne', 'in 5 T', 440)).to.deep.equal({
 			text: 'Restabfalltonne',
 			font: 4,
-			width: 326,
+			width: 363,
 		});
-		expect(rowName('Papier', 'in 5 T', 240)).to.deep.equal({ text: 'Papier', font: 4, width: 126 });
-		expect(rowName('Gelber Sack XL', 'in 5 T', 240).font).to.equal(5);
-		expect(rowName('Restabfalltonne', 'in 5 T', 240).text.endsWith('.')).to.equal(true);
+		expect(rowName('Papier', 'in 5 T', 240)).to.deep.equal({ text: 'Papier', font: 4, width: 163 });
+		expect(rowName('Restabfalltonne 2', 'in 5 T', 220).font).to.equal(5);
+		expect(rowName('Restabfalltonne hinten im Hof', 'in 5 T', 240).text.endsWith('.')).to.equal(true);
 	});
 
 	it('builds the messages', () => {
@@ -122,9 +122,9 @@ describe('trashpage', () => {
 			buildTrashPage(undefined, json([entry('Biotonne', 0), entry('Restmüll', 5)]), at(7)),
 		);
 		expect(withCard[1]).to.match(/^ls~c~\d+~HEUTE~BIOTONNE~Di 27\.10\. · heute raus~Rausgestellt~0$/);
-		expect(withCard[2]).to.match(/^ls~r~220~64~240~\d+~Restmüll~So 01\.11\.~in 5 T~0~126~4$/);
+		expect(withCard[2]).to.match(/^ls~r~220~64~240~\d+~Restmüll~So 01\.11\.~in 5 T~0~163~4$/);
 		const full = trashMessages(buildTrashPage(undefined, json([entry('Restmüll', 5), entry('Papier', 7)]), at(7)));
-		expect(full[1]).to.match(/^ls~r~20~64~440~\d+~Restmüll~So 01\.11\.~in 5 T~1~326~4$/);
+		expect(full[1]).to.match(/^ls~r~20~64~440~\d+~Restmüll~So 01\.11\.~in 5 T~1~363~4$/);
 		expect(full[2]).to.match(/^ls~r~20~124~/);
 		expect(trashMessages({ title: 'X', date: '', rows: [] })).to.deep.equal([
 			'fp~clr',

@@ -8,6 +8,9 @@ import {
 	floorNameProblem,
 	floorNames,
 	floorOf,
+	floorPageOf,
+	titleWithTurn,
+	withFloorPage,
 	MAX_FLOORS,
 	parseRooms,
 	titleFits,
@@ -47,7 +50,11 @@ import { isPin } from '../../../src/lib/pinpage';
 import { mqttUrlProblem } from '../../../src/lib/input';
 import { symbolGlyph } from '../../../src/lib/symbols';
 import FloorplanEditor from './floorplan-editor';
-import PagesEditor from './pages-editor';
+import { LiveProvider } from './live';
+import PagesEditor, { newId } from './pages-editor';
+import RoomPageEditor from './roompage-editor';
+import { PlanHeader } from './panel-header';
+import { normalizeTiles } from '../../../src/lib/roompage';
 import NoticeEditor from './notice-editor';
 import SeasonEditor from './season-editor';
 import PanelsEditor from './panels-editor';
@@ -490,8 +497,29 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 			'rooms',
 			serializeRooms([...rooms.rooms.filter(room => !onFloor(room)), ...next.map(room => ({ ...room, floor }))]),
 		);
+	const floorPageId = floorPageOf(native.floorPages, floor);
+	const floorPage = pages.pages.find(page => page.id === floorPageId && page.type === 'tiles' && !page.pin);
+	const setFloorPage = (id: string | undefined): void =>
+		onChange('floorPages', withFloorPage(native.floorPages, floors, floor, id));
+	const addFloorPage = (): void => {
+		// it is reached through its floor, the menu does not need it as well
+		const id = newId(floor, pages.pages);
+		onChangeMany([
+			['pages', serializePages([...pages.pages, { id, name: floor.toUpperCase(), type: 'tiles', menu: false }])],
+			['floorPages', withFloorPage(native.floorPages, floors, floor, id)],
+		]);
+	};
 	const renameFloor = (name: string): void =>
 		onChangeMany([
+			[
+				'floorPages',
+				withFloorPage(
+					native.floorPages,
+					floors.map(f => (f === floor ? name : f)),
+					name,
+					floorPageId,
+				),
+			],
 			['floors', floors.map(f => (f === floor ? name : f))],
 			['rooms', serializeRooms(rooms.rooms.map(room => (onFloor(room) ? { ...room, floor: name } : room)))],
 		]);
@@ -811,10 +839,11 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 				className="ns-btn danger"
 				disabled={floors.length <= 1 || floorRooms.length > 0}
 				onClick={() => {
-					onChange(
-						'floors',
-						floors.filter(f => f !== floor),
-					);
+					const left = floors.filter(f => f !== floor);
+					onChangeMany([
+						['floors', left],
+						['floorPages', withFloorPage(native.floorPages, left, floor, undefined)],
+					]);
 					setFloorIndex(0);
 				}}
 			>
@@ -828,6 +857,35 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 				</p>
 			)}
 		</>
+	);
+
+	const floorChoice = (
+		<label
+			className="ns-field"
+			style={{ maxWidth: 340, marginBottom: 14 }}
+		>
+			{t('Etage „%s“ zeigt', floor)}
+			<select
+				value={floorPage?.id ?? ''}
+				onChange={e => (e.target.value === '+' ? addFloorPage() : setFloorPage(e.target.value || undefined))}
+			>
+				<option value="">{t('Grundriss')}</option>
+				{pages.pages
+					.filter(page => page.type === 'tiles')
+					.map(page => (
+						<option
+							key={page.id}
+							value={page.id}
+							disabled={page.pin}
+						>
+							{page.pin
+								? t('Kachelseite „%s“ (mit PIN, nicht möglich)', page.name)
+								: t('Kachelseite „%s“', page.name)}
+						</option>
+					))}
+				<option value="+">{t('＋ Kachelseite')}</option>
+			</select>
+		</label>
 	);
 
 	const plan = (
@@ -845,22 +903,76 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 					{t('). Gezeigt wird der Standard-Grundriss; sobald du etwas änderst, wird er überschrieben.')}
 				</div>
 			)}
-			<FloorplanEditor
-				key={floorIndex}
-				socket={props.socket}
-				rooms={floorRooms}
-				pages={pages.pages}
-				hasPin={hasPin}
-				onOpenPage={(id, design) => {
-					setPageFocus({ id, at: Date.now(), design });
-					setFromTile(true);
-					setSection('pages');
-				}}
-				onChange={editFloor}
-				onPick={(current, apply) => setPick({ current, apply })}
-				toolbarStart={floorBar}
-				idlePanel={floorSettings}
-			/>
+			{floorPage && floorChoice}
+			{floorPage ? (
+				<RoomPageEditor
+					key={`${floorIndex}:${floorPage.id}`}
+					heading=""
+					title=""
+					chipText=""
+					toolbar={floorBar}
+					head={turn => (
+						<PlanHeader
+							title={
+								turn
+									? titleWithTurn(native.planTitle || 'HAUS', floors.length, turn)
+									: native.planTitle || 'HAUS'
+							}
+							floors={floors}
+							active={floors.indexOf(floor)}
+						/>
+					)}
+					tiles={normalizeTiles(floorPage.tiles ?? [])}
+					linkPages={pages.pages}
+					ownPageId={floorPage.id}
+					onOpenPage={id => {
+						setPageFocus({ id, at: Date.now(), design: true });
+						setFromTile(true);
+						setSection('pages');
+					}}
+					hasPin={hasPin}
+					onTiles={tiles =>
+						onChange(
+							'pages',
+							serializePages(
+								pages.pages.map(page => (page.id === floorPage.id ? { ...page, tiles } : page)),
+							),
+						)
+					}
+					onPick={(current, apply) => setPick({ current, apply })}
+					extra={() => (
+						<>
+							{floorSettings}
+							<p className="ns-hint">
+								{t(
+									'Änderungen hier gelten für die Kachelseite „%s“, auch wenn sie woanders geöffnet wird.',
+									floorPage.name,
+								)}
+								{floorRooms.length > 0 &&
+									` ${t('Der Grundriss dieser Etage bleibt gespeichert (%s Kacheln).', floorRooms.length)}`}
+							</p>
+						</>
+					)}
+				/>
+			) : (
+				<FloorplanEditor
+					key={floorIndex}
+					accent={normalizeAccent(native.accent)}
+					rooms={floorRooms}
+					pages={pages.pages}
+					hasPin={hasPin}
+					onOpenPage={(id, design) => {
+						setPageFocus({ id, at: Date.now(), design });
+						setFromTile(true);
+						setSection('pages');
+					}}
+					onChange={editFloor}
+					onPick={(current, apply) => setPick({ current, apply })}
+					above={floorChoice}
+					toolbarStart={floorBar}
+					idlePanel={floorSettings}
+				/>
+			)}
 		</div>
 	);
 
@@ -1229,149 +1341,153 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 	const status = adapterStatus(running, connected);
 
 	return (
-		<div
-			className={`ns${props.themeType === 'dark' ? ' dark' : ''}`}
-			style={
-				{
-					'--panel-accent': accent,
-					'--panel-on-accent': onAccentColor(accent),
-				} as React.CSSProperties
-			}
-		>
-			<header className="ns-head">
-				<h1>{t('NSPanel UI')}</h1>
-				<small>
-					{props.adapterName}.{props.instance} ·{' '}
-					{panels.length === 1 ? editing.topic || '—' : t('%s Panels', panels.length)}
-				</small>
-				{panels.length > 1 && (
-					<div
-						className="ns-tabs"
-						role="group"
-						aria-label={t('Panel')}
-					>
-						{panels.map(panel => (
-							<button
-								key={panel.id}
-								type="button"
-								aria-pressed={panel.id === editing.id}
-								className={`ns-tab${panel.id === editing.id ? ' on' : ''}`}
-								onClick={() => setPanelId(panel.id)}
-							>
-								<span
-									className={`ns-dot${online[panel.id] ? ' ok' : ''}`}
-									role="img"
-									aria-label={online[panel.id] ? 'online' : 'offline'}
-								/>
-								{panel.name || panel.id}
-								{ownAreas(panel).length > 0 && (
-									<small title={t('Eigene Einstellungen: %s', ownAreas(panel).join(', '))}>
-										{t('%s eigen', ownAreas(panel).length)}
-									</small>
-								)}
-							</button>
-						))}
-					</div>
-				)}
-				{updates.length > 0 && (
-					<button
-						type="button"
-						className="ns-update-note"
-						onClick={() => {
-							setPanelId(updates[0].id);
-							setSection('panels');
-							setFromTile(false);
-							startChosen.current = true;
-						}}
-					>
-						{updates.length === 1
-							? t('Update verfügbar: %s auf „%s“', UPDATE_NAMES[updates[0].what](), updates[0].name)
-							: t('%s Updates verfügbar', updates.length)}
-					</button>
-				)}
-				{unsaved.length > 0 && (
-					<p
-						className="ns-unsaved"
-						role="status"
-					>
-						{t('Nicht gespeichert: Das Panel zeigt Änderungen erst nach „Speichern“.')}
-					</p>
-				)}
-				<div className="ns-status">
-					<span className={`ns-dot ${status.tone}`} />
-					{status.text}
-				</div>
-			</header>
-			<div className="ns-body">
-				<nav
-					className="ns-nav"
-					aria-label={t('Bereiche')}
-				>
-					{SECTIONS.map(s => (
+		<LiveProvider value={props.socket}>
+			<div
+				className={`ns${props.themeType === 'dark' ? ' dark' : ''}`}
+				style={
+					{
+						'--panel-accent': accent,
+						'--panel-on-accent': onAccentColor(accent),
+					} as React.CSSProperties
+				}
+			>
+				<header className="ns-head">
+					<h1>{t('NSPanel UI')}</h1>
+					<small>
+						{props.adapterName}.{props.instance} ·{' '}
+						{panels.length === 1 ? editing.topic || '—' : t('%s Panels', panels.length)}
+					</small>
+					{panels.length > 1 && (
+						<div
+							className="ns-tabs"
+							role="group"
+							aria-label={t('Panel')}
+						>
+							{panels.map(panel => (
+								<button
+									key={panel.id}
+									type="button"
+									aria-pressed={panel.id === editing.id}
+									className={`ns-tab${panel.id === editing.id ? ' on' : ''}`}
+									onClick={() => setPanelId(panel.id)}
+								>
+									<span
+										className={`ns-dot${online[panel.id] ? ' ok' : ''}`}
+										role="img"
+										aria-label={online[panel.id] ? 'online' : 'offline'}
+									/>
+									{panel.name || panel.id}
+									{ownAreas(panel).length > 0 && (
+										<small title={t('Eigene Einstellungen: %s', ownAreas(panel).join(', '))}>
+											{t('%s eigen', ownAreas(panel).length)}
+										</small>
+									)}
+								</button>
+							))}
+						</div>
+					)}
+					{updates.length > 0 && (
 						<button
-							key={s.key}
 							type="button"
-							aria-current={section === s.key ? 'page' : undefined}
-							className={`ns-nav-item${section === s.key ? ' active' : ''}`}
+							className="ns-update-note"
 							onClick={() => {
-								setSection(s.key);
+								setPanelId(updates[0].id);
+								setSection('panels');
 								setFromTile(false);
 								startChosen.current = true;
 							}}
 						>
-							<span
-								className="ns-nav-icon ns-mdi"
-								aria-hidden="true"
-							>
-								{symbolGlyph(s.icon)}
-							</span>
-							<span>
-								<b>{s.label}</b>
-								<small>{s.sub}</small>
-							</span>
-							{navGroup(s.key) && editing.own[navGroup(s.key)!] && <em className="own">{t('eigen')}</em>}
-							{unsaved.includes(s.key) && (
-								<i
-									className="ns-unsaved-mark"
-									title={t('Nicht gespeicherte Änderungen')}
-								>
-									<span className="ns-sr">{t('nicht gespeichert')}</span>
-								</i>
-							)}
+							{updates.length === 1
+								? t('Update verfügbar: %s auf „%s“', UPDATE_NAMES[updates[0].what](), updates[0].name)
+								: t('%s Updates verfügbar', updates.length)}
 						</button>
-					))}
-				</nav>
-				<main>
-					{scope}
-					{/* every area stays mounted: its selection and open editor survive a change of area */}
-					{SECTIONS.map(s => (
-						<div
-							key={s.key}
-							hidden={s.key !== section}
+					)}
+					{unsaved.length > 0 && (
+						<p
+							className="ns-unsaved"
+							role="status"
 						>
-							{content[s.key]}
-						</div>
-					))}
-				</main>
+							{t('Nicht gespeichert: Das Panel zeigt Änderungen erst nach „Speichern“.')}
+						</p>
+					)}
+					<div className="ns-status">
+						<span className={`ns-dot ${status.tone}`} />
+						{status.text}
+					</div>
+				</header>
+				<div className="ns-body">
+					<nav
+						className="ns-nav"
+						aria-label={t('Bereiche')}
+					>
+						{SECTIONS.map(s => (
+							<button
+								key={s.key}
+								type="button"
+								aria-current={section === s.key ? 'page' : undefined}
+								className={`ns-nav-item${section === s.key ? ' active' : ''}`}
+								onClick={() => {
+									setSection(s.key);
+									setFromTile(false);
+									startChosen.current = true;
+								}}
+							>
+								<span
+									className="ns-nav-icon ns-mdi"
+									aria-hidden="true"
+								>
+									{symbolGlyph(s.icon)}
+								</span>
+								<span>
+									<b>{s.label}</b>
+									<small>{s.sub}</small>
+								</span>
+								{navGroup(s.key) && editing.own[navGroup(s.key)!] && (
+									<em className="own">{t('eigen')}</em>
+								)}
+								{unsaved.includes(s.key) && (
+									<i
+										className="ns-unsaved-mark"
+										title={t('Nicht gespeicherte Änderungen')}
+									>
+										<span className="ns-sr">{t('nicht gespeichert')}</span>
+									</i>
+								)}
+							</button>
+						))}
+					</nav>
+					<main>
+						{scope}
+						{/* every area stays mounted: its selection and open editor survive a change of area */}
+						{SECTIONS.map(s => (
+							<div
+								key={s.key}
+								hidden={s.key !== section}
+							>
+								{content[s.key]}
+							</div>
+						))}
+					</main>
+				</div>
+				{pick !== null && (
+					<SelectID
+						key="select-any-state"
+						socket={props.socket}
+						themeName={props.themeName}
+						themeType={props.themeType}
+						theme={props.theme}
+						title={t('Datenpunkt wählen')}
+						selected={pick.current}
+						onClose={() => setPick(null)}
+						onOk={selectedId => {
+							const id = Array.isArray(selectedId) ? selectedId[0] : selectedId;
+							pick.apply(id ?? '');
+							setPick(null);
+						}}
+					/>
+				)}
+				{confirmDialog}
 			</div>
-			{pick !== null && (
-				<SelectID
-					key="select-any-state"
-					socket={props.socket}
-					themeName={props.themeName}
-					themeType={props.themeType}
-					theme={props.theme}
-					title={t('Datenpunkt wählen')}
-					selected={pick.current}
-					onClose={() => setPick(null)}
-					onOk={selectedId => {
-						const id = Array.isArray(selectedId) ? selectedId[0] : selectedId;
-						pick.apply(id ?? '');
-						setPick(null);
-					}}
-				/>
-			)}
-			{confirmDialog}
-		</div>
+		</LiveProvider>
 	);
 }

@@ -186,8 +186,15 @@ describe('music page', () => {
 	});
 
 	it('takes the smaller font for long titles', () => {
-		const long = buildMusicPage('M', { players: [{ name: 'A', titleId: 't' }] }, () => 'x'.repeat(23));
+		const long = buildMusicPage('M', { players: [{ name: 'A', titleId: 't' }] }, () => 'X'.repeat(30));
 		expect(musicMessages(long, 0)[0].endsWith('~1')).to.equal(true);
+		// 27 narrow letters still fit in the large one
+		const narrow = buildMusicPage(
+			'M',
+			{ players: [{ name: 'A', titleId: 't' }] },
+			() => 'Wer bremst verliert - Remix',
+		);
+		expect(musicMessages(narrow, 0)[0].endsWith('~3')).to.equal(true);
 	});
 
 	it('shows the playing one with all players selected', () => {
@@ -315,12 +322,12 @@ describe('music page', () => {
 		expect(musicFavorites({ players: [office] }, 0, () => null)).to.deep.equal([]);
 		const drawn = buildFavorites(themeOf('#FF6B2C'), 'Küche', [
 			{ name: 'BOB', symbol: 'radio' },
-			{ name: 'EIN SEHR LANGER NA', symbol: 'heart' },
+			{ name: 'WEIHNACHTSMUSIK 26', symbol: 'heart' },
 		]);
 		expect(drawnTapAt(drawn, 300, 90)?.action).to.equal('favorite:1');
 		// box, symbol, name; the long name is complete in the small font
 		expect(drawn.groups[0].map(message => message.split('~')[1])).to.deep.equal(['b', 't', 't']);
-		expect(drawn.groups[1][2]).to.match(/~5~0~EIN SEHR LANGER NA$/);
+		expect(drawn.groups[1][2]).to.match(/~5~0~WEIHNACHTSMUSIK 26$/);
 	});
 
 	it('gives every favorite a symbol', () => {

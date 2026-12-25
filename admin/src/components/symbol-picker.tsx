@@ -30,7 +30,7 @@ interface Picture {
  */
 export default function SymbolPicker(props: Props): React.JSX.Element {
 	const { label, value, none, onChange, pictures, reset } = props;
-	const picture = value ? undefined : pictures?.find(entry => entry.on);
+	const picture = value ? undefined : (pictures?.find(entry => entry.on) ?? (reset?.on ? reset : undefined));
 	const [open, setOpen] = useState(false);
 	const [search, setSearch] = useState('');
 	const shown = SYMBOLS.filter(name => name.includes(search.trim().toLowerCase()));
@@ -74,7 +74,7 @@ export default function SymbolPicker(props: Props): React.JSX.Element {
 											setOpen(false);
 										}}
 									>
-										{reset.node}
+										{reset.node} {reset.label}
 									</button>
 								)}
 								{pictures.map(entry => (

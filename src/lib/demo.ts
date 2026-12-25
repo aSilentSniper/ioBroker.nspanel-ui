@@ -47,6 +47,125 @@ export function demoDepartures(now: Date): string {
 	);
 }
 
+/** rooms of the demo robot: number of the segment and name */
+export const DEMO_ROBOT_ROOMS: [string, string][] = [
+	['16', 'Büro'],
+	['17', 'Flur'],
+	['18', 'Kinderzimmer'],
+	['19', 'Küche'],
+	['20', 'Schlafzimmer'],
+	['21', 'Wohnzimmer'],
+	['22', 'Bad'],
+	['23', 'Esszimmer'],
+];
+
+/** what the demo robot reports and takes, in the folders of Valetudo */
+const DEMO_ROBOT_VALUES: Record<string, string | number> = {
+	$state: 'ready',
+	$nodes: [
+		'BasicControlCapability',
+		'MapSegmentationCapability',
+		'FanSpeedControlCapability',
+		'WaterUsageControlCapability',
+		'OperationModeControlCapability',
+		'ConsumableMonitoringCapability',
+		'CurrentStatisticsCapability',
+		'AutoEmptyDockManualTriggerCapability',
+		'LocateCapability',
+	].join(','),
+	'StatusStateAttribute.status': 'docked',
+	'StatusStateAttribute.error_description': 'No error',
+	'BatteryStateAttribute.level': 100,
+	'BatteryStateAttribute.status': 'charged',
+	'DockStatusStateAttribute.status': 'idle',
+	'MapData.segments': JSON.stringify(Object.fromEntries(DEMO_ROBOT_ROOMS)),
+	'CurrentStatisticsCapability.area': 340_000,
+	'CurrentStatisticsCapability.time': 2460,
+	'OperationModeControlCapability.preset': 'vacuum_and_mop',
+	'OperationModeControlCapability.preset.$format': 'vacuum,mop,vacuum_and_mop',
+	'OperationModeControlCapability.preset.set': '',
+	'FanSpeedControlCapability.preset': 'medium',
+	'FanSpeedControlCapability.preset.$format': 'low,medium,high,max',
+	'FanSpeedControlCapability.preset.set': '',
+	'WaterUsageControlCapability.preset': 'medium',
+	'WaterUsageControlCapability.preset.$format': 'low,medium,high',
+	'WaterUsageControlCapability.preset.set': '',
+	'ConsumableMonitoringCapability.brush-main': 246 * 3600,
+	'ConsumableMonitoringCapability.brush-side_right': 82 * 3600,
+	'ConsumableMonitoringCapability.filter-main': 13 * 3600,
+	'ConsumableMonitoringCapability.cleaning-sensor': 19 * 3600,
+	'BasicControlCapability.operation.set': '',
+	'MapSegmentationCapability.clean.set': '',
+	'AutoEmptyDockManualTriggerCapability.trigger.set': '',
+	'LocateCapability.locate.set': '',
+};
+/** folder of the demo robot below "demo" */
+export const DEMO_ROBOT_FOLDER = 'valetudo';
+export const DEMO_ROBOT_PATHS = Object.keys(DEMO_ROBOT_VALUES);
+/** area a room of the demo robot has, in cm² */
+const DEMO_ROOM_AREA = 90_000;
+
+/**
+ * One second in the life of the demo robot: it takes its commands, cleans, drives home and charges.
+ *
+ * @param now its values by path
+ * @param seconds clock, some things take a few seconds
+ * @returns what changed
+ */
+export function demoRobotStep(now: Record<string, unknown>, seconds: number): Record<string, string | number> {
+	const next: Record<string, string | number> = {};
+	const later = seconds % 8 === 0;
+	const told = (path: string): string => {
+		const value = now[path];
+		if (typeof value !== 'string' || value === '') {
+			return '';
+		}
+		next[path] = '';
+		return value;
+	};
+	let status = String(now['StatusStateAttribute.status']);
+	const level = Number(now['BatteryStateAttribute.level']);
+	const operation = told('BasicControlCapability.operation.set');
+	const rooms = told('MapSegmentationCapability.clean.set');
+	const fresh = rooms !== '' || (operation === 'START' && status !== 'paused');
+	const area = fresh ? 0 : Number(now['CurrentStatisticsCapability.area']);
+	if (fresh || operation === 'START') {
+		status = 'cleaning';
+	} else if (operation === 'PAUSE' && status === 'cleaning') {
+		status = 'paused';
+	} else if (operation === 'STOP') {
+		status = 'idle';
+	} else if (operation === 'HOME' && status !== 'docked') {
+		status = 'returning';
+	} else if (status === 'returning' && later) {
+		status = 'docked';
+	} else if (status === 'cleaning' && area >= 2 * DEMO_ROOM_AREA) {
+		status = 'returning';
+	}
+	next['StatusStateAttribute.status'] = status;
+	if (status === 'cleaning') {
+		next['CurrentStatisticsCapability.area'] = area + 3000;
+		next['CurrentStatisticsCapability.time'] = fresh ? 0 : Number(now['CurrentStatisticsCapability.time']) + 20;
+		next['BatteryStateAttribute.level'] = later ? Math.max(20, level - 1) : level;
+	} else if (status === 'docked') {
+		next['BatteryStateAttribute.level'] = later ? Math.min(100, level + 1) : level;
+	}
+	next['BatteryStateAttribute.status'] = status !== 'docked' ? 'discharging' : level < 100 ? 'charging' : 'charged';
+	for (const name of ['OperationModeControl', 'FanSpeedControl', 'WaterUsageControl']) {
+		const preset = told(`${name}Capability.preset.set`);
+		if (preset) {
+			next[`${name}Capability.preset`] = preset;
+		}
+	}
+	if (told('AutoEmptyDockManualTriggerCapability.trigger.set')) {
+		next['DockStatusStateAttribute.status'] = 'emptying';
+	} else if (later) {
+		next['DockStatusStateAttribute.status'] = 'idle';
+	}
+	told('LocateCapability.locate.set');
+	return next;
+}
+
 /** percent a demo shutter moves per second */
 const DEMO_SHUTTER_SPEED = 5;
 
@@ -93,6 +212,7 @@ export const DEMO_STATES: DemoState[] = [
 	{ name: 'phase3', type: 'number', role: 'value.power', def: 254 },
 	{ name: 'energie_heute', type: 'number', role: 'value.power.consumption', def: 9.6 },
 	{ name: 'wallbox_verbunden', type: 'boolean', role: 'indicator', def: true },
+	{ name: 'wallbox_status', type: 'number', role: 'value', def: 11 },
 	{ name: 'wallbox_kwh', type: 'number', role: 'value.power.consumption', def: 12.8 },
 	{ name: 'wallbox_minuten', type: 'number', role: 'value', def: 102 },
 	{ name: 'licht_hell', type: 'number', role: 'level.dimmer', def: 70 },
@@ -122,6 +242,12 @@ export const DEMO_STATES: DemoState[] = [
 			]),
 		),
 	},
+	...Object.entries(DEMO_ROBOT_VALUES).map(([path, def]): DemoState => ({
+		name: `${DEMO_ROBOT_FOLDER}.${path}`,
+		type: typeof def === 'number' ? 'number' : 'string',
+		role: typeof def === 'number' ? 'value' : 'text',
+		def,
+	})),
 	...DEMO_SHUTTERS.flatMap(([, , name, level]): DemoState[] => [
 		{ name, type: 'number', role: 'level.blind', def: level },
 		{ name: `${name}_soll`, type: 'number', role: 'level.blind', def: level },
@@ -167,6 +293,8 @@ export function demoValues(now: Date, charging: boolean): Record<string, number>
 		pv_leistung: pv,
 		haus_leistung: house,
 		wallbox_leistung: wallbox,
+		// like a Weidmüller AC SMART: 11 = charging, 5 = car connected
+		wallbox_status: charging ? 11 : 5,
 		// positive = from the grid, negative = feed-in
 		netz_leistung: house + wallbox - pv,
 		phase1: Math.round(Math.abs(house + wallbox - pv) * 0.45),

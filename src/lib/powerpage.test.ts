@@ -7,6 +7,7 @@ import {
 	energyIds,
 	energyStatus,
 	wallboxIds,
+	wallboxStateOf,
 	wallboxStatus,
 	wallboxToggle,
 } from './powerpage';
@@ -129,7 +130,48 @@ describe('wallbox page', () => {
 		expect(page.boxes[0]).to.include({ h: 240 });
 	});
 
+	it('reads the state of a Weidmüller AC SMART', () => {
+		const own = { powerId: 'power', stateId: 's', stateMap: 'weidmueller' as const, energyId: 'e' };
+		const label = (s: number): unknown => {
+			const box = buildWallboxPage(own, getter({ s, power: 0 })).boxes[0];
+			return box.kind === 'hero' && box.label;
+		};
+		expect([0, 3, 5, 11, 12, 13, 14, 15].map(label)).to.deep.equal([
+			'NICHT VERBUNDEN',
+			'FREIGABE FEHLT',
+			'BEREIT',
+			'LÄDT',
+			'PAUSIERT',
+			'NICHT VERBUNDEN',
+			'FEHLER',
+			'FEHLER',
+		]);
+		expect(wallboxIds(own)).to.include('s');
+		expect(wallboxStatus(own, getter({ s: 15 }))).to.deep.equal({ status: 'Fehler', attention: true });
+		// an unknown value falls back to the power
+		expect(wallboxStatus(own, getter({ s: 99, power: 11000 })).status).to.equal('lädt 11,0 kW');
+		const page = buildWallboxPage({ ...own, energyUnit: 'Wh' }, getter({ s: 11, power: 1, e: 51989 }));
+		expect(page.boxes.find(box => box.kind === 'card')).to.include({ value: '52,0 kWh' });
+	});
+
+	it('reads letters and own values', () => {
+		expect(['A', 'B1', 'c2', 67, '69', '', 'x'].map(v => wallboxStateOf({ stateMap: 'iec' }, v))).to.deep.equal([
+			'none',
+			'ready',
+			'charging',
+			'charging',
+			'error',
+			undefined,
+			undefined,
+		]);
+		const own = { chargingValues: '3, 4', connectedValues: '2', errorValues: '9' };
+		expect([1, 2, 4, 9].map(v => wallboxStateOf(own, v))).to.deep.equal(['none', 'ready', 'charging', 'error']);
+	});
+
 	it('the button switches charging on and off', () => {
+		expect(wallboxToggle(config, getter({ enable: 0 }))).to.deep.equal([{ id: 'enable', value: 1 }]);
+		expect(wallboxToggle({ ...config, enableValue: 16 }, getter({ enable: 0 }))[0].value).to.equal(16);
+		expect(wallboxToggle({ ...config, enableValue: 16 }, getter({ enable: 16 }))[0].value).to.equal(0);
 		expect(wallboxToggle(config, getter(values))).to.deep.equal([{ id: 'enable', value: false }]);
 		expect(wallboxToggle(config, getter({ enable: false }))).to.deep.equal([{ id: 'enable', value: true }]);
 		expect(wallboxToggle({ powerId: 'power' }, getter({}))).to.deep.equal([]);

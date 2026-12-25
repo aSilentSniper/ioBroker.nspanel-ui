@@ -14,6 +14,7 @@ import type {
 } from '../../../src/lib/pages';
 import { buildSchedulePage } from '../../../src/lib/schedulepage';
 import DrawnPreview from './drawn-preview';
+import { useChartPoints, useLive } from './live';
 import { useConfirm } from './confirm';
 import EditorHeader from './editor-header';
 import IdField from './id-field';
@@ -34,11 +35,6 @@ interface Props {
 	onPick: (current: string, apply: (id: string) => void) => void;
 }
 
-/** a day of hourly values for the preview */
-const SAMPLE_POINTS: ChartPoint[] = Array.from({ length: 24 }, (_, hour) => ({
-	label: `${String(hour).padStart(2, '0')}h`,
-	value: Math.round((1.4 + Math.sin(hour / 3.8 - 1.6)) * 10) / 10,
-}));
 const DAY_NAMES = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
 
 function ClimateFields(props: Props): React.JSX.Element {
@@ -508,31 +504,30 @@ function ScheduleFields(props: Props): React.JSX.Element {
 }
 
 /**
- * The page with sample values.
+ * The page with its live values.
  *
  * @param page settings of the page
  * @param accent accent color
+ * @param live current value of a datapoint
+ * @param points points of a chart page
  */
-function shownPage(page: PageConfig, accent: string): DrawnPage {
+function shownPage(
+	page: PageConfig,
+	accent: string,
+	live: (id: string) => StateValue | undefined,
+	points: (page: PageConfig) => ChartPoint[],
+): DrawnPage {
 	const theme = themeOf(accent);
-	if (page.type === 'alarm') {
-		return buildAlarmPage(theme, page.name, page.alarm, id => (id === page.alarm?.modeId ? 'home' : false));
+	switch (page.type) {
+		case 'alarm':
+			return buildAlarmPage(theme, page.name, page.alarm, live);
+		case 'chart':
+			return buildChartPage(theme, page.name, page.chart, points(page), 0);
+		case 'schedule':
+			return buildSchedulePage(theme, page.name, page.schedule?.items ?? [], 0);
+		default:
+			return buildClimatePage(theme, page.name, page.climate, 0, live);
 	}
-	if (page.type === 'chart') {
-		return buildChartPage(theme, page.name, page.chart, SAMPLE_POINTS, 0);
-	}
-	if (page.type === 'schedule') {
-		return buildSchedulePage(theme, page.name, page.schedule?.items ?? [], 0);
-	}
-	const zone = page.climate?.zones?.[0];
-	const samples: Record<string, StateValue> = {
-		[zone?.tempId ?? '']: 21.5,
-		[zone?.setId ?? '']: 22,
-		[zone?.humId ?? '']: 48,
-		[zone?.heatingId ?? '']: true,
-		[zone?.modeId ?? '']: zone?.modes?.[0]?.value ?? '',
-	};
-	return buildClimatePage(theme, page.name, page.climate, 0, id => samples[id]);
 }
 
 /**
@@ -542,6 +537,8 @@ function shownPage(page: PageConfig, accent: string): DrawnPage {
  */
 export default function DrawnEditor(props: Props): React.JSX.Element {
 	const { page, accent, onBack } = props;
+	const live = useLive();
+	const points = useChartPoints(live);
 	return (
 		<div>
 			<EditorHeader
@@ -551,9 +548,9 @@ export default function DrawnEditor(props: Props): React.JSX.Element {
 			<div className="ns-editor">
 				<div>
 					<PreviewFrame>
-						<DrawnPreview page={shownPage(page, accent)} />
+						<DrawnPreview page={shownPage(page, accent, live, points)} />
 					</PreviewFrame>
-					<p className="ns-hint">{t('Vorschau des Panels, vergrößert, mit Beispielwerten.')}</p>
+					<p className="ns-hint">{t('Vorschau des Panels, vergrößert, mit Live-Werten.')}</p>
 				</div>
 				<div className="ns-props">
 					{page.type === 'climate' && <ClimateFields {...props} />}

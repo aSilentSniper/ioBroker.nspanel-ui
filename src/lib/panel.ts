@@ -1,5 +1,17 @@
 /* eslint-disable jsdoc/require-jsdoc -- self-explanatory types */
-import { floorNames, floorOf, floorplanMessages, headerMessage, hitTest, tabAt, type RoomView } from './floorplan';
+import {
+	floorNames,
+	floorOf,
+	floorPageOf,
+	type FloorPages,
+	isTitleTap,
+	titleWithTurn,
+	floorplanMessages,
+	headerMessage,
+	hitTest,
+	tabAt,
+	type RoomView,
+} from './floorplan';
 import {
 	clean,
 	dimMessage,
@@ -13,13 +25,25 @@ import {
 	timeMessage,
 	BACK_TAP_WIDTH,
 } from './protocol';
-import { drawnHeaderMessage, drawnTapAt, FONT, isBackTap, themeOf, type DrawnPage, type DrawnTap } from './draw';
+import {
+	drawnHeaderMessage,
+	drawnTapAt,
+	FONT,
+	isBackTap,
+	themeOf,
+	type DrawnPage,
+	type DrawnTap,
+	type Theme,
+} from './draw';
 import {
 	roomContentMessages,
 	roomHeaderMessage,
+	isTurnTap,
 	roomTapAt,
+	turnTo,
 	tileAt,
 	type PageTile,
+	type PageTileInfo,
 	type RoomPage,
 	type TilePart,
 } from './roompage';
@@ -85,14 +109,8 @@ export const NOTICE_DETAIL = 'notice';
 /** entry of the menu: one tile */
 export interface MenuEntry {
 	id: string;
-	name: string;
-	/** number of the symbol picture 0..6 */
-	icon: number;
-	status: string;
-	/** shown highlighted (orange) */
-	attention: boolean;
-	/** symbol of the panel font instead of the picture */
-	symbol?: string;
+	/** what the tile shows, the same as a page tile on a room page */
+	page: PageTileInfo;
 }
 
 /** gives the broker time to forward one message before the next one replaces it */
@@ -162,6 +180,8 @@ export interface PanelOptions {
 	onPageAction?: (id: string, action: PageAction) => void;
 	/** floor names from the settings (rooms may add more) */
 	floors?: string[];
+	/** tile page a floor shows instead of the floor plan, by floor name */
+	floorPages?: FloorPages;
 	/** text in the header of the floor plan */
 	planTitle?: string;
 	/** current weather for the screensaver */
@@ -208,12 +228,26 @@ export interface PanelOptions {
 }
 
 /** what is shown, to come back to it */
+/** where the back arrow of a page opened from a tile leads, and where it goes on from there */
+interface ReturnTo {
+	page: PageName;
+	ownPage: string;
+	backTo: 'plan' | 'menu';
+	tilePage: number;
+	returnTo: ReturnTo | undefined;
+	/** steps behind this one */
+	depth: number;
+}
+/** tile pages can open each other in a circle: the way back ends after so many steps */
+const MAX_RETURN_STEPS = 8;
+
 interface Snapshot {
 	page: PageName;
 	ownPage: string;
 	backTo: 'plan' | 'menu';
 	room: number;
-	returnTo: { page: PageName; ownPage: string; backTo: 'plan' | 'menu' } | undefined;
+	tilePage: number;
+	returnTo: ReturnTo | undefined;
 	detail: string;
 	detailFrom: Snapshot | undefined;
 }
@@ -225,6 +259,34 @@ interface Snapshot {
  */
 function isTileMessage(message: string): boolean {
 	return !message.startsWith('dr~');
+}
+
+/** Clears below the header. */
+const CLEAR = 'fp~clr';
+
+/**
+ * The round corners of a box reach one pixel further than the box, so beyond the area the panel clears
+ * (x 10..449, y 64..303): these strips to the right and below go with it.
+ *
+ * @param theme colors of the panel
+ */
+function clearMessages(theme: Theme): string[] {
+	return [CLEAR, `dr~f~460~64~2~242~${theme.bg}`, `dr~f~20~304~442~2~${theme.bg}`];
+}
+
+/**
+ * Whether a changed group can be sent alone: a tile paints its whole place, whatever was drawn on it before.
+ * Other groups may leave something behind when they get shorter.
+ *
+ * @param before messages of the group so far
+ * @param after new messages of the group
+ */
+function replaces(before: string[], after: string[]): boolean {
+	if (before.length === after.length) {
+		return true;
+	}
+	const place = (group: string[]): string => group[0].split('~').slice(0, 3).join('~');
+	return after[0].startsWith('rm~t~') && place(before) === place(after);
 }
 
 /**
@@ -271,6 +333,10 @@ export class Panel {
 	private ownPage = '';
 	/** page of the menu that is shown */
 	private menuPage = 0;
+	/** page of the room or of the tiles page that is shown */
+	private tilePage = 0;
+	/** page of the tiles a floor shows instead of its plan */
+	private floorTurn = 0;
 	/** filter and page of the shutter page */
 	private shutters: ShutterView = { filter: 0, page: 0 };
 	/** pages opened with the PIN, until the screensaver or the lock */
@@ -301,7 +367,7 @@ export class Panel {
 	/** where the back arrow of an own page leads */
 	private backTo: 'plan' | 'menu' = 'plan';
 	/** a page opened from a tile: where the back arrow leads instead */
-	private returnTo: { page: PageName; ownPage: string; backTo: 'plan' | 'menu' } | undefined;
+	private returnTo: ReturnTo | undefined;
 	/** night: the backlight is off, a touch wakes the panel only for a while */
 	private night = false;
 	/** the detail page that is shown */
@@ -491,10 +557,16 @@ export class Panel {
 					this.pressedAt = 0;
 					break;
 				}
-				// swiping turns the pages of the menu (HMI 0.6.0 says where the finger was lifted)
-				if (this.page === 'menu' && !this.sleeping && swipeOf(event) !== 0) {
+				// swiping turns the pages of the menu and of the tiles (HMI 0.6.0 says where the finger was lifted)
+				const step = this.sleeping ? 0 : swipeOf(event);
+				if (step !== 0 && this.page === 'menu') {
 					this.pressedAt = 0;
-					await this.turnMenuPage(swipeOf(event));
+					await this.turnMenuPage(step);
+					break;
+				}
+				if (step !== 0 && this.shownTiles()?.turn) {
+					this.pressedAt = 0;
+					await this.turnTilePage(step);
 					break;
 				}
 				await this.handleTouch(event, this.heldLong());
@@ -520,8 +592,9 @@ export class Panel {
 	 *
 	 * @param x tap x relative to the drawing area
 	 * @param y tap y relative to the drawing area
+	 * @param long the finger stayed down
 	 */
-	private async handlePlanTap(x: number, y: number): Promise<void> {
+	private async handlePlanTap(x: number, y: number, long: boolean): Promise<void> {
 		if (y < 0) {
 			if (x + PLAN_ORIGIN >= MENU_BUTTON.x && y + PLAN_TOP < MENU_BUTTON.height) {
 				this.page = 'menu';
@@ -531,7 +604,24 @@ export class Panel {
 			const tab = tabAt(x + PLAN_ORIGIN, y + PLAN_TOP, this.floors().length);
 			if (tab >= 0 && tab !== this.floor) {
 				this.floor = tab;
+				this.floorTurn = 0;
 				await this.sendPage();
+			} else if (
+				this.floorTiles()?.page.turn &&
+				isTitleTap(x + PLAN_ORIGIN, y + PLAN_TOP, this.floors().length)
+			) {
+				await this.turnTilePage(1);
+			}
+			return;
+		}
+		const own = this.floorTiles();
+		if (own) {
+			const held = long ? tileAt(own.page.tiles, x + PLAN_ORIGIN, y + PLAN_TOP) : undefined;
+			const tap = roomTapAt(own.page.tiles, x + PLAN_ORIGIN, y + PLAN_TOP);
+			if (held !== undefined) {
+				this.options.onPageAction?.(own.id, { kind: 'tileLong', slot: held });
+			} else if (tap?.kind === 'tile') {
+				this.options.onPageAction?.(own.id, { kind: 'tile', slot: tap.slot, part: tap.part });
 			}
 			return;
 		}
@@ -550,6 +640,7 @@ export class Panel {
 			await this.sendPage();
 		} else if (opens === 'room' && this.options.getRoomPage?.(shown[hit].index)) {
 			this.room = shown[hit].index;
+			this.tilePage = 0;
 			this.page = 'room';
 			await this.sendPage();
 		} else {
@@ -565,8 +656,12 @@ export class Panel {
 	 * @param long the finger stayed down
 	 */
 	private async handleRoomTap(x: number, y: number, long: boolean): Promise<void> {
-		const page = this.options.getRoomPage?.(this.room);
+		const page = this.roomView();
 		if (!page) {
+			return;
+		}
+		if (isTurnTap(page, x, y)) {
+			await this.turnTilePage(1);
 			return;
 		}
 		const held = long ? tileAt(page.tiles, x, y) : undefined;
@@ -583,10 +678,90 @@ export class Panel {
 		}
 	}
 
+	/** the room page as it is on the screen */
+	private roomView(): RoomPage | undefined {
+		const page = this.options.getRoomPage?.(this.room);
+		return page && turnTo(page, this.tilePage);
+	}
+
+	/** the own page as it is on the screen */
+	private ownView(): PageView | undefined {
+		const view = this.options.getPage?.(this.ownPage);
+		return view?.kind === 'tiles' ? { ...view, page: turnTo(view.page, this.tilePage) } : view;
+	}
+
+	/** the tile page the shown floor has instead of a plan; a page that is gone or protected leaves the plan */
+	private floorTiles(): { id: string; page: RoomPage } | undefined {
+		const floors = this.floors();
+		const id = floorPageOf(this.options.floorPages, floors[Math.min(this.floor, floors.length - 1)]);
+		const view = id && !this.options.isProtected?.(id) ? this.options.getPage?.(id) : undefined;
+		return id && view?.kind === 'tiles' ? { id, page: turnTo(view.page, this.floorTurn) } : undefined;
+	}
+
+	/** what the shown floor consists of: its key, what clears the area first and the content */
+	private floorContent(): { key: string; clear: string[]; content: string[]; turn: string } {
+		const tiles = this.floorTiles();
+		if (!tiles) {
+			return { key: `plan:${this.floor}`, clear: [], content: this.planMessages(), turn: '' };
+		}
+		const turn = this.turnKey(tiles.page);
+		return {
+			key: `plan:${this.floor}:${tiles.id}:${turn}`,
+			clear: [CLEAR],
+			// the header belongs to the floor plan, the page stands there behind the title
+			content: this.tileMessages({ ...tiles.page, turn: undefined }),
+			turn: tiles.page.turn ? `${tiles.page.turn.index + 1}/${tiles.page.turn.count}` : '',
+		};
+	}
+
+	/** the tiles on the screen, of a room, of a tiles page or of a floor */
+	private shownTiles(): RoomPage | undefined {
+		if (this.page === 'room') {
+			return this.roomView();
+		}
+		if (this.page === 'plan') {
+			return this.floorTiles()?.page;
+		}
+		const view = this.page === 'page' ? this.ownView() : undefined;
+		return view?.kind === 'tiles' ? view.page : undefined;
+	}
+
+	/**
+	 * Tells the pages of a room apart: another page or another number of pages needs the whole screen.
+	 *
+	 * @param page what is shown
+	 */
+	private turnKey(page: RoomPage): string {
+		return page.turn ? `${page.turn.index}/${page.turn.count}` : '';
+	}
+
+	private ownPageKey(view: PageView): string {
+		return `page:${this.ownPage}${view.kind === 'tiles' ? `:${this.turnKey(view.page)}` : ''}`;
+	}
+
+	/**
+	 * Shows the next or the previous tiles, round and round.
+	 *
+	 * @param step 1 for the next page, -1 for the one before
+	 */
+	private async turnTilePage(step: number): Promise<void> {
+		const turn = this.shownTiles()?.turn;
+		if (turn) {
+			const next = (turn.index + step + turn.count) % turn.count;
+			if (this.page === 'plan') {
+				this.floorTurn = next;
+			} else {
+				this.tilePage = next;
+			}
+			await this.sendPage();
+		}
+	}
+
 	private openPage(id: string, from: 'plan' | 'menu'): void {
 		this.ownPage = id;
 		this.backTo = from;
 		this.page = 'page';
+		this.tilePage = 0;
 		this.shutters = { filter: 0, page: 0 };
 		this.networkQr = false;
 		this.musicPlayer = 0;
@@ -635,7 +810,8 @@ export class Panel {
 			if (pin.action) {
 				this.restore(pin.action.back);
 			} else {
-				this.page = pin.from;
+				// nothing was opened yet: a tile page still knows where it leads back to
+				this.page = pin.returnTo?.page ?? pin.from;
 			}
 			await this.sendPage();
 			return;
@@ -689,6 +865,7 @@ export class Panel {
 			ownPage: this.ownPage,
 			backTo: this.backTo,
 			room: this.room,
+			tilePage: this.tilePage,
 			returnTo: this.returnTo,
 			detail: this.detail,
 			detailFrom: this.detailFrom,
@@ -700,6 +877,7 @@ export class Panel {
 		this.ownPage = from.ownPage;
 		this.backTo = from.backTo;
 		this.room = from.room;
+		this.tilePage = from.tilePage;
 		this.returnTo = from.returnTo;
 		this.detail = from.detail;
 		this.detailFrom = from.detailFrom;
@@ -879,6 +1057,8 @@ export class Panel {
 		if (target) {
 			this.ownPage = target.ownPage;
 			this.backTo = target.backTo;
+			this.tilePage = target.tilePage;
+			this.returnTo = target.returnTo;
 		}
 		await this.sendPage();
 	}
@@ -892,7 +1072,15 @@ export class Panel {
 		if (!this.options.getPage?.(id)) {
 			return;
 		}
-		const from = { page: this.page, ownPage: this.ownPage, backTo: this.backTo };
+		const depth = (this.returnTo?.depth ?? 0) + 1;
+		const from: ReturnTo = {
+			page: this.page,
+			ownPage: this.ownPage,
+			backTo: this.backTo,
+			tilePage: this.tilePage,
+			returnTo: this.page === 'page' && depth <= MAX_RETURN_STEPS ? this.returnTo : undefined,
+			depth,
+		};
 		this.enterPage(id, 'plan', from);
 		await this.sendPage();
 	}
@@ -903,21 +1091,22 @@ export class Panel {
 		const pages = Math.max(1, Math.ceil(all.length / MENU_TILES));
 		this.menuPage = Math.min(this.menuPage, pages - 1);
 		const entries = all.slice(this.menuPage * MENU_TILES, (this.menuPage + 1) * MENU_TILES);
-		const tiles = entries.map((entry, slot): PageTile => ({
-			type: 'window',
+		const tiles = entries.map(({ page }, slot): PageTile => ({
+			type: 'page',
 			slot,
-			label: entry.name,
+			label: page.name.toUpperCase(),
 			big: '',
-			sub: '',
-			active: false,
+			sub: page.status,
+			active: page.attention === 'accent',
 			role: 'text',
 			buttons: 0,
+			page,
 		}));
 		return { entries, tiles, pages };
 	}
 
 	private menuMessages(): string[] {
-		const { entries, pages } = this.menuTiles();
+		const { tiles, pages } = this.menuTiles();
 		const theme = themeOf(this.options.accent);
 		// with more than one page the chip shows where you are and turns the page, like a button
 		const chip = pages > 1 ? `${this.menuPage + 1}/${pages}` : '';
@@ -927,18 +1116,7 @@ export class Panel {
 			...(chip && arrow
 				? [`dr~t~${MENU_CHIP_ARROW}~16~28~30~${theme.text}~${theme.tile}~${FONT.mdi}~1~${arrow}`]
 				: []),
-			...entries.flatMap((entry, slot) => {
-				const glyph = entry.symbol ? symbolGlyph(entry.symbol) : undefined;
-				const color = entry.attention ? theme.onAccent : theme.text;
-				const bg = entry.attention ? theme.accent : theme.tile;
-				// the picture goes first: the symbol lies on it
-				const x = 20 + (slot % 3) * 149 + 10;
-				const y = 64 + Math.floor(slot / 3) * 124 + 8;
-				return [
-					`mn~t~${slot}~${entry.attention ? 1 : 0}~${entry.icon}~${clean(entry.name.toUpperCase())}~${clean(entry.status)}`,
-					...(glyph ? [`dr~t~${x}~${y}~32~32~${color}~${bg}~${FONT.mdi}~1~${glyph}`] : []),
-				];
-			}),
+			...this.tileMessages({ title: '', chip: '', tiles }),
 		];
 	}
 
@@ -986,7 +1164,7 @@ export class Panel {
 	 * @param long the finger stayed down
 	 */
 	private async handleOwnPageTap(x: number, y: number, long: boolean): Promise<void> {
-		const view = this.options.getPage?.(this.ownPage);
+		const view = this.ownView();
 		if (!view) {
 			return;
 		}
@@ -1002,6 +1180,10 @@ export class Panel {
 			return;
 		}
 		if (view.kind === 'tiles') {
+			if (isTurnTap(view.page, x, y)) {
+				await this.turnTilePage(1);
+				return;
+			}
 			const held = long ? tileAt(view.page.tiles, x, y) : undefined;
 			if (held !== undefined) {
 				this.options.onPageAction?.(this.ownPage, { kind: 'tileLong', slot: held });
@@ -1146,7 +1328,7 @@ export class Panel {
 				await this.sendPage();
 				return;
 			}
-			await this.handlePlanTap(event.x + PLAN_LEFT - PLAN_ORIGIN, event.y);
+			await this.handlePlanTap(event.x + PLAN_LEFT - PLAN_ORIGIN, event.y, long);
 		} else if (this.page === 'room' && event.page === ROOM_PAGE_ID) {
 			await this.handleRoomTap(event.x + PLAN_LEFT, event.y + PLAN_TOP, long);
 		} else if (this.page === 'menu' && event.page === ROOM_PAGE_ID) {
@@ -1276,6 +1458,7 @@ export class Panel {
 	/** Sends theme, time and the complete current page. */
 	public async sendPage(): Promise<void> {
 		this.lastPageSent = Date.now();
+		// set before sending: a value that comes in meanwhile only sends what changed, not the whole page again
 		this.shown = undefined;
 		this.sceneShown = false;
 		if (this.page === 'saver') {
@@ -1304,6 +1487,10 @@ export class Panel {
 		if (this.page === 'detail') {
 			const page = this.detailPage(this.detail);
 			if (page) {
+				this.shown = {
+					key: `detail:${this.detail}:${page.title}:${page.chip}`,
+					messages: page.groups.map(group => group.join('\n')),
+				};
 				await this.send([
 					themeMessage(this.options.accent),
 					dimMessage(this.options.dimActive ?? 100),
@@ -1312,10 +1499,6 @@ export class Panel {
 					drawnHeaderMessage(page),
 					...page.groups.flat(),
 				]);
-				this.shown = {
-					key: `detail:${this.detail}:${page.title}:${page.chip}`,
-					messages: page.groups.map(group => group.join('\n')),
-				};
 				return;
 			}
 			this.page = 'plan';
@@ -1348,6 +1531,7 @@ export class Panel {
 		}
 		if (this.page === 'menu') {
 			const [header, ...content] = this.menuMessages();
+			this.shown = { key: `menu:${this.menuPage}`, messages: content };
 			await this.send([
 				themeMessage(this.options.accent),
 				dimMessage(this.options.dimActive ?? 100),
@@ -1356,12 +1540,18 @@ export class Panel {
 				header,
 				...content,
 			]);
-			this.shown = { key: `menu:${this.menuPage}`, messages: content };
 			return;
 		}
 		if (this.page === 'page') {
-			const view = this.options.getPage?.(this.ownPage);
+			const view = this.ownView();
 			if (view) {
+				this.shown =
+					view.kind === 'drawn'
+						? {
+								key: `page:${this.ownPage}:${view.page.title}:${view.page.chip}`,
+								messages: view.page.groups.map(group => group.join('\n')),
+							}
+						: { key: this.ownPageKey(view), messages: this.ownPageContent(view) };
 				await this.send([
 					themeMessage(this.options.accent),
 					dimMessage(this.options.dimActive ?? 100),
@@ -1370,20 +1560,14 @@ export class Panel {
 					this.ownPageHeader(view),
 					...this.ownPageContent(view),
 				]);
-				this.shown =
-					view.kind === 'drawn'
-						? {
-								key: `page:${this.ownPage}:${view.page.title}:${view.page.chip}`,
-								messages: view.page.groups.map(group => group.join('\n')),
-							}
-						: { key: `page:${this.ownPage}`, messages: this.ownPageContent(view) };
 				return;
 			}
 			this.page = 'plan';
 		}
 		if (this.page === 'room') {
-			const page = this.options.getRoomPage?.(this.room);
+			const page = this.roomView();
 			if (page) {
+				this.shown = { key: `room:${this.room}:${this.turnKey(page)}`, messages: this.tileMessages(page) };
 				await this.send([
 					themeMessage(this.options.accent),
 					dimMessage(this.options.dimActive ?? 100),
@@ -1392,7 +1576,6 @@ export class Panel {
 					roomHeaderMessage(page),
 					...this.tileMessages(page),
 				]);
-				this.shown = { key: `room:${this.room}`, messages: this.tileMessages(page) };
 				return;
 			}
 			this.page = 'plan';
@@ -1400,21 +1583,30 @@ export class Panel {
 		const floors = this.floors();
 		this.floor = Math.min(this.floor, floors.length - 1);
 		const title = this.options.planTitle ?? 'HAUS';
-		const plan = this.planMessages();
+		const { key, clear, content, turn } = this.floorContent();
+		this.shown = { key, messages: content };
 		await this.send([
 			themeMessage(this.options.accent),
 			dimMessage(this.options.dimActive ?? 100),
 			timeMessage(new Date()),
 			pageMessage('fp', title, '', PLAN_PAGE_ID),
-			headerMessage(title, floors, this.floor),
-			...plan,
+			headerMessage(turn ? titleWithTurn(title, floors.length, turn) : title, floors, this.floor),
+			...clear,
+			...content,
 		]);
-		this.shown = { key: `plan:${this.floor}`, messages: plan };
 	}
 
 	/** Redraws the floor plan (only while it is shown). */
 	public async sendRooms(): Promise<void> {
-		if (this.page === 'plan') {
+		if (this.page === 'plan' && this.floorTiles()) {
+			const { key, clear, content } = this.floorContent();
+			if (this.shown?.key !== key) {
+				// another number of pages: the header changes too
+				await this.sendPage();
+				return;
+			}
+			await this.sendScreen(key, clear, content, true, isTileMessage);
+		} else if (this.page === 'plan') {
 			// a room starts with the rectangle that carries its name; seams and further rectangles belong to it
 			const isFirstRect = (message: string): boolean =>
 				message.startsWith('fp~r~') && (message.split('~')[8] ?? '') !== '';
@@ -1424,10 +1616,10 @@ export class Panel {
 
 	/** Redraws the tiles of the room page (only while it is shown). */
 	public async sendRoomPage(): Promise<void> {
-		const page = this.page === 'room' ? this.options.getRoomPage?.(this.room) : undefined;
+		const page = this.page === 'room' ? this.roomView() : undefined;
 		if (page) {
 			await this.sendScreen(
-				`room:${this.room}`,
+				`room:${this.room}:${this.turnKey(page)}`,
 				[roomHeaderMessage(page)],
 				this.tileMessages(page),
 				true,
@@ -1484,11 +1676,11 @@ export class Panel {
 			case 'departures':
 				return departuresMessages(view.page);
 			case 'shutters':
-				return shuttersMessages(view.page, this.shutters);
+				return shuttersMessages(view.page, this.shutters, themeOf(this.options.accent));
 			case 'screen':
 				return screenMessages(view.page);
 			case 'network':
-				return networkMessages(view.page, this.networkQr);
+				return networkMessages(view.page, this.networkQr, themeOf(this.options.accent));
 			case 'music':
 				return musicMessages(view.page, this.musicPlayer);
 			case 'service':
@@ -1521,7 +1713,7 @@ export class Panel {
 	): Promise<void> {
 		const last = this.shown;
 		this.shown = { key, messages: content };
-		if (diffable && last && last.key === key && last.messages.length === content.length) {
+		if (diffable && last && last.key === key && (startsGroup || last.messages.length === content.length)) {
 			let changed: string[] | undefined;
 			if (startsGroup) {
 				// messages that belong together (a room with its seams) are sent together when one of them changed
@@ -1538,7 +1730,7 @@ export class Panel {
 				const before = groups(last.messages);
 				const after = groups(content);
 				// the same number of messages can be another number of groups: then a row is gone and has to be cleared
-				if (before.length === after.length) {
+				if (before.length === after.length && after.every((group, i) => replaces(before[i], group))) {
 					changed = after.flatMap((group, i) =>
 						group.join('\n') === before[i].join('\n') ? [] : changedPart(before[i], group, shorten),
 					);
@@ -1547,7 +1739,7 @@ export class Panel {
 					}
 				}
 			} else {
-				changed = content.filter((message, i) => message !== last.messages[i] && message !== 'fp~clr');
+				changed = content.filter((message, i) => message !== last.messages[i] && message !== CLEAR);
 			}
 			if (changed) {
 				if (changed.length > 0) {
@@ -1564,14 +1756,16 @@ export class Panel {
 		if (this.page === 'menu') {
 			const [header, ...content] = this.menuMessages();
 			await this.sendScreen(`menu:${this.menuPage}`, [header], content, true, isTileMessage);
+		} else if (this.page === 'plan' && this.floorTiles()) {
+			await this.sendRooms();
 		} else if (this.page === 'page') {
-			const view = this.options.getPage?.(this.ownPage);
+			const view = this.ownView();
 			if (view?.kind === 'drawn') {
 				await this.sendDrawn(`page:${this.ownPage}`, view.page);
 			} else if (view) {
 				// tiles clear the screen with their header; the lists clear below it themselves
 				await this.sendScreen(
-					`page:${this.ownPage}`,
+					this.ownPageKey(view),
 					view.kind === 'tiles' ? [this.ownPageHeader(view)] : [],
 					this.ownPageContent(view),
 					true,
@@ -1629,7 +1823,8 @@ export class Panel {
 	 * @param messages messages in the order they should be sent
 	 */
 	private send(messages: string[]): Promise<void> {
-		this.pending.push(...messages);
+		const theme = themeOf(this.options.accent);
+		this.pending.push(...messages.flatMap(message => (message === CLEAR ? clearMessages(theme) : [message])));
 		this.sending ??= this.sendPending();
 		return this.sending;
 	}

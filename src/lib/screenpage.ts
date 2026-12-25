@@ -2,7 +2,7 @@
 // Projection screen page after the design: status, up / stop / down and a scene button ("KINOMODUS").
 import type { RoomTileConfig } from './floorplan';
 import type { PageConfig, SceneValue, ScreenConfig } from './pages';
-import { FONT, lettersFor } from './draw';
+import { FONT, headerTitle, lettersFor } from './draw';
 import { clean, BACK_TAP_WIDTH } from './protocol';
 import type { StateValue } from './roompage';
 import { t } from './i18n';
@@ -140,7 +140,7 @@ export function screenStatus(
  * @param page content of the page
  */
 export function screenHeaderMessage(page: ScreenPage): string {
-	return `rm~hdr~${clean(page.title)}~${clean(page.chip)}`;
+	return `rm~hdr~${clean(headerTitle(page.title))}~${clean(page.chip)}`;
 }
 
 /**

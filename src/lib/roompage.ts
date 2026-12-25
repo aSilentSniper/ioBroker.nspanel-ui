@@ -1,15 +1,17 @@
 /* eslint-disable jsdoc/require-jsdoc -- self-explanatory types */
 // The room page: 3 x 2 tiles (light, shutter, heating, music, screen, window), drawn by the adapter.
+// More tiles go to further pages, turned with the chip at the top right or by swiping.
 import { screenText } from './screenpage';
 import {
 	MAX_ROOM_TILES,
+	TILES_PER_PAGE,
 	type Rect,
 	type RoomConfig,
 	type RoomOpens,
 	type RoomTileConfig,
 	type TileType,
 } from './floorplan';
-import { FONT, type Theme } from './draw';
+import { ALIGN, fit, FONT, fontFor, headerTitle, textWidth, wrapWidth, type Font, type Theme } from './draw';
 import { BACK_TAP_WIDTH, clean } from './protocol';
 import { symbolGlyph } from './symbols';
 import { decimal, t } from './i18n';
@@ -18,10 +20,19 @@ import { decimal, t } from './i18n';
 const SYMBOL_SIZE = 32;
 const SYMBOL_RIGHT = 8;
 const SYMBOL_TOP = 40;
-/** letters of the big value: up to here in the big font, with a symbol beside it one less */
-const BIG_LETTERS = 5;
-/** a longer value needs the room of the symbol */
-const LETTERS_WITH_SYMBOL = 7;
+/** texts of a tile start this far from its left edge */
+const TEXT_LEFT = 12;
+/** room of the big value, alone and with a symbol beside it */
+const VALUE_WIDTH = 118;
+const VALUE_WIDTH_WITH_SYMBOL = 90;
+/** title and small text: what the panel writes itself, and the room when the adapter writes them */
+const TEXT_WIDTH = 126;
+const SUB_WIDTH = 118;
+const LABEL_TOP = 8;
+const SUB_TOP = 84;
+const TEXT_HEIGHT = 24;
+/** the panel writes title and small text in the first font; longer ones get a smaller one */
+const TEXT_FONTS = [FONT.body, FONT.text, FONT.small] as const;
 
 export type StateValue = string | number | boolean | null;
 type Value = StateValue | undefined;
@@ -32,11 +43,20 @@ export const TILE_Y0 = 64;
 export const TILE_W = 142;
 export const TILE_H = 116;
 export const TILE_GAP = 7;
+/** the panel draws the second row at y 188 */
+const ROW_STEP = 124;
 const COLUMNS = 3;
 /** top of the two buttons inside a tile (up/down, minus/plus; the HMI draws them 57 x 28 at x 11 and 74) */
 const BUTTON_Y = 80;
 /** a button hits from this far above it, so the area is at least 44 pixels high */
 const BUTTON_REACH = 16;
+/** chips at the top right with more than one page: temperature and humidity, then the page */
+const CLIMATE_CHIP: Rect = [266, 16, 120, 30];
+const PAGE_CHIP: Rect = [392, 16, 68, 30];
+const CHIP_RADIUS = 9;
+/** corners of a tile, like the panel draws them */
+const TILE_RADIUS = 15;
+const CHIP_GAP = 6;
 /** touch area of the back arrow */
 const BACK: Rect = [0, 0, BACK_TAP_WIDTH, 60];
 
@@ -83,6 +103,9 @@ export const TILE_LABELS: Record<TileType, string> = {
 	get lock(): string {
 		return t('SCHLOSS');
 	},
+	get page(): string {
+		return t('SEITE');
+	},
 };
 
 /** heating setpoint limits and step in degrees */
@@ -91,6 +114,16 @@ const HEAT_MAX = 30;
 const HEAT_STEP = 0.5;
 
 export const DEFAULT_FAN_STEPS = 3;
+export const TIMER_DEFAULT_MINUTES = 10;
+
+/**
+ * Text of a timer that does not run.
+ *
+ * @param minutes minutes of the tile
+ */
+export function timerIdleText(minutes: number | undefined): string {
+	return `${minutes ?? TIMER_DEFAULT_MINUTES} MIN`;
+}
 
 /** colors of the big value, resolved to theme colors on the panel */
 export type ValueRole = 'text' | 'accent' | 'ok' | 'warn';
@@ -99,7 +132,7 @@ export type ButtonKind = 0 | 1 | 2;
 
 export interface PageTile {
 	type: TileType;
-	/** place on the screen 0..5 */
+	/** place 0..23: 0..5 on the first page, 6..11 on the second */
 	slot: number;
 	label: string;
 	big: string;
@@ -110,13 +143,29 @@ export interface PageTile {
 	buttons: ButtonKind;
 	/** symbol at the top right */
 	icon?: string;
+	/** page tile: what it shows of the page it opens */
+	page?: PageTileInfo;
 }
+
+/** what a page tile shows of its page */
+export interface PageTileInfo {
+	name: string;
+	symbol: string;
+	status: string;
+	/** the page wants attention: filled in the accent color, an alarm is red */
+	attention: 'none' | 'accent' | 'alarm';
+	/** arrow, or a lock if the page asks for the PIN; nothing if the page is gone */
+	mark?: 'chevron-right' | 'lock';
+}
+export type PageInfoOf = (pageId: string | undefined) => PageTileInfo;
 
 export interface RoomPage {
 	title: string;
 	/** text in the chip on the right: temperature and humidity */
 	chip: string;
 	tiles: PageTile[];
+	/** page that is shown and how many there are, only with more than one */
+	turn?: { index: number; count: number };
 }
 
 export type TilePart = 'body' | 'first' | 'second';
@@ -190,7 +239,7 @@ export function withoutTypeSettings(type: TileType): Partial<RoomTileConfig> {
 }
 
 /**
- * Gives every tile a place 0..5: own place first, tiles without (or with a taken) place take the next free one.
+ * Gives every tile a place 0..23: own place first, tiles without (or with a taken) place take the next free one.
  *
  * @param tiles tiles as configured
  */
@@ -360,6 +409,7 @@ export function buildTile(
 	tile: RoomTileConfig,
 	get: (id: string) => Value,
 	timerText?: (tile: RoomTileConfig) => string,
+	pageInfo?: PageInfoOf,
 ): PageTile {
 	const base = {
 		type: tile.type,
@@ -433,7 +483,7 @@ export function buildTile(
 			return {
 				...base,
 				big: tile.id ? (on ? t('AN') : t('AUS')) : '--',
-				sub: tile.id ? (tile.sub ?? t('Tippen zum Schalten')) : t('kein Datenpunkt'),
+				sub: tile.id ? (tile.sub ?? t('Tippen: Schalten')) : t('kein Datenpunkt'),
 				active: on,
 				buttons: 0,
 			};
@@ -483,11 +533,22 @@ export function buildTile(
 				buttons: 0,
 			};
 		}
+		case 'page': {
+			const page = pageInfo?.(tile.pageId);
+			return {
+				...base,
+				label: (tile.name?.trim() || page?.name || TILE_LABELS.page).toUpperCase(),
+				big: '',
+				active: page?.attention === 'accent',
+				buttons: 0,
+				page: page && { ...page, symbol: tile.icon ?? page.symbol },
+			};
+		}
 		case 'screen': {
 			return {
 				...base,
 				big: tile.id ? screenText(get(tile.id) ?? null, tile.invert) : t('OBEN'),
-				sub: tile.pageId ? t('Tippen: Steuerung') : t('Tippen zum Wechseln'),
+				sub: tile.pageId ? t('Tippen: Steuerung') : t('Tippen: Wechseln'),
 				buttons: 0,
 			};
 		}
@@ -518,12 +579,13 @@ export function buildTilesPage(
 	tiles: RoomTileConfig[],
 	get: (id: string) => Value,
 	timerText?: (tile: RoomTileConfig & { slot: number }) => string,
+	pageInfo?: PageInfoOf,
 ): RoomPage {
 	return {
 		title: title.toUpperCase(),
 		chip,
 		tiles: normalizeTiles(tiles).map(tile => ({
-			...buildTile(tile, get, timerText as (tile: RoomTileConfig) => string),
+			...buildTile(tile, get, timerText as (tile: RoomTileConfig) => string, pageInfo),
 			icon: symbolOf(tile, get),
 		})),
 	};
@@ -551,24 +613,64 @@ export function buildRoomPage(
 	room: RoomConfig,
 	get: (id: string) => Value,
 	timerText?: (tile: RoomTileConfig & { slot: number }) => string,
+	pageInfo?: PageInfoOf,
 ): RoomPage {
 	const temp = room.tempId ? toNumber(get(room.tempId)) : undefined;
 	const hum = room.humId ? toNumber(get(room.humId)) : undefined;
 	const chip = [temp === undefined ? '' : degrees(temp), hum === undefined ? '' : `${Math.round(hum)} %`]
 		.filter(part => part !== '')
 		.join('  ');
-	return buildTilesPage(room.name, chip, tilesOf(room), get, timerText);
+	return buildTilesPage(room.name, chip, tilesOf(room), get, timerText, pageInfo);
+}
+
+/**
+ * The part of a tile page that is on the screen. Pages without tiles are left out.
+ *
+ * @param page everything of the room
+ * @param index page to show, a too big one shows the last page
+ */
+export function turnTo(page: RoomPage, index: number): RoomPage {
+	const used = [...new Set(page.tiles.map(tile => pageOfSlot(tile.slot)))].sort((a, b) => a - b);
+	if (used.length < 2) {
+		return page;
+	}
+	const shown = Math.min(Math.max(0, index), used.length - 1);
+	return {
+		...page,
+		tiles: page.tiles.filter(tile => pageOfSlot(tile.slot) === used[shown]),
+		turn: { index: shown, count: used.length },
+	};
+}
+
+/**
+ * Page a place is on.
+ *
+ * @param slot place 0..23
+ */
+export function pageOfSlot(slot: number): number {
+	return Math.floor(slot / TILES_PER_PAGE);
+}
+
+/**
+ * Was the chip touched that turns the page?
+ *
+ * @param page what is shown
+ * @param x screen x
+ * @param y screen y
+ */
+export function isTurnTap(page: RoomPage, x: number, y: number): boolean {
+	return !!page.turn && x >= PAGE_CHIP[0] - CHIP_GAP && y < BACK[3];
 }
 
 /**
  * Position of a tile on the screen.
  *
- * @param slot tile number 0..5
+ * @param slot place 0..23
  */
 export function tileRect(slot: number): Rect {
 	const col = slot % COLUMNS;
-	const row = Math.floor(slot / COLUMNS);
-	return [TILE_X0 + col * (TILE_W + TILE_GAP), TILE_Y0 + row * (TILE_H + TILE_GAP), TILE_W, TILE_H];
+	const row = Math.floor((slot % TILES_PER_PAGE) / COLUMNS);
+	return [TILE_X0 + col * (TILE_W + TILE_GAP), TILE_Y0 + row * ROW_STEP, TILE_W, TILE_H];
 }
 
 function inside(rect: Rect, x: number, y: number): boolean {
@@ -691,7 +793,48 @@ export function buttonRelease(tile: RoomTileConfig): Write[] {
  * @param page what the page shows
  */
 export function roomHeaderMessage(page: RoomPage): string {
-	return `rm~hdr~${clean(page.title)}~${clean(page.chip)}`;
+	if (page.turn) {
+		// two chips instead of one: they are drawn with the content, the title gets what is left
+		const end = (page.chip ? CLIMATE_CHIP : PAGE_CHIP)[0] - CHIP_GAP;
+		return `rm~hdr~${clean(headerTitle(page.title, end))}~`;
+	}
+	return `rm~hdr~${clean(headerTitle(page.title))}~${clean(page.chip)}`;
+}
+
+/**
+ * Chips at the top right of a room with several pages.
+ *
+ * @param page what the page shows
+ * @param theme colors of the panel
+ */
+function turnMessages(page: RoomPage, theme: Theme): string[] {
+	if (!page.turn) {
+		return [];
+	}
+	const box = ([x, y, w, h]: Rect, color: number): string => `dr~b~${x}~${y}~${w}~${h}~${color}~${CHIP_RADIUS}`;
+	const text = (x: number, w: number, color: number, bg: number, font: number, value: string): string =>
+		`dr~t~${x}~${PAGE_CHIP[1] + 1}~${w}~${PAGE_CHIP[3] - 2}~${color}~${bg}~${font}~${ALIGN.center}~${clean(value)}`;
+	const climate = page.chip.replace(/\s+/g, ' ');
+	const arrow = symbolGlyph('chevron-right');
+	const [left, , width] = CLIMATE_CHIP;
+	return [
+		...(climate
+			? [
+					box(CLIMATE_CHIP, theme.tile),
+					text(
+						left + CHIP_RADIUS / 3,
+						width - (2 * CHIP_RADIUS) / 3,
+						theme.text,
+						theme.tile,
+						fontFor(climate, width - (2 * CHIP_RADIUS) / 3, [FONT.text, FONT.small]),
+						climate,
+					),
+				]
+			: []),
+		box(PAGE_CHIP, theme.tileAlt),
+		text(PAGE_CHIP[0] + 5, 34, theme.text, theme.tileAlt, FONT.text, `${page.turn.index + 1}/${page.turn.count}`),
+		...(arrow ? [text(PAGE_CHIP[0] + 39, 24, theme.accent, theme.tileAlt, FONT.mdi, arrow)] : []),
+	];
 }
 
 /**
@@ -700,7 +843,7 @@ export function roomHeaderMessage(page: RoomPage): string {
  * @param tile what the tile shows
  */
 export function isBigValue(tile: PageTile): boolean {
-	return tile.big.length <= (tile.icon ? BIG_LETTERS - 1 : BIG_LETTERS);
+	return textWidth(tile.big, FONT.num48) <= (tile.icon ? VALUE_WIDTH_WITH_SYMBOL : VALUE_WIDTH);
 }
 
 /**
@@ -710,22 +853,174 @@ export function isBigValue(tile: PageTile): boolean {
  * @returns left and top on the screen, nothing if it stays without symbol
  */
 export function symbolPlace(tile: PageTile): { x: number; y: number; size: number } | undefined {
-	if (!tile.icon || tile.big.length > LETTERS_WITH_SYMBOL) {
+	if (tile.page || !tile.icon || (!isBigValue(tile) && textWidth(tile.big, FONT.num32) > VALUE_WIDTH_WITH_SYMBOL)) {
 		return undefined;
 	}
 	const [x, y, w] = tileRect(tile.slot);
 	return { x: x + w - SYMBOL_SIZE - SYMBOL_RIGHT, y: y + SYMBOL_TOP, size: SYMBOL_SIZE };
 }
 
+/** a text of a tile: its place on the screen, and whether the panel writes it itself */
+export interface TileText {
+	x: number;
+	y: number;
+	w: number;
+	h: number;
+	font: Font;
+	text: string;
+	native: boolean;
+}
+
+function tileText(tile: PageTile, text: string, top: number, nativeWidth: number): TileText {
+	const [x, y] = tileRect(tile.slot);
+	const native = textWidth(text, FONT.body) <= nativeWidth;
+	const font = native ? FONT.body : fontFor(text, TEXT_WIDTH, TEXT_FONTS);
+	const w = native ? nativeWidth : TEXT_WIDTH;
+	return { x: x + TEXT_LEFT, y: y + top, w, h: TEXT_HEIGHT, font, text: fit(text, w, font), native };
+}
+
+/**
+ * Title, value and small text of a tile the way they fit, for the panel and the preview in the admin.
+ *
+ * @param tile what the tile shows
+ */
+export function tileTexts(tile: PageTile): { label: TileText; value: TileText; sub?: TileText } {
+	const [x, y] = tileRect(tile.slot);
+	const big = isBigValue(tile);
+	const font = big ? FONT.num48 : FONT.num32;
+	return {
+		label: tileText(tile, tile.label, LABEL_TOP, TEXT_WIDTH),
+		value: {
+			x: x + TEXT_LEFT,
+			y: y + (big ? 32 : 42),
+			w: VALUE_WIDTH,
+			// both fonts start at the top, the smaller one is 24 pixels high
+			h: big ? 48 : 24,
+			font,
+			text: fit(tile.big, VALUE_WIDTH, font),
+			native: true,
+		},
+		// the buttons are in its place
+		sub: tile.buttons === 0 && tile.sub ? tileText(tile, tile.sub, SUB_TOP, SUB_WIDTH) : undefined,
+	};
+}
+
+/** a text or symbol of a page tile; its color: text, softer text or the mark at the top right */
+export interface PageTileText extends Omit<TileText, 'native'> {
+	align: number;
+	ink: 'text' | 'soft' | 'mark';
+}
+
+const STATUS_FONTS = [FONT.text, FONT.small] as const;
+const STATUS_TOP = 65;
+const STATUS_STEP = 22;
+
+/**
+ * Status of a page tile: one line, else two lines of about the same length, else the smaller font, else shortened.
+ *
+ * @param text the status
+ */
+function statusLines(text: string): { font: Font; lines: string[] } {
+	const width = (line: string, font: Font): number => textWidth(line, font);
+	const words = text.split(/\s+/);
+	for (const font of STATUS_FONTS) {
+		if (width(text, font) <= TEXT_WIDTH) {
+			return { font, lines: [text] };
+		}
+		const splits = words
+			.slice(1)
+			.map((_, i) => [words.slice(0, i + 1).join(' '), words.slice(i + 1).join(' ')])
+			.map(lines => ({ lines, width: Math.max(...lines.map(line => width(line, font))) }))
+			.sort((a, b) => a.width - b.width);
+		if (splits[0]?.width <= TEXT_WIDTH) {
+			return { font, lines: splits[0].lines };
+		}
+	}
+	// the first line takes the words that fit, the second one is shortened
+	const [first] = wrapWidth(text, TEXT_WIDTH, FONT.small, 1);
+	const rest = text.slice(first.length).trim();
+	return {
+		font: FONT.small,
+		lines: [first, rest].filter(line => line !== '').map(line => fit(line, TEXT_WIDTH, FONT.small)),
+	};
+}
+
+/**
+ * Everything on a page tile, for the panel and the preview in the admin.
+ *
+ * @param tile what the tile shows
+ * @param page what it shows of its page
+ */
+export function pageTileTexts(tile: PageTile, page: PageTileInfo): PageTileText[] {
+	const [x, y] = tileRect(tile.slot);
+	const symbol = (left: number, name: string | undefined, ink: PageTileText['ink']): PageTileText[] => {
+		const glyph = name ? symbolGlyph(name) : undefined;
+		return glyph
+			? [
+					{
+						x: x + left,
+						y: y + 8,
+						w: SYMBOL_SIZE,
+						h: SYMBOL_SIZE,
+						font: FONT.mdi,
+						text: glyph,
+						align: ALIGN.center,
+						ink,
+					},
+				]
+			: [];
+	};
+	const text = (top: number, font: Font, value: string, ink: PageTileText['ink']): PageTileText => ({
+		x: x + TEXT_LEFT,
+		y: y + top,
+		w: TEXT_WIDTH,
+		h: TEXT_HEIGHT,
+		font,
+		text: value,
+		align: ALIGN.left,
+		ink,
+	});
+	const nameFont = fontFor(tile.label, TEXT_WIDTH, TEXT_FONTS);
+	const status = statusLines(page.status);
+	return [
+		...symbol(10, page.symbol, 'text'),
+		...symbol(106, page.mark, 'mark'),
+		text(42, nameFont, fit(tile.label, TEXT_WIDTH, nameFont), 'text'),
+		...status.lines.map((line, i) => text(STATUS_TOP + i * STATUS_STEP, status.font, line, 'soft')),
+	];
+}
+
+function pageTileMessages(tile: PageTile, page: PageTileInfo, theme: Theme): string[] {
+	const [x, y, w, h] = tileRect(tile.slot);
+	const alarm = page.attention === 'alarm';
+	const bg = alarm ? theme.alarm : tile.active ? theme.accent : theme.tile;
+	const inks = alarm
+		? { text: theme.text, soft: theme.text, mark: theme.text }
+		: tile.active
+			? { text: theme.onAccent, soft: theme.onAccent, mark: theme.onAccent }
+			: { text: theme.text, soft: theme.muted, mark: theme.accent };
+	return [
+		`rm~t~${tile.slot % TILES_PER_PAGE}~${tile.active ? 1 : 0}~~~~text~0~S`,
+		// the panel itself only knows gray and the accent color
+		...(alarm ? [`dr~b~${x}~${y}~${w}~${h}~${bg}~${TILE_RADIUS}`] : []),
+		...pageTileTexts(tile, page).map(
+			entry =>
+				`dr~t~${entry.x}~${entry.y}~${entry.w}~${entry.h}~${inks[entry.ink]}~${bg}~${entry.font}~${entry.align}~${clean(entry.text)}`,
+		),
+	];
+}
+
 /**
  * One tile.
  *
- * @param slot tile number 0..5
+ * @param slot place 0..23, the panel knows the six on the screen
  * @param tile what to show
  */
 export function roomTileMessage(slot: number, tile: PageTile): string {
 	const size = isBigValue(tile) ? 'L' : 'S';
-	return `rm~t~${slot}~${tile.active ? 1 : 0}~${clean(tile.label)}~${clean(tile.big)}~${clean(tile.sub)}~${tile.role}~${tile.buttons}~${size}`;
+	const { label, value, sub } = tileTexts(tile);
+	const own = (text: TileText | undefined): string => (text?.native ? clean(text.text) : '');
+	return `rm~t~${slot % TILES_PER_PAGE}~${tile.active ? 1 : 0}~${own(label)}~${own(value)}~${own(sub)}~${tile.role}~${tile.buttons}~${size}`;
 }
 
 /**
@@ -744,18 +1039,30 @@ export function roomTileMessages(page: RoomPage): string[] {
  * @param theme colors of the panel
  */
 export function roomContentMessages(page: RoomPage, theme: Theme): string[] {
-	return page.tiles.flatMap(tile => {
+	const tiles = page.tiles.flatMap(tile => {
+		if (tile.page) {
+			return pageTileMessages(tile, tile.page, theme);
+		}
 		const place = symbolPlace(tile);
 		const glyph = place && tile.icon ? symbolGlyph(tile.icon) : undefined;
 		const color = tile.active ? theme.onAccent : theme.muted;
 		const bg = tile.active ? theme.accent : theme.tile;
+		const { label, sub } = tileTexts(tile);
 		return [
 			roomTileMessage(tile.slot, tile),
+			// too long for the font of the panel: written on top in a smaller one
+			...[label, sub]
+				.filter((text): text is TileText => !!text && !text.native)
+				.map(
+					({ x, y, w, h, font, text }) =>
+						`dr~t~${x}~${y}~${w}~${h}~${color}~${bg}~${font}~${ALIGN.left}~${clean(text)}`,
+				),
 			...(place && glyph
 				? [`dr~t~${place.x}~${place.y}~${place.size}~${place.size}~${color}~${bg}~${FONT.mdi}~1~${glyph}`]
 				: []),
 		];
 	});
+	return [...turnMessages(page, theme), ...tiles];
 }
 
 /**

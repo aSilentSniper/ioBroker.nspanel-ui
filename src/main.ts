@@ -13,7 +13,17 @@ import {
 	type BrokerTarget,
 	type MqttInstance,
 } from './lib/broker';
-import { demoDepartures, DEMO_SHUTTERS, demoShutterStep, DEMO_STATES, demoValues, isDevServer } from './lib/demo';
+import {
+	demoDepartures,
+	DEMO_ROBOT_FOLDER,
+	DEMO_ROBOT_PATHS,
+	demoRobotStep,
+	DEMO_SHUTTERS,
+	demoShutterStep,
+	DEMO_STATES,
+	demoValues,
+	isDevServer,
+} from './lib/demo';
 import { DEVICE_COUNT, latestTasmota, tasmotaUpgradeCommand, type UpdateKind } from './lib/device';
 import { PanelRuntime } from './lib/panel-runtime';
 import { panelPath, panelProblems, panelsOf, settingsFor } from './lib/panelconfig';
@@ -130,7 +140,7 @@ class NspanelUi extends utils.Adapter {
 
 		for (const stateId of new Set(this.runtimes.flatMap(runtime => runtime.stateIds))) {
 			const state = await this.getForeignStateAsync(stateId);
-			if (!state) {
+			if (!state && !this.runtimes.some(runtime => runtime.isOptional(stateId))) {
 				this.log.warn(`Datapoint ${stateId} does not exist`);
 			}
 			this.values.set(stateId, state?.val ?? null);
@@ -321,6 +331,7 @@ class NspanelUi extends utils.Adapter {
 		this.demoShutters = this.setInterval(() => {
 			void this.moveDemoShutters();
 			void this.playDemoMusic();
+			void this.driveDemoRobot();
 		}, 1000);
 	}
 
@@ -336,6 +347,19 @@ class NspanelUi extends utils.Adapter {
 		if (skip) {
 			await this.setStateAsync('demo.musik_weiter', false, true);
 			await this.setStateAsync('demo.musik_zurueck', false, true);
+		}
+	}
+
+	/** The demo robot takes its commands, cleans and drives home. */
+	private async driveDemoRobot(): Promise<void> {
+		const now: Record<string, unknown> = {};
+		for (const path of DEMO_ROBOT_PATHS) {
+			now[path] = (await this.getStateAsync(`demo.${DEMO_ROBOT_FOLDER}.${path}`))?.val;
+		}
+		for (const [path, value] of Object.entries(demoRobotStep(now, Math.floor(Date.now() / 1000)))) {
+			if (now[path] !== value) {
+				await this.setStateAsync(`demo.${DEMO_ROBOT_FOLDER}.${path}`, value, true);
+			}
 		}
 	}
 

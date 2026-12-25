@@ -23,6 +23,9 @@ import NumberField from './number-field';
 import PreviewFrame from './preview-frame';
 import TextField from './text-field';
 import PanelHeader from './panel-header';
+import PanelText from './panel-text';
+import { useLive } from './live';
+import { ALIGN, FONT, type Font } from '../../../src/lib/draw';
 import { t } from '../../../src/lib/i18n';
 
 interface Props {
@@ -162,24 +165,26 @@ export function MusicPreview(props: { page: MusicPage; selected: number }): Reac
 				title={page.title}
 				chip={page.favorites ? t('FAVORITEN') : undefined}
 			/>
-			<text
+			<PanelText
 				x={20}
-				y={100}
-				fontSize={title[4] === '3' ? 36 : 26}
-				fontWeight={800}
+				y={64}
+				w={440}
+				h={46}
+				font={Number(title[4]) as Font}
 				fill={C.text}
 			>
 				{title[2]}
-			</text>
-			<text
+			</PanelText>
+			<PanelText
 				x={20}
-				y={124}
-				fontSize={15}
-				fontWeight={700}
+				y={110}
+				w={440}
+				h={24}
+				font={FONT.text}
 				fill={C.muted}
 			>
 				{title[3]}
-			</text>
+			</PanelText>
 			<rect
 				x={20}
 				y={136}
@@ -196,25 +201,27 @@ export function MusicPreview(props: { page: MusicPage; selected: number }): Reac
 				rx={3}
 				fill={C.text}
 			/>
-			<text
+			<PanelText
 				x={20}
-				y={162}
-				fontSize={12}
-				fontWeight={700}
+				y={146}
+				w={100}
+				h={20}
+				font={FONT.small}
 				fill={C.muted}
 			>
 				{progress[3]}
-			</text>
-			<text
-				x={460}
-				y={162}
-				fontSize={12}
-				fontWeight={700}
+			</PanelText>
+			<PanelText
+				x={360}
+				y={146}
+				w={100}
+				h={20}
+				font={FONT.small}
 				fill={C.muted}
-				textAnchor="end"
+				align={ALIGN.right}
 			>
 				{progress[4]}
-			</text>
+			</PanelText>
 			{box(20, 172, 100, 62, C.tile)}
 			<path
 				d="M78 191v24l-16-12zM58 191v24"
@@ -249,16 +256,17 @@ export function MusicPreview(props: { page: MusicPage; selected: number }): Reac
 							strokeWidth={2}
 						/>
 					)}
-					<text
-						x={59 + i * 84}
-						y={279}
-						fontSize={12}
-						fontWeight={800}
+					<PanelText
+						x={22 + i * 84}
+						y={262}
+						w={74}
+						h={24}
+						font={FONT.small}
 						fill={C.text}
-						textAnchor="middle"
+						align={ALIGN.center}
 					>
 						{name}
-					</text>
+					</PanelText>
 				</g>
 			))}
 			{box(356, 252, 36, 44, C.tile)}
@@ -267,16 +275,17 @@ export function MusicPreview(props: { page: MusicPage; selected: number }): Reac
 				stroke={C.text}
 				strokeWidth={3}
 			/>
-			<text
-				x={408}
-				y={282}
-				fontSize={18}
-				fontWeight={800}
+			<PanelText
+				x={392}
+				y={252}
+				w={32}
+				h={44}
+				font={FONT.num24}
 				fill={C.text}
-				textAnchor="middle"
+				align={ALIGN.center}
 			>
 				{row[4]}
-			</text>
+			</PanelText>
 			{box(424, 252, 36, 44, C.tile)}
 			<path
 				d="M435 274h14M442 267v14"
@@ -408,16 +417,8 @@ export default function MusicEditor(props: Props): React.JSX.Element {
 		setAdding(false);
 	};
 
-	const samples: Record<string, string | number | boolean> = {
-		[player?.titleId ?? '']: t('Songtitel'),
-		[player?.artistId ?? '']: t('Interpret'),
-		[player?.albumId ?? '']: t('Album'),
-		[player?.playingId ?? '']: true,
-		[player?.positionId ?? '']: player?.timeUnit === 'ms' ? 84000 : 84,
-		[player?.durationId ?? '']: player?.timeUnit === 'ms' ? 221000 : 221,
-		[player?.volumeId ?? '']: 35,
-	};
-	const shown = buildMusicPage(page.name, page.music, id => samples[id] ?? null);
+	const live = useLive();
+	const shown = buildMusicPage(page.name, page.music, id => live(id) ?? null);
 
 	const idFields = (group: 'show' | 'control' | 'more'): React.JSX.Element[] =>
 		ID_FIELDS.filter(field => field.group === group).map(({ key, label }) => (
@@ -445,7 +446,7 @@ export default function MusicEditor(props: Props): React.JSX.Element {
 					</PreviewFrame>
 					<p className="ns-hint">
 						{t(
-							'Vorschau des Panels, vergrößert, mit Beispielwerten. Ab zwei Playern gibt es den Knopf ALLE, er steuert alle zusammen.',
+							'Vorschau des Panels, vergrößert, mit Live-Werten. Ab zwei Playern gibt es den Knopf ALLE, er steuert alle zusammen.',
 						)}
 					</p>
 				</div>
