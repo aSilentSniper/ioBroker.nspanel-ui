@@ -198,7 +198,7 @@ endorsed by Sonoff or ITEAD. Tasmota is an independent open source project.
 	Placeholder for the next version (at the beginning of the line):
 	### **WORK IN PROGRESS**
 -->
-### **WORK IN PROGRESS**
+### 0.2.0 (2026-12-25)
 * (Christian Lerch) The panels page shows the next step until driver and display software are installed
 * (Christian Lerch) Floor plan: low tiles show the temperature in a smaller font, the editor shows the real values
 * (Christian Lerch) Tiles: datapoints of lights, sockets and windows can be typed in; an empty place asks for the kind of tile
