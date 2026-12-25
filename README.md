@@ -198,7 +198,7 @@ endorsed by Sonoff or ITEAD. Tasmota is an independent open source project.
 	Placeholder for the next version (at the beginning of the line):
 	### **WORK IN PROGRESS**
 -->
-### **WORK IN PROGRESS**
+### 0.3.0 (2026-12-25)
 * (Christian Lerch) Room pages and tile pages take up to 24 tiles on 4 pages, turned by swiping or with the button at the top right
 * (Christian Lerch) Wallbox page: the charging state can be a number or a letter, with a preset for the Weidmüller AC SMART; energy in Wh and mWh
 * (Christian Lerch) A floor can show a tile page instead of the floor plan
