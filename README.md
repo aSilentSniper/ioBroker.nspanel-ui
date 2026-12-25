@@ -198,7 +198,7 @@ endorsed by Sonoff or ITEAD. Tasmota is an independent open source project.
 	Placeholder for the next version (at the beginning of the line):
 	### **WORK IN PROGRESS**
 -->
-### **WORK IN PROGRESS**
+### 0.4.0 (2026-12-25)
 * (Christian Lerch) Energy page: sun, storage, grid, house and car on one page, as a drawn house, as an energy flow or as tiles with the course of the day; existing pages keep their look
 * (Christian Lerch) Energy page: a tap on a device opens a page, the car takes its values from the wallbox page, signs can be reversed, powers in W or kW
 * (Christian Lerch) Energy page in the admin: the looks as pictures, devices, phases and costs are chosen in the preview, which can also show the page exactly as on the panel
