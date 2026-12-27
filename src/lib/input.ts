@@ -17,7 +17,7 @@ export interface ParsedNumber {
 }
 
 /**
- * Text that says which numbers a field takes: "0 bis 100", "ab 1", "höchstens 10".
+ * Text that says which numbers a field takes: "0 bis 100", "mindestens 1", "höchstens 10".
  *
  * @param rule limits
  */
@@ -27,7 +27,7 @@ export function numberRange(rule: NumberRule): string {
 		return t('%s bis %s', min, max);
 	}
 	if (min !== undefined) {
-		return `ab ${min}`;
+		return t('mindestens %s', min);
 	}
 	return max !== undefined ? t('höchstens %s', max) : '';
 }
@@ -51,7 +51,7 @@ export function parseNumber(text: string, rule: NumberRule = {}): ParsedNumber {
 		return { error: t('Nur ganze Zahlen') };
 	}
 	if ((rule.min !== undefined && value < rule.min) || (rule.max !== undefined && value > rule.max)) {
-		return { error: `Erlaubt: ${numberRange(rule)}` };
+		return { error: t('Erlaubt: %s', numberRange(rule)) };
 	}
 	return { value };
 }

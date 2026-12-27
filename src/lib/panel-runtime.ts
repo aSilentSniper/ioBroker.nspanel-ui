@@ -1162,7 +1162,7 @@ export class PanelRuntime {
 		const writes = detailWrites(tile, tap.action, tap.ratio, id => this.host.values.get(id));
 		const opens = tap.action === 'unlock' || tap.action === 'open';
 		if (tile.type === 'lock' && tile.pin && opens) {
-			await this.panel.askPin(tile.name ?? 'SCHLOSS', () => void this.write(writes));
+			await this.panel.askPin(tile.name ?? t('SCHLOSS'), () => void this.write(writes));
 			return;
 		}
 		await this.write(writes);

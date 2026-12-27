@@ -14,7 +14,7 @@ describe('input', () => {
 	it('rejects text and numbers outside the limits', () => {
 		expect(parseNumber('abc').error).to.equal('Keine Zahl');
 		expect(parseNumber('500', { min: 0, max: 100 }).error).to.equal('Erlaubt: 0 bis 100');
-		expect(parseNumber('0', { min: 1 }).error).to.equal('Erlaubt: ab 1');
+		expect(parseNumber('0', { min: 1 }).error).to.equal('Erlaubt: mindestens 1');
 		expect(parseNumber('1.5', { integer: true }).error).to.equal('Nur ganze Zahlen');
 	});
 

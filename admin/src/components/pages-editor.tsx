@@ -153,21 +153,22 @@ export function newId(name: string, pages: PageConfig[]): string {
 
 const SAMPLE_DAYS = [1, 2, 6, 8];
 /** garbage collections of the example */
-const SAMPLE = JSON.stringify(
-	[
-		[t('Gelber Sack'), '#ffd60a'],
-		[t('Biotonne'), '#8b5e3c'],
-		[t('Papiertonne'), '#2f6feb'],
-		[t('Restmüll'), '#9aa0aa'],
-	].map(([name, color], i) => ({
-		name,
-		_color: color,
-		daysLeft: SAMPLE_DAYS[i],
-		// Wed 28.10.2026 is "tomorrow" in the sample
-		nextDate: new Date(2026, 9, 27 + SAMPLE_DAYS[i]).getTime(),
-		_completed: false,
-	})),
-);
+const sample = (): string =>
+	JSON.stringify(
+		[
+			[t('Gelber Sack'), '#ffd60a'],
+			[t('Biotonne'), '#8b5e3c'],
+			[t('Papiertonne'), '#2f6feb'],
+			[t('Restmüll'), '#9aa0aa'],
+		].map(([name, color], i) => ({
+			name,
+			_color: color,
+			daysLeft: SAMPLE_DAYS[i],
+			// Wed 28.10.2026 is "tomorrow" in the sample
+			nextDate: new Date(2026, 9, 27 + SAMPLE_DAYS[i]).getTime(),
+			_completed: false,
+		})),
+	);
 
 /** Tuesday 27.10.2026, 19:00: tomorrow's bin is due */
 const SAMPLE_NOW = new Date(2026, 9, 27, 19, 0);
@@ -751,7 +752,7 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 	if (designing && page?.type === 'trash') {
 		const config = page.trash;
 		const shown = example
-			? buildTrashPage(config, SAMPLE, SAMPLE_NOW)
+			? buildTrashPage(config, sample(), SAMPLE_NOW)
 			: buildTrashPage(config, live(trashJsonId(config)), now);
 		return (
 			<div>

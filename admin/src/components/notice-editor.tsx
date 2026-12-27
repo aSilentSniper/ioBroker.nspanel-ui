@@ -85,7 +85,7 @@ export default function NoticeEditor(props: Props): React.JSX.Element {
 						'Noch keine Regel. Eine Regel zeigt eine Meldung am Panel, zum Beispiel „Fenster offen“ oder „Waschmaschine fertig“.',
 					)}
 					action={t('＋ Erste Regel')}
-					onAction={() => onChange([{ id: '', when: 'true', title: 'HINWEIS' }])}
+					onAction={() => onChange([{ id: '', when: 'true', title: t('HINWEIS') }])}
 				/>
 			)}
 			{rules.map((rule, i) => (
@@ -186,7 +186,7 @@ export default function NoticeEditor(props: Props): React.JSX.Element {
 				<button
 					type="button"
 					className="ns-btn"
-					onClick={() => onChange([...rules, { id: '', when: 'true', title: 'HINWEIS' }])}
+					onClick={() => onChange([...rules, { id: '', when: 'true', title: t('HINWEIS') }])}
 				>
 					{t('＋ Regel')}
 				</button>

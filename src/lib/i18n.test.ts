@@ -20,6 +20,9 @@ const DYNAMIC = [
 	PIN_MISSING,
 	// buttons of the shutter detail: the German word is also the action
 	...['HOCH', 'STOPP', 'RUNTER'],
+	// errors of an update, translated when the admin shows them
+	'Datei fehlt im Adapter',
+	'Eigene Adresse nicht gefunden, bitte in den Einstellungen eintragen',
 ];
 
 function sources(dir: string): string[] {

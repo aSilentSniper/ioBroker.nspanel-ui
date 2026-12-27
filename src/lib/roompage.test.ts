@@ -120,6 +120,10 @@ describe('room page', () => {
 		});
 		expect(tileWrites({ type: 'shutter', id: 's' }, 'first', get)).to.deep.equal([{ id: 's', value: 100 }]);
 		expect(tileWrites({ type: 'shutter', id: 's' }, 'second', get)).to.deep.equal([{ id: 's', value: 0 }]);
+		// a datapoint of its own for moving
+		expect(tileWrites({ type: 'shutter', id: 's', setId: 'go' }, 'first', get)).to.deep.equal([
+			{ id: 'go', value: 100 },
+		]);
 		expect(tileWrites({ type: 'heating', id: 'sp' }, 'second', get)).to.deep.equal([{ id: 'sp', value: 22.5 }]);
 		expect(tileWrites({ type: 'heating', id: 'sp' }, 'first', get)).to.deep.equal([{ id: 'sp', value: 21.5 }]);
 		expect(tileWrites({ type: 'music', id: 'mu' }, 'body', get)).to.deep.equal([{ id: 'mu', value: true }]);

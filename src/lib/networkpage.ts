@@ -71,10 +71,10 @@ export function sinceText(value: StateValue): string {
 	}
 	const days = Math.floor(value / SECONDS_PER_DAY);
 	if (days > 0) {
-		return `seit ${days} ${days === 1 ? t('Tag') : t('Tagen')}`;
+		return t('seit %s %s', days, days === 1 ? t('Tag') : t('Tagen'));
 	}
 	const hours = Math.floor(value / SECONDS_PER_HOUR);
-	return `seit ${hours} ${hours === 1 ? t('Stunde') : t('Stunden')}`;
+	return t('seit %s %s', hours, hours === 1 ? t('Stunde') : t('Stunden'));
 }
 
 function speedText(value: StateValue, divide: number | undefined): string {

@@ -134,7 +134,7 @@ export function ScreenPreview(props: { page: ScreenPage }): React.JSX.Element {
 							font={FONT.num24}
 							fill={C.text}
 						>
-							{label}
+							{t(label)}
 						</PanelText>
 					</g>
 				);

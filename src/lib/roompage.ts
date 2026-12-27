@@ -732,7 +732,7 @@ export function tileWrites(tile: RoomTileConfig, part: TilePart, get: (id: strin
 			return part === 'body' ? ids.map(id => ({ id, value: !anyOn })) : [];
 		}
 		case 'shutter':
-			return tile.id && part !== 'body' ? [{ id: tile.id, value: part === 'first' ? 100 : 0 }] : [];
+			return tile.id && part !== 'body' ? [{ id: tile.setId || tile.id, value: part === 'first' ? 100 : 0 }] : [];
 		case 'heating': {
 			const target = tile.id ? toNumber(get(tile.id)) : undefined;
 			if (!tile.id || target === undefined || part === 'body') {

@@ -141,7 +141,7 @@ export default function PanelsEditor(props: PanelsEditorProps): React.JSX.Elemen
 						!answer
 							? t('Keine Antwort: Läuft der Adapter? Neue Panels vorher speichern.')
 							: answer.error
-								? t('Fehler: %s', answer.error)
+								? t('Fehler: %s', t(answer.error))
 								: '',
 					),
 				);
@@ -156,7 +156,7 @@ export default function PanelsEditor(props: PanelsEditorProps): React.JSX.Elemen
 					!answer
 						? t('Keine Antwort: Läuft der Adapter? Neue Panels vorher speichern.')
 						: answer.error
-							? t('Fehler: %s', answer.error)
+							? t('Fehler: %s', t(answer.error))
 							: '',
 				),
 			)

@@ -74,7 +74,7 @@ export function screenText(value: StateValue, invert: boolean | undefined): stri
 	if (down === undefined) {
 		return '--';
 	}
-	return down === 0 ? 'OBEN' : down === 100 ? 'UNTEN' : `${down}%`;
+	return down === 0 ? t('OBEN') : down === 100 ? t('UNTEN') : `${down}%`;
 }
 
 function statusText(config: ScreenConfig | undefined, get: (id: string) => StateValue): string {
@@ -117,7 +117,7 @@ export function buildScreenPage(
 		chip: config?.room ?? '',
 		status: statusText(config, get),
 		canStop: !!config?.stopId,
-		scene: hasScene ? { title: config?.sceneTitle || 'SZENE', text: config?.sceneText ?? '' } : undefined,
+		scene: hasScene ? { title: config?.sceneTitle || t('SZENE'), text: config?.sceneText ?? '' } : undefined,
 	};
 }
 

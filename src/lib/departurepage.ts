@@ -211,7 +211,7 @@ export function buildDeparturesPage(
 	const label = (config?.label ?? '').trim();
 	return {
 		title: t('ABFAHRTEN'),
-		chip: label === '' ? '' : `ab ${label}`.slice(0, 13),
+		chip: label === '' ? '' : t('ab %s', label).slice(0, 13),
 		rows: parseDepartures(value, now).slice(0, limit),
 	};
 }

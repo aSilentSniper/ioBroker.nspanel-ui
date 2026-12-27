@@ -553,7 +553,7 @@ export const EN: Record<string, string> = {
 	Energie: 'Energy',
 	Energieseite: 'Energy page',
 	'Erinnerung ab (Uhr am Vortag)': 'Reminder from (time on the day before)',
-	'Erscheint als „ab Hbf“.': 'Shown as “from Central”.',
+	'Erscheint als „ab Hbf“.': 'Shown as “at Central”.',
 	'Gelber Sack': 'Recycling',
 	'Gelesen wird der JSON-Datenpunkt der Haltestelle. Bei public-transport muss er „Raw data of all departures“ liefern.':
 		'The JSON datapoint of the stop is read. With public-transport it must deliver “Raw data of all departures”.',
@@ -1293,6 +1293,19 @@ export const EN: Record<string, string> = {
 	Touch: 'Touch',
 	'5 Kreuze am Panel antippen, danach steht dort der Ausgleich.':
 		'Tap 5 crosses on the panel, then it shows the correction.',
+	'ab %s': 'at %s',
+	'mindestens %s': 'at least %s',
+	'Erlaubt: %s': 'Allowed: %s',
+	'seit %s %s': 'for %s %s',
+	UNTEN: 'DOWN',
+	SZENE: 'SCENE',
+	SPERREN: 'LOCK',
+	RELAIS: 'RELAYS',
+	'TFT-UPDATE': 'TFT UPDATE',
+	'PANEL-INFO': 'PANEL INFO',
+	'Datei fehlt im Adapter': 'File is missing in the adapter',
+	'Eigene Adresse nicht gefunden, bitte in den Einstellungen eintragen':
+		'Own address not found, please enter it in the settings',
 	// seasonal decoration
 	Weihnachten: 'Christmas',
 	Silvester: "New Year's Eve",

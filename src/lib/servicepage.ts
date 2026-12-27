@@ -40,7 +40,7 @@ export interface ServicePage {
  * @param page content of the page
  */
 export function serviceHeaderMessage(page: ServicePage): string {
-	return `rm~hdr~${clean(headerTitle(page.title))}~SPERREN`;
+	return `rm~hdr~${clean(headerTitle(page.title))}~${t('SPERREN')}`;
 }
 
 /**
@@ -55,9 +55,9 @@ export function serviceMessages(page: ServicePage): string[] {
 	const restartSub = page.confirm === 'restart' ? t('Nochmal tippen') : t('mit Rückfrage');
 	const style = newer || page.confirm === 'update' ? STYLE.warn : STYLE.tile;
 	return [
-		`sv~c~${SLOT.update}~TFT-UPDATE~v${clean(page.shipped || page.tft)}~${clean(updateSub)}~${style}`,
-		`sv~i~${SLOT.info}~PANEL-INFO~TFT ${clean(page.tft)}~${t('Treiber')} ${clean(page.driver)}~IP ${clean(page.ip)}~${t('WLAN')} ${clean(page.rssi)} dBm`,
-		`sv~r~${SLOT.relays}~RELAIS~R1~${page.relays[0] ? t('AN') : t('AUS')}~R2~${page.relays[1] ? t('AN') : t('AUS')}`,
+		`sv~c~${SLOT.update}~${t('TFT-UPDATE')}~v${clean(page.shipped || page.tft)}~${clean(updateSub)}~${style}`,
+		`sv~i~${SLOT.info}~${t('PANEL-INFO')}~TFT ${clean(page.tft)}~${t('Treiber')} ${clean(page.driver)}~IP ${clean(page.ip)}~${t('WLAN')} ${clean(page.rssi)} dBm`,
+		`sv~r~${SLOT.relays}~${t('RELAIS')}~R1~${page.relays[0] ? t('AN') : t('AUS')}~R2~${page.relays[1] ? t('AN') : t('AUS')}`,
 		`sv~k~${SLOT.restart}~${t('NEU STARTEN')}~${clean(restartSub)}~${page.confirm === 'restart' ? 1 : 0}`,
 	];
 }
