@@ -8,6 +8,7 @@ import {
 	carBase,
 	carModelName,
 	carSlotRect,
+	carState,
 	carSlots,
 	carValueRect,
 	hasCarClimate,
@@ -25,11 +26,13 @@ import {
 } from '../../../src/lib/pages';
 import { HMI_CENTERED } from '../../../src/lib/protocol';
 import { useConfirm } from './confirm';
+import DrawnPreview from './drawn-preview';
 import EditorHeader from './editor-header';
 import IdField from './id-field';
 import { useLive } from './live';
 import NumberField from './number-field';
-import PictureEditor, { type Region } from './picture-editor';
+import PreviewFrame from './preview-frame';
+import Segments from './segments';
 import Switch from './switch';
 import TextField from './text-field';
 import { t } from '../../../src/lib/i18n';
@@ -43,6 +46,19 @@ interface Props {
 	onBack: () => void;
 	onPick: (current: string, apply: (id: string) => void) => void;
 	socket: Connection;
+}
+
+/** a part of the page with its own settings, chosen in the picture or in the row below */
+interface Part {
+	key: string;
+	label: string;
+	/** what it shows now */
+	note?: string;
+	/** place on the panel: left, top, width, height */
+	rect: [number, number, number, number];
+	/** nothing there yet: a dashed frame with this text */
+	empty?: string;
+	settings: React.ReactNode;
 }
 
 interface CarFieldProps {
@@ -109,9 +125,8 @@ function ValueFields(props: {
 	value: CarValueConfig;
 	patch: (changes: Partial<CarValueConfig>) => void;
 	onPick: Props['onPick'];
-	onDelete: () => void;
 }): React.JSX.Element {
-	const { value, patch, onPick, onDelete } = props;
+	const { value, patch, onPick } = props;
 	return (
 		<>
 			<TextField
@@ -126,40 +141,38 @@ function ValueFields(props: {
 				onChange={id => patch({ id: id || undefined })}
 				onPick={onPick}
 			/>
-			<div className="ns-pair">
-				<TextField
-					label={t('Einheit (optional)')}
-					value={value.unit}
-					limit={6}
-					onChange={unit => patch({ unit: unit || undefined })}
+			<TextField
+				label={t('Einheit (optional)')}
+				value={value.unit}
+				limit={6}
+				onChange={unit => patch({ unit: unit || undefined })}
+			/>
+			<label className="ns-field">
+				{t('Nachkommastellen (optional)')}
+				<NumberField
+					value={value.decimals}
+					min={0}
+					max={3}
+					integer
+					optional
+					placeholder={t('automatisch')}
+					onCommit={decimals => patch({ decimals })}
 				/>
-				<label className="ns-field">
-					{t('Nachkommastellen (optional)')}
-					<NumberField
-						value={value.decimals}
-						min={0}
-						max={3}
-						integer
-						optional
-						placeholder={t('automatisch')}
-						onCommit={decimals => patch({ decimals })}
-					/>
-				</label>
-				<TextField
-					label={t('Text bei true (optional)')}
-					value={value.onText}
-					limit={9}
-					placeholder={t('AN')}
-					onChange={text => patch({ onText: text || undefined })}
-				/>
-				<TextField
-					label={t('Text bei false (optional)')}
-					value={value.offText}
-					limit={9}
-					placeholder={t('AUS')}
-					onChange={text => patch({ offText: text || undefined })}
-				/>
-			</div>
+			</label>
+			<TextField
+				label={t('Text bei true (optional)')}
+				value={value.onText}
+				limit={9}
+				placeholder={t('AN')}
+				onChange={text => patch({ onText: text || undefined })}
+			/>
+			<TextField
+				label={t('Text bei false (optional)')}
+				value={value.offText}
+				limit={9}
+				placeholder={t('AUS')}
+				onChange={text => patch({ offText: text || undefined })}
+			/>
 			<label className="ns-field">
 				{t('Rot anzeigen')}
 				<select
@@ -171,13 +184,6 @@ function ValueFields(props: {
 					<option value="false">{t('bei false')}</option>
 				</select>
 			</label>
-			<button
-				type="button"
-				className="ns-btn danger"
-				onClick={onDelete}
-			>
-				{t('Wert löschen')}
-			</button>
 		</>
 	);
 }
@@ -329,44 +335,40 @@ function BydCarFields(
 						: undefined
 				}
 			/>
-			<div className="ns-pair">
-				<label className="ns-field">
-					{t('Bild')}
-					<select
-						value={config.model ?? 'auto'}
-						onChange={e => patch({ model: e.target.value as CarConfig['model'] })}
-					>
-						<option value="auto">
-							{model ? t('Automatisch (%s)', model) : t('Automatisch nach Modell')}
+			<label className="ns-field">
+				{t('Bild')}
+				<select
+					value={config.model ?? 'auto'}
+					onChange={e => patch({ model: e.target.value as CarConfig['model'] })}
+				>
+					<option value="auto">{model ? t('Automatisch (%s)', model) : t('Automatisch nach Modell')}</option>
+					<option value="sealion7">Sealion 7</option>
+					<option value="neutral">{t('Anderer BYD')}</option>
+				</select>
+			</label>
+			<label className="ns-field">
+				{t('Wagenfarbe')}
+				<select
+					value={config.color ?? 'silver'}
+					onChange={e => patch({ color: e.target.value as CarColor })}
+				>
+					{CAR_COLORS.map(color => (
+						<option
+							key={color}
+							value={color}
+						>
+							{colors[color]}
 						</option>
-						<option value="sealion7">Sealion 7</option>
-						<option value="neutral">{t('Anderer BYD')}</option>
-					</select>
-				</label>
-				<label className="ns-field">
-					{t('Wagenfarbe')}
-					<select
-						value={config.color ?? 'silver'}
-						onChange={e => patch({ color: e.target.value as CarColor })}
-					>
-						{CAR_COLORS.map(color => (
-							<option
-								key={color}
-								value={color}
-							>
-								{colors[color]}
-							</option>
-						))}
-					</select>
-				</label>
-			</div>
+					))}
+				</select>
+			</label>
 			<p className="ns-hint">{t('Das Bild braucht die Display-Software (TFT) ab %s.', HMI_CENTERED)}</p>
 		</>
 	);
 }
 
 /**
- * The car page: a click on a part of its picture opens the settings of this part.
+ * The car page, edited like the energy page: the parts are chosen in the picture or in the row below it.
  *
  * @param props page and change handlers
  */
@@ -375,90 +377,83 @@ export default function CarEditor(props: Props): React.JSX.Element {
 	const config: CarConfig = page.car ?? {};
 	const live = useLive();
 	const [confirm, confirmDialog] = useConfirm();
-	const [climate, setClimate] = useState(false);
+	const [view, setView] = useState<'car' | 'climate'>('car');
+	const [chosen, setChosen] = useState('');
 	const byd = isByd(config);
-	// what is needed first is open at once
-	const [open, setOpen] = useState<string | undefined>(
-		byd ? (config.base ? undefined : 'car') : config.levelId ? undefined : 'level',
-	);
 	const patch = (changes: Partial<CarConfig>): void => onPatch({ car: { ...config, ...changes } });
 	const theme = { ...themeOf(props.accent), centered: true };
-	const showClimate = climate && hasCarClimate(config, live);
+	const canClimate = hasCarClimate(config, live);
+	const showClimate = view === 'climate' && canClimate;
 	const fields = { config, patch, onPick };
 
 	const values = (config.values ?? []).slice(0, CAR_VALUES);
-	const add = (): void => {
+	const addValue = (): void => {
 		patch({ values: [...values, { name: t('Wert %s', values.length + 1) }] });
-		setOpen(`value${values.length}`);
+		setChosen(`value${values.length}`);
 	};
+	const state = carState(config, live);
+	const labels = slotLabels();
 
-	const regions: Region[] = [
-		{
-			key: 'page',
-			label: t('Seite'),
-			rect: [68, 12, 258, 40],
+	const slotParts = (): Part[] => {
+		const slots = carSlots(config, live);
+		return slots.map((slot, i) => ({
+			key: `slot${i}`,
+			label: t('Platz %s', i + 1),
+			note: labels[slot],
+			rect: carSlotRect(i),
+			empty: slot === 'none' ? '＋' : undefined,
 			settings: (
-				<>
-					<TextField
-						label={t('Name (Titel auf dem Panel)')}
-						value={page.name}
-						limit={12}
-						hard
-						onChange={name => onPatch({ name })}
+				<SlotFields
+					config={config}
+					patch={patch}
+					slot={slot}
+					onSlot={next => patch({ slots: slots.map((old, j) => (j === i ? next : old)) })}
+					hasPin={props.hasPin}
+				/>
+			),
+		}));
+	};
+	const ownParts = (): Part[] => [
+		{
+			key: 'level',
+			label: t('Akku'),
+			note: state.level === undefined ? t('fehlt') : `${Math.round(state.level)} %`,
+			rect: [20, 64, 440, 150],
+			settings: (
+				<div className="ns-fields">
+					<IdField
+						label={t('Akkustand in %')}
+						value={config.levelId}
+						onChange={id => patch({ levelId: id || undefined })}
+						onPick={onPick}
 					/>
-					<label className="ns-field">
-						{t('Art des Autos')}
-						<select
-							value={config.kind ?? 'own'}
-							onChange={e => patch({ kind: e.target.value as CarConfig['kind'] })}
-						>
-							<option value="own">{t('Eigene Datenpunkte')}</option>
-							<option value="byd">{t('BYD (Adapter „byd“)')}</option>
-						</select>
-					</label>
-				</>
+					<IdField
+						label={t('Reichweite in km (optional)')}
+						value={config.rangeId}
+						onChange={id => patch({ rangeId: id || undefined })}
+						onPick={onPick}
+					/>
+				</div>
 			),
 		},
-	];
-	if (byd) {
-		const slots = carSlots(config, live);
-		regions.push(
-			{
-				key: 'car',
-				label: t('Auto'),
-				rect: [20, 64, 212, 240],
-				settings: (
-					<BydCarFields
-						{...fields}
-						socket={props.socket}
-						live={live}
-					/>
-				),
-			},
-			...slots.map((slot, i) => ({
-				key: `slot${i}`,
-				label: t('Platz %s', i + 1),
-				rect: carSlotRect(i),
-				empty: slot === 'none' ? '＋' : undefined,
-				settings: (
-					<SlotFields
-						config={config}
-						patch={patch}
-						slot={slot}
-						onSlot={next => patch({ slots: slots.map((old, j) => (j === i ? next : old)) })}
-						hasPin={props.hasPin}
-					/>
-				),
-			})),
-		);
-	} else {
-		regions.push(
-			{
-				key: 'lock',
-				label: t('Schloss'),
-				rect: [334, 14, 126, 34],
-				empty: config.lockId || config.chargingId ? undefined : t('＋ Schloss'),
-				settings: (
+		{
+			key: 'charging',
+			label: t('Laden'),
+			rect: [28, 178, 204, 28],
+			empty: config.levelId && !config.chargingId && !config.pluggedId ? t('＋ Laden') : undefined,
+			settings: (
+				<div className="ns-fields">
+					<ChargingFields {...fields} />
+				</div>
+			),
+		},
+		{
+			key: 'lock',
+			label: t('Schloss'),
+			rect: [334, 14, 126, 34],
+			empty: config.lockId || config.chargingId ? undefined : t('＋ Schloss'),
+			settings: (
+				<div className="ns-fields">
 					<IdField
 						label={t('Schloss (optional)')}
 						value={config.lockId}
@@ -466,113 +461,166 @@ export default function CarEditor(props: Props): React.JSX.Element {
 						onPick={onPick}
 						help={t('true = verriegelt. Steht oben rechts und auf der Kachel.')}
 					/>
-				),
-			},
-			{
-				key: 'level',
-				label: t('Akku'),
-				rect: [20, 64, 440, 150],
-				settings: (
-					<>
-						<IdField
-							label={t('Akkustand in %')}
-							value={config.levelId}
-							onChange={id => patch({ levelId: id || undefined })}
-							onPick={onPick}
-						/>
-						<IdField
-							label={t('Reichweite in km (optional)')}
-							value={config.rangeId}
-							onChange={id => patch({ rangeId: id || undefined })}
-							onPick={onPick}
-						/>
-					</>
-				),
-			},
-			{
-				key: 'charging',
-				label: t('Laden'),
-				rect: [28, 178, 204, 28],
-				empty: config.levelId && !config.chargingId && !config.pluggedId ? t('＋ Laden') : undefined,
-				settings: <ChargingFields {...fields} />,
-			},
-			...values.map((value, i) => ({
-				key: `value${i}`,
-				label: value.name || t('Wert %s', i + 1),
-				rect: carValueRect(i, values.length),
-				settings: (
+				</div>
+			),
+		},
+		...values.map((value, i) => ({
+			key: `value${i}`,
+			label: value.name || t('Wert %s', i + 1),
+			rect: carValueRect(i, values.length),
+			settings: (
+				<div className="ns-fields">
 					<ValueFields
 						value={value}
 						patch={changes =>
 							patch({ values: values.map((old, j) => (j === i ? { ...old, ...changes } : old)) })
 						}
 						onPick={onPick}
-						onDelete={() =>
-							confirm({
-								title: t('Wert „%s“ löschen?', value.name || t('ohne Name')),
-								text: t('Seine Einstellungen gehen verloren.'),
-								ok: t('Löschen'),
-								run: () => {
-									patch({ values: values.filter((_, j) => j !== i) });
-									setOpen(undefined);
-								},
-							})
-						}
 					/>
-				),
-			})),
-		);
-		if (values.length === 0) {
-			regions.push({
-				key: 'add',
-				label: t('＋ Wert'),
-				rect: carValueRect(0, 1),
-				empty: t('＋ Wert'),
-				run: add,
-			});
-		}
-	}
+				</div>
+			),
+		})),
+	];
+	const parts = byd ? slotParts() : ownParts();
+	const selected = parts.find(part => part.key === chosen) ?? parts[0];
+	const valueIndex = byd ? -1 : values.findIndex((_, i) => selected.key === `value${i}`);
 
 	return (
 		<div>
 			<EditorHeader
 				title={t('Seite: %s', page.name)}
 				onBack={props.onBack}
-			>
-				<span style={{ flexGrow: 1 }} />
-				{!byd && values.length > 0 && values.length < CAR_VALUES && (
-					<button
-						type="button"
-						className="ns-btn"
-						onClick={add}
-					>
-						{t('＋ Wert')}
-					</button>
-				)}
-				{hasCarClimate(config, live) && (
-					<button
-						type="button"
-						className={`ns-btn${climate ? ' on' : ''}`}
-						aria-pressed={climate}
-						onClick={() => setClimate(!climate)}
-					>
-						{t('Klima zeigen')}
-					</button>
-				)}
-			</EditorHeader>
-			<PictureEditor
-				page={
-					showClimate
-						? buildCarClimate(theme, config, live, newCarMemory())
-						: buildCarPage(theme, page.name, config, live)
-				}
-				regions={showClimate ? [] : regions}
-				open={open}
-				onOpen={setOpen}
 			/>
-			<p className="ns-hint">
-				{t('Zum Bearbeiten im Bild anklicken, was du ändern willst. Die Werte sind live.')}
-			</p>
+			<div className="ns-editor">
+				<div className="ns-energy-top">
+					<PreviewFrame>
+						<div className="ns-energy-preview">
+							{canClimate && (
+								<div>
+									<Segments
+										label={t('Vorschau')}
+										value={showClimate ? 'climate' : 'car'}
+										options={[
+											['car', t('Auto')],
+											['climate', t('Klima')],
+										]}
+										onChange={setView}
+									/>
+								</div>
+							)}
+							<DrawnPreview
+								page={
+									showClimate
+										? buildCarClimate(theme, config, live, newCarMemory())
+										: buildCarPage(theme, page.name, config, live)
+								}
+							>
+								{!showClimate &&
+									parts.map(({ key, label, rect: [x, y, w, h], empty }) => (
+										<g
+											key={key}
+											data-region={key}
+											className={`ns-region${key === selected.key ? ' on' : ''}${empty ? ' empty' : ''}`}
+											onClick={() => setChosen(key)}
+										>
+											<title>{label}</title>
+											<rect
+												x={x}
+												y={y}
+												width={w}
+												height={h}
+												rx={Math.min(14, h / 2)}
+											/>
+											{empty && (
+												<text
+													x={x + w / 2}
+													y={y + h / 2 + 5}
+													textAnchor="middle"
+												>
+													{empty}
+												</text>
+											)}
+										</g>
+									))}
+							</DrawnPreview>
+						</div>
+					</PreviewFrame>
+					<div className="ns-props">
+						<h3>{t('Auto')}</h3>
+						<label className="ns-field">
+							{t('Art des Autos')}
+							<select
+								value={config.kind ?? 'own'}
+								onChange={e => patch({ kind: e.target.value as CarConfig['kind'] })}
+							>
+								<option value="own">{t('Eigene Datenpunkte')}</option>
+								<option value="byd">{t('BYD (Adapter „byd“)')}</option>
+							</select>
+						</label>
+						{byd && (
+							<BydCarFields
+								{...fields}
+								socket={props.socket}
+								live={live}
+							/>
+						)}
+					</div>
+				</div>
+				<div className="ns-props">
+					<div
+						className="ns-list"
+						role="group"
+						aria-label={t('Element wählen')}
+					>
+						{parts.map(({ key, label, note }) => (
+							<button
+								key={key}
+								type="button"
+								aria-pressed={key === selected.key}
+								className={key === selected.key ? 'on' : ''}
+								onClick={() => {
+									setChosen(key);
+									setView('car');
+								}}
+							>
+								{label}
+								{note && <small>{note}</small>}
+							</button>
+						))}
+						{!byd && values.length < CAR_VALUES && (
+							<button
+								type="button"
+								onClick={addValue}
+							>
+								{t('＋ Wert')}
+							</button>
+						)}
+					</div>
+					<div className="ns-props-head">
+						<h3>{selected.label}</h3>
+						{valueIndex >= 0 && (
+							<button
+								type="button"
+								className="ns-btn danger"
+								onClick={() =>
+									confirm({
+										title: t('Wert „%s“ löschen?', values[valueIndex].name || t('ohne Name')),
+										text: t('Seine Einstellungen gehen verloren.'),
+										ok: t('Löschen'),
+										run: () => {
+											patch({ values: values.filter((_, j) => j !== valueIndex) });
+											setChosen('');
+										},
+									})
+								}
+							>
+								{t('Wert löschen')}
+							</button>
+						)}
+					</div>
+					{selected.settings}
+				</div>
+			</div>
 			{confirmDialog}
 		</div>
 	);

@@ -16,7 +16,7 @@ Ladestand, Reichweite und Laden auf einen Blick. Autos von BYD lassen sich auch 
 
 ## Jedes Auto
 
-Bearbeitet wird direkt im Bild: Was man anklickt, öffnet dort seine Einstellungen. Name und Art des Autos stehen hinter dem Titel.
+Ein Klick im Bild wählt aus, was man einstellt, die Felder dazu stehen darunter. Die Art des Autos steht rechts neben dem Bild.
 
 Als Art **Eigene Datenpunkte** wählen. Nur der Akkustand ist nötig, alles andere erscheint, sobald es einen Datenpunkt hat.
 

@@ -1484,7 +1484,6 @@ export const EN: Record<string, string> = {
 		'⚠ No PIN set yet: the car cannot be unlocked on the panel. The PIN is under Display.',
 	'Die Knöpfe gehen über die BYD-Cloud. Dafür muss im Adapter „byd“ die Steuer-PIN aus der BYD-App stehen.':
 		'The buttons work through the BYD cloud. For that, the adapter “byd” needs the control PIN of the BYD app.',
-	'Klima zeigen': 'Show climate',
 	'Art des Autos': 'Kind of car',
 	'BYD (Adapter „byd“)': 'BYD (adapter “byd”)',
 	'Akku, Reichweite, Laden, auch BYD': 'Battery, range, charging, also BYD',
@@ -1509,10 +1508,7 @@ export const EN: Record<string, string> = {
 	Knopf: 'Button',
 	'Nur anzeigen': 'Only show',
 	'Aufschließen nur mit PIN': 'Unlock only with PIN',
-	Schließen: 'Close',
 	'＋ Schloss': '＋ Lock',
 	'＋ Laden': '＋ Charging',
-	'Zum Bearbeiten im Bild anklicken, was du ändern willst. Die Werte sind live.':
-		'To edit, click what you want to change in the picture. The values are live.',
 	'Knopf: Laden erlauben': 'Button: allow charging',
 };

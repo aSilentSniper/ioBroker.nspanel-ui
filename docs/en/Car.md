@@ -16,7 +16,7 @@ Charge, range and charging at a glance. Cars from BYD can be controlled too.
 
 ## Any car
 
-You edit right in the picture: what you click opens its settings there. Name and kind of the car are behind the title.
+A click in the picture chooses what you set up, its fields are below. The kind of the car is to the right of the picture.
 
 Choose the kind **Own datapoints**. Only the battery level is needed, everything else appears once it has a datapoint.
 

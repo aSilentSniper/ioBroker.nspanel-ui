@@ -1868,9 +1868,6 @@ html body {
 }
 
 /* ---------- Page that is edited in its picture ---------- */
-.ns .ns-picture {
-	position: relative;
-}
 .ns .ns-region {
 	cursor: pointer;
 	outline: none;
@@ -1898,43 +1895,13 @@ html body {
 .ns .ns-region.on rect {
 	stroke-width: 3;
 }
-.ns .ns-bubble {
-	position: absolute;
-	z-index: 5;
-	outline: none;
-	display: grid;
-	gap: var(--space-3);
-	width: min(360px, 100%);
-	padding: var(--space-4);
-	border: 1px solid var(--line);
-	border-radius: var(--radius-l);
-	background: var(--card);
-	box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
-}
-.ns .ns-bubble-head {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	font-size: var(--text-l);
-}
-.ns .ns-bubble p {
-	margin: 0;
-}
-.ns .ns-bubble > .ns-btn {
-	justify-self: start;
-}
-.ns .ns-bubble .ns-pair {
-	display: grid;
-	grid-template-columns: repeat(2, minmax(0, 1fr));
-	gap: var(--space-3);
-	align-items: start;
-}
-.ns .ns-bubble .ns-options {
+.ns .ns-options {
+	grid-column: 1 / -1;
 	display: flex;
 	flex-wrap: wrap;
 	gap: var(--space-2);
 }
-.ns .ns-bubble .ns-options small {
+.ns .ns-options small {
 	flex-basis: 100%;
 	color: var(--muted);
 }

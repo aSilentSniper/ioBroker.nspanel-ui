@@ -233,7 +233,7 @@ function levelOf(value: StateValue | undefined): number | undefined {
 	return level === undefined ? undefined : clamp(Math.round(level), 0, 100);
 }
 
-function carState(config: CarConfig | undefined, get: Getter): CarState {
+export function carState(config: CarConfig | undefined, get: Getter): CarState {
 	if (isByd(config)) {
 		const read = reader(config, get);
 		const number = (path: string): number | undefined => numberOf(read(path));
