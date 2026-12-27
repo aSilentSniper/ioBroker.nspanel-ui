@@ -96,7 +96,7 @@ endorsed by Sonoff or ITEAD. Tasmota is an independent open source project.
 	Placeholder for the next version (at the beginning of the line):
 	### **WORK IN PROGRESS**
 -->
-### **WORK IN PROGRESS**
+### 0.4.1 (2026-12-27)
 * (Christian Lerch) Guide in English and German with one page per topic and pictures; the links in the admin lead there
 * (Christian Lerch) English: texts that were still German on the departures, network, screen and service pages and in the admin are translated
 * (Christian Lerch) Shutter tile: the arrows use the datapoint under "Set position" when there is one
