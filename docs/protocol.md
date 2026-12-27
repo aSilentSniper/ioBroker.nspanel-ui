@@ -167,6 +167,7 @@ Seiten, die der Adapter selbst zeichnet (Details, Meldungen, Thermostat, Alarm, 
 | `dr~b~x~y~b~h~farbe~radius` | Rechteck mit runden Ecken |
 | `dr~l~x1~y1~x2~y2~farbe` | Linie |
 | `dr~t~x~y~b~h~farbe~grund~schrift~ausrichtung~text` | Text, Ausrichtung 0 links, 1 Mitte, 2 rechts |
+| `dr~p~x~y~bild~0~0` | Bild aus der Display-Software, erst ab 0.10.0. Autos ab Nummer 44: Sealion 7 (44 bis 48), andere BYD (49 bis 53), jeweils Silber, Weiß, Schwarz, Blau, Grau für „keine Daten“ |
 
 Farben sind RGB565-Zahlen. Symbole sind Text in Schrift 8, die Buchstaben stehen in `src/lib/symbols.ts`. Touch bleibt `xy~`: Der Adapter merkt sich zu jeder Seite, welche Fläche was tut (`Canvas.hit`). Eine Änderung zeichnet nur den Teil neu, in dem sie liegt (`Canvas.part`).
 

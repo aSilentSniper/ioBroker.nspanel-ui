@@ -11,6 +11,7 @@ const COLUMN_STEP = 80;
 const ROW_STEP = 74;
 const KEY_WIDTH = 74;
 const KEY_HEIGHT = 68;
+const KEY_RADIUS = 10;
 const HEADER_BOTTOM = 60;
 const BACK_WIDTH = BACK_TAP_WIDTH;
 
@@ -126,4 +127,33 @@ export function pinTapAt(x: number, y: number): PinTap | undefined {
 		return undefined;
 	}
 	return { kind: 'key', key: KEYS[row * 3 + column] };
+}
+
+/**
+ * A key as it is drawn, or in the accent color while the finger is on it.
+ *
+ * @param key the key
+ * @param pressed the finger is on it
+ * @param theme colors of the panel
+ */
+export function pinKeyMessage(key: PinKey, pressed: boolean, theme: Theme): string[] {
+	const index = KEYS.indexOf(key);
+	const ok = key === 'ok';
+	// OK is in the accent color all the time, it turns light instead
+	let [color, back] = ok ? [theme.onAccent, theme.accent] : [theme.text, key === 'del' ? theme.tileAlt : theme.tile];
+	if (pressed) {
+		[color, back] = ok ? [theme.bg, theme.text] : [theme.onAccent, theme.accent];
+	}
+	const x = LEFT + (index % 3) * COLUMN_STEP;
+	const y = TOP + Math.floor(index / 3) * ROW_STEP;
+	const label = key === 'del' ? '<' : key.toUpperCase();
+	const text = (top: number, height: number, inset: number): string =>
+		`dr~t~${x + inset}~${top}~${KEY_WIDTH - 2 * inset}~${height}~${color}~${back}~${FONT.num32}~${ALIGN.center}~${label}`;
+	// like the display draws the others: with round corners only from HMI_CENTERED on
+	return theme.centered
+		? [
+				`dr~b~${x}~${y}~${KEY_WIDTH}~${KEY_HEIGHT}~${back}~${KEY_RADIUS}`,
+				text(y + KEY_RADIUS, KEY_HEIGHT - 2 * KEY_RADIUS, KEY_RADIUS),
+			]
+		: [text(y, KEY_HEIGHT, 0)];
 }

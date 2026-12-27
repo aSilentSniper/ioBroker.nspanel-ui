@@ -386,7 +386,15 @@ export default function RobotEditor(props: Props): React.JSX.Element {
 			<div className="ns-editor">
 				<div>
 					<PreviewFrame>
-						<DrawnPreview page={buildRobotPage(themeOf(props.accent), page.name, config, live, memory)} />
+						<DrawnPreview
+							page={buildRobotPage(
+								{ ...themeOf(props.accent), centered: true },
+								page.name,
+								config,
+								live,
+								memory,
+							)}
+						/>
 					</PreviewFrame>
 					<p className="ns-hint">{t('Vorschau des Panels, vergrößert, mit Live-Werten.')}</p>
 				</div>

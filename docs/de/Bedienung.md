@@ -33,6 +33,8 @@ ein Alarm. Ein Schloss heißt: Die Seite verlangt die PIN.
 
 ![PIN-Eingabe](../img/de/panel-detail-pin.png)
 
+Die Taste unter dem Finger leuchtet auf, solange du sie drückst.
+
 Die Service-Seite, Seiten mit „PIN verlangen“, das Aufschließen eines Schlosses und das Unscharfschalten verlangen die
 PIN. Nach drei falschen Eingaben ist die Eingabe 5 Minuten gesperrt. Einmal eingegeben, gilt sie bis zum
 Bildschirmschoner oder bis zu einem Tipp auf SPERREN. Gesetzt wird sie im Admin unter

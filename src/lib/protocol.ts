@@ -42,7 +42,9 @@ export const DEFAULT_THEME: Record<ThemeRole, string> = {
 export const INK_ON_COLOR = '#111111';
 
 /** HMI version this adapter expects and ships; older ones get an update offer */
-export const HMI_VERSION = '0.9.0';
+export const HMI_VERSION = '0.10.0';
+/** from this display software on, symbols stand in the middle of their field and the PIN keys are round */
+export const HMI_CENTERED = '0.10.0';
 
 export const WEEKDAYS = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
 const WEEKDAYS_LONG = ['SONNTAG', 'MONTAG', 'DIENSTAG', 'MITTWOCH', 'DONNERSTAG', 'FREITAG', 'SAMSTAG'];

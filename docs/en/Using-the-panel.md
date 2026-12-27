@@ -33,6 +33,8 @@ alarm in red. A lock means that the page asks for the PIN.
 
 ![PIN input](../img/en/panel-detail-pin.png)
 
+The key under your finger lights up while you press it.
+
 The service page, pages with “Ask for the PIN”, unlocking a lock and disarming the alarm all ask for the PIN. After three
 wrong tries, the input is locked for 5 minutes. Once entered, the PIN stays valid until the screensaver appears or you
 lock it again at the top right of the service page. You set it in the admin under [Display](Display.md#pin).

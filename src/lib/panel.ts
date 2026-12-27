@@ -52,6 +52,7 @@ import { symbolGlyph } from './symbols';
 import { departureChange, departuresHeaderMessage, departuresMessages, type DeparturesPage } from './departurepage';
 import {
 	pinHint,
+	pinKeyMessage,
 	PIN_LENGTH,
 	PIN_LOCK_MS,
 	PIN_MISSING,
@@ -60,6 +61,7 @@ import {
 	pinStateMessage,
 	pinTapAt,
 	PIN_TRIES,
+	type PinKey,
 	type PinView,
 } from './pinpage';
 import {
@@ -113,6 +115,11 @@ export interface MenuEntry {
 	/** what the tile shows, the same as a page tile on a room page */
 	page: PageTileInfo;
 }
+
+/** so long a PIN key stays lit at least: a quick tap would hardly be seen */
+const KEY_LIT_MS = 150;
+/** without a message that the finger was lifted (it got lost) */
+const KEY_LIT_MAX_MS = 3000;
 
 /** gives the broker time to forward one message before the next one replaces it */
 const SEND_GAP_MS = 100;
@@ -222,6 +229,8 @@ export interface PanelOptions {
 	longPressPage?: string;
 	/** the panel said hello: versions of its display software */
 	onHello?: (tftVersion: string, model: string) => void;
+	/** the display software is HMI_CENTERED or newer */
+	isCentered?: () => boolean;
 	/** added to every tap, in design pixels: the touch of some panels sits a little off */
 	touchShift?: { x: number; y: number };
 	log?: {
@@ -320,7 +329,11 @@ function changedPart(
 	return small;
 }
 
-/** area a message of a drawn page paints, undefined for lines: they never cover anything */
+/**
+ * area a message of a drawn page paints, undefined for lines: they never cover anything
+ *
+ * @param message
+ */
 function paintedArea(message: string): Rect | undefined {
 	const [, kind, x, y, w, h] = message.split('~');
 	return kind === 'l' ? undefined : [Number(x), Number(y), Number(w), Number(h)];
@@ -576,6 +589,9 @@ export class Panel {
 					this.timers.clearTimeout(this.pressTimer);
 					this.pressTimer = undefined;
 				}
+				if (event.x !== undefined && event.y !== undefined && event.page === ROOM_PAGE_ID) {
+					this.lightKey(event.x, event.y);
+				}
 				// HMI 0.5.0 says where the finger is: a long press acts after a second, not only when it is lifted
 				if (event.x !== undefined && event.y !== undefined && event.page && this.longPressCounts()) {
 					const touch = { type: 'xy' as const, page: event.page, x: event.x, y: event.y };
@@ -604,6 +620,7 @@ export class Panel {
 				}
 				break;
 			case 'xy': {
+				this.releaseKey();
 				if (this.pressTimer) {
 					this.timers.clearTimeout(this.pressTimer);
 					this.pressTimer = undefined;
@@ -753,6 +770,11 @@ export class Panel {
 		const id = floorPageOf(this.options.floorPages, floors[Math.min(this.floor, floors.length - 1)]);
 		const view = id && !this.options.isProtected?.(id) ? this.options.getPage?.(id) : undefined;
 		return id && view?.kind === 'tiles' ? { id, page: turnTo(view.page, this.floorTurn) } : undefined;
+	}
+
+	/** colors of the panel, and what its display software can do */
+	private get theme(): Theme {
+		return { ...themeOf(this.options.accent), centered: this.options.isCentered?.() === true };
 	}
 
 	/** what the shown floor consists of: its key, what clears the area first and the content */
@@ -916,6 +938,54 @@ export class Panel {
 		await this.send([pinStateMessage(this.pinView(PIN_TRIES - this.pinFails))]);
 	}
 
+	/** the PIN key that is lit under the finger */
+	private litKey: { key: PinKey; since: number; timer: TimerHandle } | undefined;
+
+	/**
+	 * Lights up the PIN key the finger is on.
+	 *
+	 * @param x where the finger is, before the correction
+	 * @param y where the finger is, before the correction
+	 */
+	private lightKey(x: number, y: number): void {
+		this.darkenKey();
+		if (this.page !== 'pin' || this.sleeping || this.options.pinSet?.() === false) {
+			return;
+		}
+		const shift = this.options.touchShift ?? { x: 0, y: 0 };
+		const tap = pinTapAt(x + shift.x + PLAN_LEFT, y + shift.y + PLAN_TOP);
+		if (tap?.kind !== 'key') {
+			return;
+		}
+		void this.send(pinKeyMessage(tap.key, true, this.theme));
+		this.litKey = {
+			key: tap.key,
+			since: Date.now(),
+			timer: this.timers.setTimeout(() => this.darkenKey(), KEY_LIT_MAX_MS),
+		};
+	}
+
+	/** The finger was lifted: the key goes dark in a moment. */
+	private releaseKey(): void {
+		if (this.litKey) {
+			this.timers.clearTimeout(this.litKey.timer);
+			const left = Math.max(0, this.litKey.since + KEY_LIT_MS - Date.now());
+			this.litKey.timer = this.timers.setTimeout(() => this.darkenKey(), left);
+		}
+	}
+
+	private darkenKey(): void {
+		const lit = this.litKey;
+		if (lit) {
+			this.timers.clearTimeout(lit.timer);
+			this.litKey = undefined;
+			// the right PIN opened another page meanwhile
+			if (this.page === 'pin') {
+				void this.send(pinKeyMessage(lit.key, false, this.theme));
+			}
+		}
+	}
+
 	private snapshot(): Snapshot {
 		return {
 			page: this.page,
@@ -1010,9 +1080,7 @@ export class Panel {
 	 * @param key which detail
 	 */
 	private detailPage(key: string): DrawnPage | undefined {
-		return key === TOUCH_DETAIL
-			? touchTestPage(themeOf(this.options.accent), this.touchTaps)
-			: this.options.getDetail?.(key);
+		return key === TOUCH_DETAIL ? touchTestPage(this.theme, this.touchTaps) : this.options.getDetail?.(key);
 	}
 
 	/** Shows five crosses one after the other and then how far the taps were off. */
@@ -1164,7 +1232,7 @@ export class Panel {
 
 	private menuMessages(): string[] {
 		const { tiles, pages } = this.menuTiles();
-		const theme = themeOf(this.options.accent);
+		const theme = this.theme;
 		// with more than one page the chip shows where you are and turns the page, like a button
 		const chip = pages > 1 ? `${this.menuPage + 1}/${pages}` : '';
 		const arrow = symbolGlyph('chevron-right');
@@ -1573,7 +1641,7 @@ export class Panel {
 				this.pin?.action?.title ?? this.options.getPage?.(this.pin?.target ?? '')?.page.title ?? '';
 			if (this.options.pinSet?.() === false) {
 				// no keypad that cannot work: a hint that can be read from a distance
-				const page = pinMissingPage(themeOf(this.options.accent), pinTitle);
+				const page = pinMissingPage(this.theme, pinTitle);
 				await this.send([
 					themeMessage(this.options.accent),
 					dimMessage(this.options.dimActive ?? 100),
@@ -1694,7 +1762,7 @@ export class Panel {
 	}
 
 	private tileMessages(page: RoomPage): string[] {
-		return roomContentMessages(page, themeOf(this.options.accent));
+		return roomContentMessages(page, this.theme);
 	}
 
 	/**
@@ -1741,11 +1809,11 @@ export class Panel {
 			case 'departures':
 				return departuresMessages(view.page);
 			case 'shutters':
-				return shuttersMessages(view.page, this.shutters, themeOf(this.options.accent));
+				return shuttersMessages(view.page, this.shutters, this.theme);
 			case 'screen':
 				return screenMessages(view.page);
 			case 'network':
-				return networkMessages(view.page, this.networkQr, themeOf(this.options.accent));
+				return networkMessages(view.page, this.networkQr, this.theme);
 			case 'music':
 				return musicMessages(view.page, this.musicPlayer);
 			case 'service':
@@ -1888,7 +1956,7 @@ export class Panel {
 	 * @param messages messages in the order they should be sent
 	 */
 	private send(messages: string[]): Promise<void> {
-		const theme = themeOf(this.options.accent);
+		const theme = this.theme;
 		this.pending.push(...messages.flatMap(message => (message === CLEAR ? clearMessages(theme) : [message])));
 		this.sending ??= this.sendPending();
 		return this.sending;

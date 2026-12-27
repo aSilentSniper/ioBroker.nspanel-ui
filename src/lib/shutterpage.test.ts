@@ -1,4 +1,5 @@
 import { expect } from 'chai';
+import { themeOf } from './draw';
 import type { ShuttersConfig } from './pages';
 import {
 	buildShuttersPage,
@@ -8,12 +9,14 @@ import {
 	openPercent,
 	shownShutters,
 	shutterIds,
+	shuttersDrawing,
 	shuttersHeaderMessage,
 	shuttersMessages,
 	shuttersStatus,
 	shutterTapAt,
 	shutterWrites,
 } from './shutterpage';
+import { symbolGlyph } from './symbols';
 
 const CONFIG: ShuttersConfig = {
 	items: [
@@ -34,6 +37,15 @@ const page = buildShuttersPage(
 const ALL = { filter: 0, page: 0 };
 
 describe('shutter page', () => {
+	it('moves the arrows to the right only for older display software', () => {
+		const arrow = (centered: boolean): number => {
+			const glyph = symbolGlyph('chevron-up');
+			const line = shuttersDrawing(page, ALL, { ...themeOf(), centered }).find(m => m.endsWith(`~${glyph}`));
+			return Number(line?.split('~')[2]);
+		};
+		expect(arrow(false) - arrow(true)).to.equal(8);
+	});
+
 	it('counts in percent open, also for inverted datapoints', () => {
 		expect(openPercent(30, false)).to.equal(30);
 		expect(openPercent(30, true)).to.equal(70);

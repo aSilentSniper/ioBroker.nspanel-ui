@@ -59,7 +59,7 @@ export const ROOMS_PER_PAGE = 8;
 const LARGE_ROOMS = 6;
 const GAP = 8;
 const ERROR_TRACK = 0x88e2;
-/** the symbol font draws play too far to the left, like the arrows of the shutter page */
+/** the symbol font before HMI_CENTERED draws play too far to the left, like the arrows of the shutter page */
 const PLAY_SHIFT = 8;
 
 export function newRobotMemory(): RobotMemory {
@@ -897,7 +897,7 @@ function buildOwn(
 		const middle = y + Math.round(h / 2);
 		canvas.box(x, y, w, h, theme.tileAlt, 10);
 		if (glyph) {
-			const shift = what === 'resume' ? PLAY_SHIFT : 0;
+			const shift = what === 'resume' && !theme.centered ? PLAY_SHIFT : 0;
 			canvas.text(x + 4 + shift, middle - 16, w - 8 - shift, 32, glyph, {
 				font: FONT.mdi,
 				color: ink,

@@ -79,7 +79,8 @@ def main():
     font.setupGlyphOrder(list(glyphs))
     font.setupCharacterMap(cmap)
     font.setupGlyf(glyphs)
-    font.setupHorizontalMetrics({name: (UNITS, 0) for name in glyphs})
+    # the left edge of every symbol: with 0 Windows moves narrow symbols to the left
+    font.setupHorizontalMetrics({name: (UNITS, getattr(shape, 'xMin', 0)) for name, shape in glyphs.items()})
     font.setupHorizontalHeader(ascent=UNITS, descent=0)
     # Windows refuses a font without all these names, the regular flag and a code page
     font.setupNameTable({

@@ -35,7 +35,7 @@ import { isNight } from './night';
 import { NOTICE_DETAIL, Panel, type MenuEntry, type PageAction, type PageView } from './panel';
 import { parsePages, readSecrets, type AlarmMode, type EnergyPart, type PageConfig, type WallboxConfig } from './pages';
 import { panelPath, type Native, type PanelEntry } from './panelconfig';
-import { isOlder, normalizeAccent } from './protocol';
+import { HMI_CENTERED, isOlder, normalizeAccent } from './protocol';
 import { alarmIds, alarmNeedsPin, alarmWrites, buildAlarmPage } from './alarmpage';
 import { buildChartPage, CHART_RANGES, historyPoints, parseChartJson, type ChartPoint } from './chartpage';
 import { buildClimatePage, climateIds, climateWrites } from './climatepage';
@@ -393,6 +393,7 @@ export class PanelRuntime {
 				this.restartIdleTimer();
 				this.restartHomeTimer();
 			},
+			isCentered: () => this.knowsTft(HMI_CENTERED),
 			// online follows the connection watch: a hello repeated by the broker says nothing
 			onHello: (tft, model) => void this.setStatus({ tft, model }),
 			touchShift: { x: Number(entry.touchX) || 0, y: Number(entry.touchY) || 0 },
@@ -457,7 +458,7 @@ export class PanelRuntime {
 	}
 
 	private get theme(): ReturnType<typeof themeOf> {
-		return themeOf(normalizeAccent(this.settings.accent));
+		return { ...themeOf(normalizeAccent(this.settings.accent)), centered: this.knowsTft(HMI_CENTERED) };
 	}
 
 	/** MQTT topics of this panel */
@@ -860,7 +861,7 @@ export class PanelRuntime {
 	}
 
 	/**
-	 * A script wrote into a command datapoint of the panel.
+	 * A script wrote into a command datapoint of the panel. The value is confirmed (ack), the panel itself reports nothing.
 	 *
 	 * @param name which one
 	 * @param value what it wrote
@@ -874,6 +875,7 @@ export class PanelRuntime {
 		} else if (name === 'buzzer') {
 			this.beep(Number(value) || 0);
 		}
+		void this.adapter.setStateAsync(`${this.path}.${name}`, value, true);
 	}
 
 	/**

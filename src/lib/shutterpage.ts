@@ -266,7 +266,7 @@ function drawTile(canvas: Canvas, item: ShutterItem, slot: number): void {
 			canvas.fill(middle, top + (TILE_BUTTONS.height - STOP_SIZE) / 2, STOP_SIZE, STOP_SIZE, ink);
 		} else {
 			const glyph = symbolGlyph(command === 'up' ? 'chevron-up' : 'chevron-down') ?? '';
-			const middle = x + left + Math.floor((width - SYMBOL) / 2) + ARROW_SHIFT;
+			const middle = x + left + Math.floor((width - SYMBOL) / 2) + (theme.centered ? 0 : ARROW_SHIFT);
 			canvas.text(middle, top + (TILE_BUTTONS.height - SYMBOL) / 2, SYMBOL, SYMBOL, glyph, {
 				font: FONT.mdi,
 				color: ink,

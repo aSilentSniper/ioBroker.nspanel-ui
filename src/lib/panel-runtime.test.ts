@@ -54,3 +54,31 @@ describe('robot page in the runtime', () => {
 		expect(runtime.robots.get('valetudo').running).to.deep.equal([]);
 	});
 });
+
+describe('command datapoints in the runtime', () => {
+	it('sends the command and confirms it', () => {
+		const written: [string, any, boolean][] = [];
+		const sent: string[] = [];
+		const nothing = (): void => undefined;
+		const adapter: any = {
+			log: { debug: nothing, info: nothing, warn: nothing, error: nothing },
+			setTimeout: () => 1,
+			clearTimeout: nothing,
+			setStateAsync: (id: string, value: any, ack: boolean) => Promise.resolve(written.push([id, value, ack])),
+		};
+		const host: any = {
+			shippedTft: () => '',
+			adapter,
+			values: new Map(),
+			publish: (topic: string) => Promise.resolve(sent.push(topic)),
+		};
+		const runtime = new PanelRuntime(host, { id: 'p', name: 'P', topic: 'x' } as any, {});
+		runtime.command('buzzer', 2);
+		expect(sent.join()).to.include('cmnd/x/');
+		runtime.command('notify', 'Hallo');
+		expect(written).to.deep.equal([
+			['panels.p.buzzer', 2, true],
+			['panels.p.notify', 'Hallo', true],
+		]);
+	});
+});

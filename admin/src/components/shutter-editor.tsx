@@ -153,7 +153,7 @@ function Preview(props: { page: ShuttersPage; filter: number; accent: string }):
 					shape={shape}
 				/>
 			))}
-			{shuttersDrawing(page, { filter, page: 0 }, themeOf(props.accent)).map(drawn)}
+			{shuttersDrawing(page, { filter, page: 0 }, { ...themeOf(props.accent), centered: true }).map(drawn)}
 		</svg>
 	);
 }

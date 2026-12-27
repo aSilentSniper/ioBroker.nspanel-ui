@@ -44,6 +44,8 @@ export interface Theme {
 	info: number;
 	/** an alarm stays red, whatever the accent color is */
 	alarm: number;
+	/** display software from HMI_CENTERED on: symbols in the middle, round PIN keys */
+	centered?: boolean;
 }
 
 /**

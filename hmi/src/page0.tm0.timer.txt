@@ -1617,7 +1617,7 @@ while(more==1)
             {
               vTmp.txt="OK"
             }
-            xstr fx,fy,74,68,1,fb,fc,1,1,1,vTmp.txt
+            xstr fx,fy,74,68,1,fb,fc,1,1,3,vTmp.txt
             kt++
           }
         }
@@ -1751,6 +1751,10 @@ while(more==1)
             {
               kb=cOk
             }
+            if(vTmp.txt=="ON")
+            {
+              kb=cOk
+            }
             xstr ax,qy,76,30,6,kb,fc,2,1,1,vTmp.txt
             kt++
           }
@@ -1812,6 +1816,11 @@ while(more==1)
           // bei Linien ist das dritte Feld ein x: auch dort gilt die Blende
           fw=fw-10
           line fx,fy,fw,fh,fc
+        }
+        // dr~p~x~y~bild~0~0: ein Bild aus der Display-Software (seit 0.10.0)
+        if(vLabel.txt=="p")
+        {
+          pic fx,fy,fw
         }
         if(vLabel.txt=="b")
         {

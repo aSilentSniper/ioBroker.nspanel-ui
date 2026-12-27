@@ -878,6 +878,45 @@ describe('Panel night', () => {
 		const OK: [number, number] = [400, 260];
 		const WRONG: [number, number][] = [[240, 40], OK];
 
+		describe('key under the finger', () => {
+			const wait = (ms: number): Promise<void> => new Promise(done => setTimeout(done, ms));
+			const touch = (panel: Panel, text: string): Promise<void> =>
+				panel.handleMqtt('tele/nspanel_dev/RESULT', result(text));
+
+			it('lights up at once and goes dark after the finger is lifted', async () => {
+				const { panel, sent } = setup({ pinSet: () => true, checkPin: () => false });
+				await panel.askPin('SCHLOSS', () => undefined);
+				sent.length = 0;
+				await touch(panel, 'dn~p4~310~50');
+				expect(sent.flat()).to.deep.equal(['dr~t~304~88~74~68~4226~64325~1~1~5']);
+				await touch(panel, 'xy~p4~310~50~310~50');
+				expect(sent.flat()[1]).to.match(/^pn~s~1~/);
+				await wait(200);
+				expect(sent.flat().slice(2)).to.deep.equal(['dr~t~304~88~74~68~63390~6372~1~1~5']);
+			});
+
+			it('draws nothing on the page the right PIN opened', async () => {
+				const { panel, sent } = setup({ pinSet: () => true, checkPin: () => true });
+				await panel.askPin('SCHLOSS', () => undefined);
+				await touch(panel, 'dn~p4~390~200');
+				await touch(panel, 'xy~p4~390~200~390~200');
+				expect(panel.currentPage).to.equal('plan');
+				sent.length = 0;
+				await wait(200);
+				expect(sent).to.deep.equal([]);
+			});
+
+			it('leaves the other pages alone', async () => {
+				const { panel, sent } = setup();
+				await panel.sendPage();
+				sent.length = 0;
+				await touch(panel, 'dn~p2~310~50');
+				await touch(panel, 'xy~p2~900~900');
+				await wait(200);
+				expect(sent).to.deep.equal([]);
+			});
+		});
+
 		describe('without a PIN in the settings', () => {
 			const noPin = (): ReturnType<typeof setup> =>
 				setup({
