@@ -1,0 +1,31 @@
+<!-- nav -->
+[Übersicht](README.md) › [Seitenarten](README.md#seitenarten) › **Abfahrten** · [English](../en/Departures.md)
+<!-- /nav -->
+
+# Abfahrten
+
+Die nächsten Verbindungen an deiner Haltestelle, mit Verspätung und Ausfällen.
+
+![Abfahrten](../img/de/panel-departures.png)
+
+`+3` ist die Verspätung in Minuten. Eine ausfallende Fahrt ist durchgestrichen.
+
+## Datenquelle
+
+| Quelle | Eintragen |
+| --- | --- |
+| dbtimetables (Deutsche Bahn) | Nummer der Abfahrtstafel: die Zahl am Ende von `dbtimetables.0.DepartureTimetable0` |
+| public-transport (HAFAS, EFA, MOTIS …) | ID der Haltestelle aus `public-transport.0.Stations.<ID>.json` |
+
+Bei public-transport muss die Haltestelle dort „Raw data of all departures“ liefern.
+
+## Anzeige
+
+- **Name der Haltestelle:** höchstens 9 Zeichen, steht oben rechts.
+- **Zeilen:** 3 oder 4.
+
+<!-- next -->
+---
+
+← [Müll](Muell.md) · [Übersicht](README.md) · [Energie und Wallbox](Energie-und-Wallbox.md) →
+<!-- /next -->

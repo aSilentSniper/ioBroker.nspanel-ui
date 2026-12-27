@@ -1,0 +1,52 @@
+[
+	{
+		"de": "Erste Schritte",
+		"en": "First steps",
+		"pages": [
+			["Einrichtung", "Setup"],
+			["Umstieg", "Migration"],
+			["Bedienung", "Using-the-panel"]
+		]
+	},
+	{
+		"de": "Gestalten",
+		"en": "Design",
+		"pages": [
+			["Grundriss", "Floor-plan"],
+			["Kacheln", "Tiles"],
+			["Seiten", "Pages"],
+			["Anzeige", "Display"],
+			["Wetter", "Weather"],
+			["Meldungen", "Notices"]
+		]
+	},
+	{
+		"de": "Seitenarten",
+		"en": "Page types",
+		"pages": [
+			["Muell", "Trash"],
+			["Abfahrten", "Departures"],
+			["Energie-und-Wallbox", "Energy-and-wallbox"],
+			["Rollos-und-Leinwand", "Shutters-and-screen"],
+			["Thermostat-Seite", "Thermostat-page"],
+			["Musik", "Music"],
+			["Netzwerk", "Network"],
+			["Saugroboter", "Robot-vacuum"],
+			["Alarm-Seite", "Alarm-page"],
+			["Diagramm", "Chart"],
+			["Zeitplan", "Schedule"],
+			["Service-Seite", "Service-page"]
+		]
+	},
+	{
+		"de": "Technik",
+		"en": "Technology",
+		"pages": [
+			["Mehrere-Panels", "Several-panels"],
+			["Tasten-und-Relais", "Buttons-and-relays"],
+			["Datenpunkte", "Datapoints"],
+			["Updates-und-Sicherung", "Updates-and-backup"],
+			["Fehlersuche", "Troubleshooting"]
+		]
+	}
+]

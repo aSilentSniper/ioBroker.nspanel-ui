@@ -13,7 +13,11 @@
 Freely configurable user interface for the [Sonoff NSPanel](https://help.sonoff.tech/docs/nspanel) (EU version), with its
 own display software and Tasmota driver.
 
-[Deutsche Anleitung](docs/de/README.md)
+**Guide:** [English](docs/en/README.md) · [Deutsch](docs/de/README.md)
+
+| Floor plan | Room page | Energy |
+| --- | --- | --- |
+| ![Floor plan](docs/img/en/panel-plan.png) | ![Room page](docs/img/en/panel-room.png) | ![Energy](docs/img/en/panel-energy-house.png) |
 
 ### Features
 
@@ -35,126 +39,19 @@ own display software and Tasmota driver.
 
 ## Setup
 
-Did the panel run something else before? Then read [Migration](#migration) first.
-
-### What you need
-
-- A Sonoff NSPanel, **EU version** (landscape, 480 × 320). The US version is not supported.
-- ioBroker with an MQTT broker, e.g. the `mqtt` adapter in server/broker mode.
-- For the first Tasmota flash: a USB serial adapter (3.3 V).
-
-### 1. Flash Tasmota
-
-Open the panel and flash Tasmota for ESP32 (`tasmota32.bin`) with the serial adapter, as described in the
-[Tasmota guide for the NSPanel](https://templates.blakadder.com/sonoff_NSPanel.html). Apply the NSPanel template from
-there.
-
-Do **not** install the driver `nspanel.be` from that guide. This adapter brings its own driver.
-
-### 2. Connect Tasmota to the broker
-
-In Tasmota under *Configuration → MQTT*: host and port of your broker, user, password and a **topic** that is
-unique per panel, e.g. `nspanel_hall`. The **full topic** must be `%prefix%/%topic%/` (the default of Tasmota).
-
-### 3. Connect the adapter
-
-Create an instance of the adapter. Under **Connection** choose the broker:
-
-- **ioBroker MQTT adapter:** choose its instance (e.g. `mqtt.0`). Address, port and user come from there. If the
-  instance asks for a login, enter its password here too: ioBroker never hands the password of one adapter to another.
-- **External broker:** enter the URL (e.g. `mqtt://192.168.1.10:1883`), user and password.
-
-Then save. The checklist on that page shows what is still missing.
-
-### 4. Add the panel
-
-Under **Panels** enter the Tasmota topic from step 2. Several panels: `＋ Panel`, one per topic. The checklist shows
-“Panel … reports” as soon as the panel is reachable.
-
-### 5. Install the driver
-
-1. In Tasmota under *Tools → Manage File System*, create the file `autoexec.be` (or edit it) with this line:
-   ```
-   load("nspanel-ui.be")
-   ```
-2. In the adapter under **Panels**, press *Update* next to *Driver*. The panel fetches `nspanel-ui.be` from the
-   adapter and restarts.
-
-If that does not work: upload [`berry/nspanel-ui.be`](berry/nspanel-ui.be) yourself under *Manage File System* and
-restart Tasmota.
-
-### 6. Install the display software
-
-Under **Panels**, press *Update* next to *Display software*. This takes about 5 minutes. Do not unplug the panel
-meanwhile. Afterwards the panel shows its start page.
-
-### 7. Design it
-
-Floor plan, pages and display settings are set in the admin. Under **Display** set a PIN: without one, the service page,
-locks and alarm stay locked.
+You need a Sonoff NSPanel (**EU version**), ioBroker with an MQTT broker, and a USB serial adapter for the first Tasmota
+flash. The [setup guide](docs/en/Setup.md) takes you through it in seven steps.
 
 ## Migration
 
-### From nspanel-lovelace-ui
+Did the panel run nspanel-lovelace-ui or the original firmware before? Read the [migration guide](docs/en/Migration.md)
+first.
 
-Tasmota is already on the panel, so there is no soldering and no serial flashing. Pages and settings can **not** be
-taken over, you create them again in the admin.
+## Documentation
 
-1. **Turn off the old one:** In ioBroker stop the script `NsPanelTs` of this panel; with the adapter
-   `nspanel-lovelace-ui` remove the panel there or stop the instance. Otherwise both send to the same panel. Delete the
-   script only when everything works.
-2. **Reset Tasmota:** The guides of nspanel-lovelace-ui change the full topic to `SmartHome/%topic%/%prefix%/`. With
-   that, the panel never reports here. Enter in the Tasmota console:
-   ```
-   Backlog Rule2 0; FullTopic %prefix%/%topic%/
-   ```
-   `Rule2 0` turns off the old rule for the two buttons. If you have a rule of your own there, leave that part out.
-3. **Replace the old driver:** Under *Tools → Manage File System* open the file `autoexec.be`, delete its **whole**
-   content (that is the old driver) and save only this line:
-   ```
-   load("nspanel-ui.be")
-   ```
-   If there is a file `autoexec.bec`, delete it.
-4. **In the adapter under Connection:** Choose the broker Tasmota is already connected to (see
-   [step 3](#3-connect-the-adapter)) and save.
-5. **In the adapter under Panels:**
-   - **Name:** any name, e.g. `Hall`.
-   - **Panel topic:** exactly the topic from Tasmota (console: `Topic`), e.g. `NSPanel_1`. Only this word, without
-     `mqtt.0`, `SmartHome`, `cmnd` or `tele`.
-   - Everything else can stay as it is for now. **Save.**
-   - After about a minute, *Status and update* shows *online*.
-6. **Driver:** Press the button next to *Driver* there. The panel restarts, then the version is shown.
-7. **Display software:** Press the button and wait about 5 minutes, do not unplug the panel. It overwrites the old
-   interface.
-
-**Back to nspanel-lovelace-ui:** Delete this panel in the adapter or stop the instance, then set up driver, full topic
-and display software again with the [guide of nspanel-lovelace-ui](https://github.com/joBr99/nspanel-lovelace-ui).
-
-### From the original firmware (Sonoff)
-
-- Tasmota replaces the Sonoff firmware. The panel disappears from the **eWeLink app**, along with its scenes and
-  schedules. Write down what you need beforehand.
-- **Backup:** If you may want to go back, read the memory of the ESP32 with the serial adapter before flashing (with
-  [esptool](https://docs.espressif.com/projects/esptool/en/latest/esp32/esptool/basic-commands.html)) and keep the file:
-  ```
-  esptool --port COM3 read-flash 0 ALL nspanel-original.bin
-  ```
-  Replace `COM3` with your port. The file contains your Wi-Fi password, so do not pass it on.
-- The backup does **not** contain the interface in the display. Step 6 overwrites it, and it cannot be read out.
-- Then continue with the [setup](#1-flash-tasmota) from step 1.
-
-In the adapter you set only two things under **Panels**: a **name** and the **panel topic** from Tasmota (step 2). Then
-save, and install driver and display software. The list on that page always shows the next step.
-
-## Troubleshooting
-
-| Problem | Check |
-| --- | --- |
-| Panel does not report | Same topic in Tasmota (console: `Topic`) and in the adapter? Full topic (console: `FullTopic`) set to `%prefix%/%topic%/`? Tasmota connected to the same broker? |
-| Update does not start | Port 8099 (setting *Port* under Connection) open in the firewall? In Docker, set *Address of the ioBroker server*. |
-| Panel stays on the waiting screen | Driver loaded? Tasmota console: `NspInfo`. |
-| Nothing arrives from the display | Swap `PIN_RX` and `PIN_TX` at the top of `nspanel-ui.be`. |
-
+- [Guide in English](docs/en/README.md): floor plan, tiles, all page types, notices, scripts, updates
+- [Anleitung auf Deutsch](docs/de/README.md)
+- [Troubleshooting](docs/en/Troubleshooting.md)
 
 ## Project structure
 
@@ -162,6 +59,7 @@ save, and install driver and display software. The list on that page always show
 | --- | --- |
 | `src/` | Adapter (TypeScript) |
 | `admin/src/` | Admin UI (React) |
+| `docs/de/`, `docs/en/` | Guide, also copied into the GitHub wiki by `tools/wiki/` |
 | `docs/protocol.md` | Protocol between adapter and panel (German) |
 | `hmi/` | Display software: Nextion project `nspanel-ui.HMI`, its code as text (`hmi/src/`), fonts, symbols and the compiled `nspanel-ui.tft` |
 | `berry/` | Tasmota Berry driver |
@@ -189,7 +87,7 @@ endorsed by Sonoff or ITEAD. Tasmota is an independent open source project.
 
 | Component | Used in | License |
 | --- | --- | --- |
-| [Manrope](https://github.com/sharanda/manrope) | admin, display software | SIL Open Font License 1.1, [admin/fonts/OFL-Manrope.txt](admin/fonts/OFL-Manrope.txt) |
+| [Manrope](https://github.com/googlefonts/manrope) | admin, display software | SIL Open Font License 1.1, [admin/fonts/OFL-Manrope.txt](admin/fonts/OFL-Manrope.txt) |
 | [Barlow](https://github.com/jpt/barlow) (Condensed) | admin, display software | SIL Open Font License 1.1, [admin/fonts/OFL-Barlow.txt](admin/fonts/OFL-Barlow.txt) |
 | [Material Design Icons](https://pictogrammers.com) (selection) | admin, display software | Apache License 2.0, [admin/fonts/LICENSE-MDI.txt](admin/fonts/LICENSE-MDI.txt) |
 
@@ -198,6 +96,12 @@ endorsed by Sonoff or ITEAD. Tasmota is an independent open source project.
 	Placeholder for the next version (at the beginning of the line):
 	### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+* (Christian Lerch) Guide in English and German with one page per topic and pictures; the links in the admin lead there
+* (Christian Lerch) English: texts that were still German on the departures, network, screen and service pages and in the admin are translated
+* (Christian Lerch) Shutter tile: the arrows use the datapoint under "Set position" when there is one
+* (Christian Lerch) Energy page in the admin, already fixed in 0.4.0: phases got mixed up, a click chose the wrong element, a hint was missing on an empty page
+
 ### 0.4.0 (2026-12-25)
 * (Christian Lerch) Energy page: sun, storage, grid, house and car on one page, as a drawn house, as an energy flow or as tiles with the course of the day; existing pages keep their look
 * (Christian Lerch) Energy page: a tap on a device opens a page, the car takes its values from the wallbox page, signs can be reversed, powers in W or kW

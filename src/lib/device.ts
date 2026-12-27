@@ -111,7 +111,7 @@ export function updateProgress(flash: unknown): UpdateProgress | undefined {
 		return { state: 'done', label: t('Update fertig'), percent: 100 };
 	}
 	if (flash.startsWith('Fehler')) {
-		return { state: 'error', label: t('Fehler: %s', flash.replace(/^Fehler:?\s*/, '')) };
+		return { state: 'error', label: t('Fehler: %s', t(flash.replace(/^Fehler:?\s*/, ''))) };
 	}
 	const percent = /^(\d+) %$/.exec(flash);
 	return percent
@@ -319,16 +319,16 @@ export function panelSteps(
 	return steps.map(step => (step.state === 'bad' ? step : { text: step.text, state: step.state }));
 }
 
-/** the setup guide in the language of the admin: the README in English, docs/de in German */
+const DOCS = 'https://github.com/aSilentSniper/ioBroker.nspanel-ui/blob/main/docs';
+
+/** the setup guide in the language of the admin */
 export function setupGuideUrl(): string {
-	const readme = 'https://github.com/aSilentSniper/ioBroker.nspanel-ui';
-	return language() === 'de' ? `${readme}/blob/main/docs/de/README.md#einrichtung` : `${readme}#setup`;
+	return language() === 'de' ? `${DOCS}/de/Einrichtung.md` : `${DOCS}/en/Setup.md`;
 }
 
 /** the part of the guide for panels that already run something else */
 export function migrationGuideUrl(): string {
-	const readme = 'https://github.com/aSilentSniper/ioBroker.nspanel-ui';
-	return language() === 'de' ? `${readme}/blob/main/docs/de/README.md#umstieg` : `${readme}#migration`;
+	return language() === 'de' ? `${DOCS}/de/Umstieg.md` : `${DOCS}/en/Migration.md`;
 }
 
 /**

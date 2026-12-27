@@ -1,0 +1,73 @@
+name: Wiki
+
+# Checks the documentation in docs/ and copies it into the GitHub wiki.
+# The wiki has to exist: switch it on in the settings of the repository and save a first page once.
+on:
+  push:
+    branches:
+      - "main"
+    paths:
+      - "docs/**"
+      - "README.md"
+      - "tools/wiki/**"
+      - ".github/workflows/wiki.yml"
+  pull_request:
+    paths:
+      - "docs/**"
+      - "README.md"
+      - "tools/wiki/**"
+      - ".github/workflows/wiki.yml"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wiki-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tools/wiki/build.mjs
+
+  publish:
+    needs: check
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Copy the documentation into the wiki
+        run: |
+          gh auth setup-git
+          url="https://github.com/${{ github.repository }}.wiki.git"
+          if ! git ls-remote "$url" > /dev/null 2>&1; then
+            echo "::warning::There is no wiki yet. Switch it on in the settings and save a first page, then run this workflow again."
+            exit 0
+          fi
+          git clone --depth 1 "$url" wiki
+          # pages that no longer exist in docs/ disappear from the wiki
+          find wiki -maxdepth 1 -name '*.md' -delete
+          node tools/wiki/build.mjs wiki
+          cd wiki
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Nothing changed."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "docs: ${GITHUB_SHA::7}"
+          git push
