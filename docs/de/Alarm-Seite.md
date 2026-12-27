@@ -25,5 +25,5 @@ Die Seite bedient eine vorhandene Alarmanlage oder ein Skript. Sie überwacht se
 <!-- next -->
 ---
 
-← [Saugroboter](Saugroboter.md) · [Übersicht](README.md) · [Diagramm](Diagramm.md) →
+← [Auto](Auto.md) · [Übersicht](README.md) · [Diagramm](Diagramm.md) →
 <!-- /next -->

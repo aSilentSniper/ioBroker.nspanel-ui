@@ -21,6 +21,7 @@ export const PAGE_TYPES = [
 	'chart',
 	'schedule',
 	'robot',
+	'car',
 ] as const;
 export type PageType = (typeof PAGE_TYPES)[number];
 
@@ -294,6 +295,49 @@ export interface RobotConfig {
 	homeValue?: string;
 }
 
+export type CarColor = 'silver' | 'white' | 'black' | 'blue';
+export type CarModel = 'sealion7' | 'neutral';
+
+/** a value below the car */
+export interface CarValueConfig {
+	name: string;
+	id?: string;
+	unit?: string;
+	decimals?: number;
+	/** words for true and false, default AN and AUS */
+	onText?: string;
+	offText?: string;
+	/** red at this value */
+	alert?: 'true' | 'false';
+}
+
+/** car: own datapoints, or a BYD with its adapter */
+export interface CarConfig {
+	kind?: 'own' | 'byd';
+	/** BYD: folder of the car, byd.0.<number of the car> */
+	base?: string;
+	/** BYD: picture of the car, default by the model the adapter reports */
+	model?: 'auto' | CarModel;
+	color?: CarColor;
+	/** BYD: unlocking asks for the PIN instead of a second tap */
+	pin?: boolean;
+	/** own datapoints: only the charge is needed */
+	levelId?: string;
+	rangeId?: string;
+	chargingId?: string;
+	/** values that mean charging, separated by commas, default true */
+	chargingValue?: string;
+	pluggedId?: string;
+	/** charging power in W */
+	powerId?: string;
+	/** time until the battery is full */
+	remainingId?: string;
+	remainingUnit?: 'min' | 'h';
+	/** true = locked */
+	lockId?: string;
+	values?: CarValueConfig[];
+}
+
 export interface ScheduleItem {
 	name: string;
 	/** HH:MM */
@@ -416,6 +460,8 @@ export interface PageConfig {
 	schedule?: ScheduleConfig;
 	/** settings of the robot vacuum page */
 	robot?: RobotConfig;
+	/** settings of the car page */
+	car?: CarConfig;
 }
 
 /** pages of a new installation */
@@ -437,7 +483,7 @@ export function iconOf(page: PageConfig): PageIcon {
 						? 'wifi'
 						: page.type === 'energy'
 							? 'bolt'
-							: page.type === 'wallbox'
+							: page.type === 'wallbox' || page.type === 'car'
 								? 'car'
 								: 'grid')
 	);
@@ -658,6 +704,38 @@ export const DEMO_VALETUDO_PAGE: PageConfig = {
 	name: 'VALETUDO',
 	type: 'robot',
 	robot: { kind: 'valetudo', base: DEMO_ROBOT },
+};
+
+const DEMO_BYD = 'nspanel-ui.0.demo.byd';
+
+/** any car: the datapoints of the demo car, one by one */
+export const DEMO_CAR_PAGE: PageConfig = {
+	id: 'auto',
+	name: 'AUTO',
+	type: 'car',
+	car: {
+		kind: 'own',
+		levelId: `${DEMO_BYD}.status.elecPercent`,
+		rangeId: `${DEMO_BYD}.status.enduranceMileage`,
+		chargingId: `${DEMO_BYD}.status.chargeState`,
+		chargingValue: '1',
+		pluggedId: `${DEMO_BYD}.status.chargeState`,
+		powerId: 'nspanel-ui.0.demo.wallbox_leistung',
+		lockId: `${DEMO_BYD}.remote.lock`,
+		values: [
+			{ name: 'Kilometer', id: `${DEMO_BYD}.status.totalMileage`, decimals: 0 },
+			{ name: 'Innen', id: `${DEMO_BYD}.status.tempInCar`, unit: '°', decimals: 0 },
+			{ name: 'Schloss', id: `${DEMO_BYD}.remote.lock`, onText: 'ZU', offText: 'OFFEN', alert: 'false' },
+			{ name: 'Klima', id: `${DEMO_BYD}.remote.climate` },
+		],
+	},
+};
+
+export const DEMO_BYD_PAGE: PageConfig = {
+	id: 'byd',
+	name: 'SEALION 7',
+	type: 'car',
+	car: { kind: 'byd', base: DEMO_BYD },
 };
 
 export const DEMO_CHART_PAGE: PageConfig = {
@@ -883,6 +961,9 @@ export function parsePages(json: string, dev = false): { pages: PageConfig[]; er
 					order: Array.isArray(page.robot?.order) ? page.robot.order : undefined,
 					hidden: Array.isArray(page.robot?.hidden) ? page.robot.hidden : undefined,
 				};
+			}
+			if (page.type === 'car') {
+				parsed.car = { ...page.car, values: Array.isArray(page.car?.values) ? page.car.values : undefined };
 			}
 			if (page.type === 'chart') {
 				parsed.chart = { ...page.chart };

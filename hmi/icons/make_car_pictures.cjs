@@ -3,6 +3,7 @@
 // The order of the file names is the order in the display software, the first one is picture 44 (CAR_PICTURE in the adapter).
 // Run: node hmi/icons/make_car_pictures.cjs (needs the package playwright-core and Chrome)
 const { chromium } = require('playwright-core');
+const { writeFileSync } = require('node:fs');
 const { join } = require('node:path');
 
 const WIDTH = 112;
@@ -175,7 +176,9 @@ async function main() {
 				await page.setContent(
 					`<body style="margin:0;background:${TILE}"><svg width="${WIDTH}" height="${HEIGHT}" style="display:block">${car}</svg></body>`,
 				);
-				await page.screenshot({ path: join(__dirname, `zzc${number}_${model}_${color}.png`) });
+				const picture = await page.screenshot({ path: join(__dirname, `zzc${number}_${model}_${color}.png`) });
+				// the preview in the admin finds them by their number in the display software
+				writeFileSync(join(__dirname, '../../admin/cars', `${44 + number}.png`), picture);
 				number++;
 			}
 		}

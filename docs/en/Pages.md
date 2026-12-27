@@ -40,6 +40,7 @@ Pages show everything that is not a room: trash, energy, music and so on.
 | [Chart](Chart.md) | history of a datapoint |
 | [Schedule](Schedule.md) | switching times |
 | [Robot vacuum](Robot-vacuum.md) | rooms, status, care |
+| [Car](Car.md) | charge, range, BYD with buttons |
 
 The pictures in this guide show examples with many values. What has no datapoint is left out on the panel, so your page may
 look different.

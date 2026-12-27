@@ -166,6 +166,82 @@ export function demoRobotStep(now: Record<string, unknown>, seconds: number): Re
 	return next;
 }
 
+/** what the demo car reports and takes, in the folders of the BYD adapter */
+const DEMO_CAR_VALUES: Record<string, string | number | boolean> = {
+	'general.modelName': 'BYD SEALION 7',
+	'status.elecPercent': 72,
+	'status.enduranceMileage': 312,
+	'status.totalMileage': 13060,
+	'status.tempInCar': 19,
+	'status.chargeState': 0,
+	'status.fullHour': -1,
+	'status.fullMinute': -1,
+	'status.status': 0,
+	'status.mainSeatHeatState': 1,
+	'status.batteryHeatState': 0,
+	'status.tirePressUnit': 1,
+	...Object.fromEntries(
+		['leftFront', 'rightFront', 'leftRear', 'rightRear'].flatMap(place => [
+			[`status.${place}Door`, 0],
+			[`status.${place}DoorLock`, 2],
+			[`status.${place}Window`, 1],
+			[`status.${place}Tirepressure`, 2.5],
+		]),
+	),
+	'status.trunkLid': 0,
+	'status.skylight': 1,
+	'remote.lock': true,
+	'remote.climate': false,
+	'remote.seatHeat': false,
+	'remote.batteryHeat': false,
+	'remote.closeWindows': false,
+	'remote.findCar': false,
+	'remote.climateTemperature': 21,
+	'remote.climateDuration': 10,
+};
+/** folder of the demo car below "demo" */
+export const DEMO_CAR_FOLDER = 'byd';
+export const DEMO_CAR_PATHS = Object.keys(DEMO_CAR_VALUES);
+/** the demo car charges between these percents */
+const DEMO_CAR_CHARGE = { low: 60, high: 80 } as const;
+
+/**
+ * One second in the life of the demo car: it takes its commands, charges and drives; now and then a door is open.
+ *
+ * @param now its values by path
+ * @param seconds clock, some things take a few seconds
+ * @returns what changed
+ */
+export function demoCarStep(now: Record<string, unknown>, seconds: number): Record<string, number | boolean> {
+	const next: Record<string, number | boolean> = {};
+	// a command needs a moment, like through the cloud
+	if (seconds % 3 === 0) {
+		for (const place of ['leftFront', 'rightFront', 'leftRear', 'rightRear']) {
+			next[`status.${place}DoorLock`] = now['remote.lock'] === false ? 1 : 2;
+		}
+		next['status.status'] = now['remote.climate'] === true ? 2 : 0;
+		next['status.mainSeatHeatState'] = now['remote.seatHeat'] === true ? 3 : 1;
+		next['status.batteryHeatState'] = now['remote.batteryHeat'] === true ? 1 : 0;
+		next['remote.closeWindows'] = false;
+		next['remote.findCar'] = false;
+	}
+	next['status.leftFrontDoor'] = seconds % 180 >= 165 ? 1 : 0;
+	if (seconds % 20 === 0) {
+		const charging = now['status.chargeState'] === 1;
+		const before = Number(now['status.elecPercent']);
+		const level = before + (charging ? 1 : -1);
+		const charges = charging ? level < DEMO_CAR_CHARGE.high : level <= DEMO_CAR_CHARGE.low;
+		const minutes = (DEMO_CAR_CHARGE.high - level) * 9;
+		next['status.elecPercent'] = level;
+		next['status.enduranceMileage'] = Math.round(level * 4.34);
+		next['status.totalMileage'] = Number(now['status.totalMileage']) + (charging ? 0 : 4);
+		next['status.chargeState'] = charges ? 1 : 0;
+		next['status.fullHour'] = charges ? Math.floor(minutes / 60) : -1;
+		next['status.fullMinute'] = charges ? minutes % 60 : -1;
+	}
+	return next;
+}
+
 /** percent a demo shutter moves per second */
 const DEMO_SHUTTER_SPEED = 5;
 
@@ -249,6 +325,12 @@ export const DEMO_STATES: DemoState[] = [
 		name: `${DEMO_ROBOT_FOLDER}.${path}`,
 		type: typeof def === 'number' ? 'number' : 'string',
 		role: typeof def === 'number' ? 'value' : 'text',
+		def,
+	})),
+	...Object.entries(DEMO_CAR_VALUES).map(([path, def]): DemoState => ({
+		name: `${DEMO_CAR_FOLDER}.${path}`,
+		type: typeof def as DemoState['type'],
+		role: typeof def === 'boolean' ? 'switch' : typeof def === 'number' ? 'value' : 'text',
 		def,
 	})),
 	...DEMO_SHUTTERS.flatMap(([, , name, level]): DemoState[] => [

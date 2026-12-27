@@ -26,5 +26,5 @@ system.
 <!-- next -->
 ---
 
-← [Robot vacuum](Robot-vacuum.md) · [Overview](README.md) · [Chart](Chart.md) →
+← [Car](Car.md) · [Overview](README.md) · [Chart](Chart.md) →
 <!-- /next -->

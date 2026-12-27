@@ -1,5 +1,6 @@
 // Symbol and status of a page: for the menu, for floor plan tiles that open it, and for the previews in the admin.
 import { alarmStatus } from './alarmpage';
+import { carStatus, carTile } from './carpage';
 import { chartStatus, type ChartPoint } from './chartpage';
 import { climateStatus } from './climatepage';
 import { departuresId, departuresStatus } from './departurepage';
@@ -36,6 +37,7 @@ const TYPE_SYMBOLS: Record<PageType, SymbolName> = {
 	chart: 'chart-bar',
 	schedule: 'calendar-clock',
 	robot: 'robot-vacuum',
+	car: 'car-electric',
 };
 /** symbols chosen for the menu, the same in the panel font */
 export const ICON_SYMBOLS: Record<PageIcon, SymbolName> = {
@@ -79,6 +81,8 @@ function statusOf(
 			return alarmStatus(page.alarm, get);
 		case 'robot':
 			return robotStatus(page.robot, get);
+		case 'car':
+			return carStatus(page.car, get);
 		case 'chart':
 			return chartStatus(page.chart, data.points(page));
 		case 'schedule':
@@ -150,6 +154,10 @@ export function pageTileInfo(
 ): PageTileInfo {
 	if (!page) {
 		return { name: '', symbol: 'alert', status: t('Seite fehlt'), attention: 'none' };
+	}
+	if (page.type === 'car') {
+		const tile = carTile(page.car, get);
+		return { name: page.name, symbol: pageSymbol(page), ...tile };
 	}
 	const { status, attention } = statusOf(page, get, now, data);
 	return {

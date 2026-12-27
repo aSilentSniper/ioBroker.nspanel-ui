@@ -12,6 +12,8 @@ import {
 	type DeparturesConfig,
 	type TrashConfig,
 	DEMO_ALARM_PAGE,
+	DEMO_BYD_PAGE,
+	DEMO_CAR_PAGE,
 	DEMO_CHART_PAGE,
 	DEMO_CLIMATE_PAGE,
 	DEMO_DEPARTURES_PAGE,
@@ -38,6 +40,7 @@ import MusicEditor from './music-editor';
 import NetworkEditor from './network-editor';
 import WallboxEditor from './wallbox-editor';
 import EnergyEditor from './energy-editor';
+import CarEditor from './car-editor';
 import RobotEditor from './robot-editor';
 import ScreenEditor from './screen-editor';
 import ShutterEditor from './shutter-editor';
@@ -466,6 +469,8 @@ function demoPages(): { key: string; label: string; page: PageConfig }[] {
 		{ key: 'alarm', label: t('Alarm'), page: DEMO_ALARM_PAGE },
 		{ key: 'robot', label: t('Saugroboter'), page: DEMO_ROBOT_PAGE },
 		{ key: 'valetudo', label: 'Valetudo', page: DEMO_VALETUDO_PAGE },
+		{ key: 'car', label: t('Auto'), page: DEMO_CAR_PAGE },
+		{ key: 'byd', label: 'BYD', page: DEMO_BYD_PAGE },
 		{ key: 'chart', label: t('Diagramm'), page: DEMO_CHART_PAGE },
 		{ key: 'schedule', label: t('Zeitplan'), page: DEMO_SCHEDULE_PAGE },
 		{ key: 'details', label: t('Details'), page: DEMO_DETAILS_PAGE },
@@ -609,7 +614,11 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 														? entry.robot?.kind === 'valetudo'
 															? 'Valetudo'
 															: t('%s Räume', (entry.robot?.rooms ?? []).length)
-														: t('%s Kacheln', (entry.tiles ?? []).length);
+														: entry.type === 'car'
+															? entry.car?.kind === 'byd'
+																? 'BYD'
+																: TYPE_INFO.car.label
+															: t('%s Kacheln', (entry.tiles ?? []).length);
 
 	if (
 		designing &&
@@ -669,6 +678,20 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 					]);
 					setSelected(pages.length);
 				}}
+			/>
+		);
+	}
+
+	if (designing && page?.type === 'car') {
+		return (
+			<CarEditor
+				page={page}
+				accent={props.accent}
+				hasPin={props.hasPin}
+				onPatch={patch}
+				onBack={() => setDesigning(false)}
+				onPick={onPick}
+				socket={props.socket}
 			/>
 		);
 	}

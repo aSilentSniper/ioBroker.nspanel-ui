@@ -117,6 +117,19 @@ import {
 	robotTap,
 	type RobotMemory,
 } from './robotpage';
+import {
+	buildCarClimate,
+	buildCarPage,
+	CAR_ASK_MS,
+	CAR_BUSY_MS,
+	CAR_SENT_MS,
+	carIds,
+	carSeen,
+	carTap,
+	isByd,
+	newCarMemory,
+	type CarMemory,
+} from './carpage';
 import { buildTrashPage, trashDoneWrites, trashIds, trashJsonId } from './trashpage';
 import { buildWeatherView, resolveWeather, weatherStateIds, type WeatherConfig } from './weather';
 import { pageStatus, pageTileInfo, type PageData, type PageStatus } from './pagestatus';
@@ -297,6 +310,8 @@ export class PanelRuntime {
 	private readonly listPages = new Map<string, number>();
 	/** chosen and running rooms of the robot pages */
 	private readonly robots = new Map<string, RobotMemory>();
+	/** climate settings and commands on their way of the car pages */
+	private readonly cars = new Map<string, CarMemory>();
 	private readonly charts = new Map<string, { at: number; points: ChartPoint[] }>();
 	private readonly chartsLoading = new Set<string>();
 	/** today by the hour, by energy page */
@@ -443,13 +458,15 @@ export class PanelRuntime {
 	}
 
 	/**
-	 * May this datapoint be missing? Not every robot can do everything.
+	 * May this datapoint be missing? Not every robot can do everything, not every car reports everything.
 	 *
 	 * @param id datapoint
 	 */
 	public isOptional(id: string): boolean {
 		return this.pages.some(
-			page => page.type === 'robot' && isValetudo(page.robot) && robotIds(page.robot).includes(id),
+			page =>
+				(page.type === 'robot' && isValetudo(page.robot) && robotIds(page.robot).includes(id)) ||
+				(page.type === 'car' && isByd(page.car) && carIds(page.car).includes(id)),
 		);
 	}
 
@@ -609,6 +626,10 @@ export class PanelRuntime {
 		void this.showNotice();
 		this.forgetRobots();
 		this.checkPages();
+		if (this.panel.shownDetail.startsWith('car:')) {
+			// the minutes of the climate run on
+			void this.panel.sendDetail();
+		}
 		// the minutes of the departures run on
 		void this.panel.sendOwnPage();
 	}
@@ -1119,6 +1140,12 @@ export class PanelRuntime {
 			const item = scheduleItems(id, page?.schedule, this.scheduleChanges)[Number(index)];
 			return item ? buildScheduleDetail(this.theme, item) : undefined;
 		}
+		if (kind === 'car') {
+			const page = this.pages.find(entry => entry.id === id);
+			return (
+				page && buildCarClimate(this.theme, page.car, carId => this.host.values.get(carId), this.carMemory(id))
+			);
+		}
 		if (kind === 'favorites') {
 			const page = this.pages.find(entry => entry.id === id);
 			const name = page?.music?.players?.[Number(index)]?.name || page?.name;
@@ -1146,6 +1173,13 @@ export class PanelRuntime {
 			if (favorite) {
 				await this.panel.closeDetail();
 				await this.startFavorite(favorite.writes);
+			}
+			return;
+		}
+		if (key.startsWith('car:')) {
+			const page = this.pages.find(entry => entry.id === key.slice(4));
+			if (page) {
+				await this.carAction(page, tap.action);
 			}
 			return;
 		}
@@ -1379,6 +1413,8 @@ export class PanelRuntime {
 			}
 		} else if (page.type === 'robot') {
 			await this.robotAction(page, action);
+		} else if (page.type === 'car') {
+			await this.carAction(page, action);
 		}
 	}
 
@@ -1454,6 +1490,46 @@ export class PanelRuntime {
 			this.robots.set(id, memory);
 		}
 		return memory;
+	}
+
+	private carMemory(id: string): CarMemory {
+		let memory = this.cars.get(id);
+		if (!memory) {
+			memory = newCarMemory();
+			this.cars.set(id, memory);
+		}
+		return memory;
+	}
+
+	/**
+	 * A tap on a car page or on its climate view.
+	 *
+	 * @param page the page
+	 * @param action what was tapped
+	 */
+	private async carAction(page: PageConfig, action: string): Promise<void> {
+		const memory = this.carMemory(page.id);
+		const before = memory.busy;
+		const { writes, climate, pin } = carTap(page.car, memory, action, id => this.host.values.get(id), Date.now());
+		if (climate) {
+			await this.panel.showDetail(`car:${page.id}`);
+			return;
+		}
+		if (pin) {
+			await this.panel.askPin(page.name, () => void this.carAction(page, 'unlock'));
+			return;
+		}
+		const draw = async (): Promise<void> => {
+			await this.panel.sendDetail();
+			await this.panel.sendOwnPage();
+		};
+		// later the button goes back by itself: without a second tap, or without an answer of the car
+		const waits = memory.ask ? [CAR_ASK_MS] : memory.busy !== before ? [CAR_SENT_MS, CAR_BUSY_MS] : [];
+		for (const wait of waits) {
+			this.adapter.setTimeout(() => void draw(), wait + 50);
+		}
+		await draw();
+		await this.write(writes);
 	}
 
 	private async robotAction(page: PageConfig, action: string): Promise<void> {
@@ -1728,6 +1804,9 @@ export class PanelRuntime {
 		if (page.type === 'robot') {
 			return robotIds(page.robot);
 		}
+		if (page.type === 'car') {
+			return carIds(page.car);
+		}
 		if (page.type === 'chart') {
 			return page.chart?.jsonId ? [page.chart.jsonId] : [];
 		}
@@ -1778,6 +1857,9 @@ export class PanelRuntime {
 				kind: 'drawn',
 				page: buildRobotPage(theme, page.name, page.robot, get, this.robotMemory(id)),
 			};
+		}
+		if (page.type === 'car') {
+			return { kind: 'drawn', page: buildCarPage(theme, page.name, page.car, get, this.carMemory(id)) };
 		}
 		if (page.type === 'chart') {
 			const range = this.ranges.get(id) ?? 0;
@@ -2064,6 +2146,9 @@ export class PanelRuntime {
 		this.watchShutter(id);
 		for (const page of this.pages.filter(entry => entry.type === 'robot' && robotIds(entry.robot).includes(id))) {
 			robotSeen(page.robot, this.robotMemory(page.id), stateId => this.host.values.get(stateId), id);
+		}
+		for (const page of this.pages.filter(entry => entry.type === 'car' && isByd(entry.car))) {
+			carSeen(page.car, this.carMemory(page.id), stateId => this.host.values.get(stateId), Date.now());
 		}
 		this.checkRules(id);
 		void this.panel.sendDetail();

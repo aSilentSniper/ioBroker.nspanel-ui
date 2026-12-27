@@ -330,13 +330,13 @@ function changedPart(
 }
 
 /**
- * area a message of a drawn page paints, undefined for lines: they never cover anything
+ * area a message of a drawn page paints; undefined for lines and pictures: they lie on a box of their part
  *
  * @param message
  */
 function paintedArea(message: string): Rect | undefined {
 	const [, kind, x, y, w, h] = message.split('~');
-	return kind === 'l' ? undefined : [Number(x), Number(y), Number(w), Number(h)];
+	return kind === 'l' || kind === 'p' ? undefined : [Number(x), Number(y), Number(w), Number(h)];
 }
 
 /**

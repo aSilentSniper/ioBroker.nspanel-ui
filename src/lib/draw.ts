@@ -246,6 +246,17 @@ export class Canvas {
 		return this.add(`dr~l~${x1}~${y1}~${x2}~${y2}~${color}`);
 	}
 
+	/**
+	 * A picture of the display software, only from HMI_CENTERED on. It has no background of its own: draw one first.
+	 *
+	 * @param x left
+	 * @param y top
+	 * @param id number of the picture
+	 */
+	public picture(x: number, y: number, id: number): this {
+		return this.add(`dr~p~${x}~${y}~${id}~0~0`);
+	}
+
 	public text(x: number, y: number, w: number, h: number, text: string, style: TextStyle = {}): this {
 		const font = style.font ?? FONT.text;
 		const color = style.color ?? this.theme.text;

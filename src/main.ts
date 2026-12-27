@@ -15,8 +15,11 @@ import {
 } from './lib/broker';
 import {
 	demoDepartures,
+	DEMO_CAR_FOLDER,
+	DEMO_CAR_PATHS,
 	DEMO_ROBOT_FOLDER,
 	DEMO_ROBOT_PATHS,
+	demoCarStep,
 	demoRobotStep,
 	DEMO_SHUTTERS,
 	demoShutterStep,
@@ -345,7 +348,8 @@ class NspanelUi extends utils.Adapter {
 		this.demoShutters = this.setInterval(() => {
 			void this.moveDemoShutters();
 			void this.playDemoMusic();
-			void this.driveDemoRobot();
+			void this.moveDemo(DEMO_ROBOT_FOLDER, DEMO_ROBOT_PATHS, demoRobotStep);
+			void this.moveDemo(DEMO_CAR_FOLDER, DEMO_CAR_PATHS, demoCarStep);
 		}, 1000);
 	}
 
@@ -364,15 +368,25 @@ class NspanelUi extends utils.Adapter {
 		}
 	}
 
-	/** The demo robot takes its commands, cleans and drives home. */
-	private async driveDemoRobot(): Promise<void> {
+	/**
+	 * The demo robot and the demo car take their commands and move on by one second.
+	 *
+	 * @param folder folder below "demo"
+	 * @param paths datapoints in the folder
+	 * @param step what changes within a second
+	 */
+	private async moveDemo(
+		folder: string,
+		paths: string[],
+		step: (now: Record<string, unknown>, seconds: number) => Record<string, ioBroker.StateValue>,
+	): Promise<void> {
 		const now: Record<string, unknown> = {};
-		for (const path of DEMO_ROBOT_PATHS) {
-			now[path] = (await this.getStateAsync(`demo.${DEMO_ROBOT_FOLDER}.${path}`))?.val;
+		for (const path of paths) {
+			now[path] = (await this.getStateAsync(`demo.${folder}.${path}`))?.val;
 		}
-		for (const [path, value] of Object.entries(demoRobotStep(now, Math.floor(Date.now() / 1000)))) {
+		for (const [path, value] of Object.entries(step(now, Math.floor(Date.now() / 1000)))) {
 			if (now[path] !== value) {
-				await this.setStateAsync(`demo.${DEMO_ROBOT_FOLDER}.${path}`, value, true);
+				await this.setStateAsync(`demo.${folder}.${path}`, value, true);
 			}
 		}
 	}

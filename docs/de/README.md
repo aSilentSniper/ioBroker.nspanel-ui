@@ -57,6 +57,7 @@ Tippen, halten, wischen und die PIN: **[Bedienung am Panel](Bedienung.md)**.
 | [![Rollos und Leinwand](../img/de/panel-shutters.png)](Rollos-und-Leinwand.md)<br>**[Rollos und Leinwand](Rollos-und-Leinwand.md)** | [![Thermostat-Seite](../img/de/panel-climate.png)](Thermostat-Seite.md)<br>**[Thermostat-Seite](Thermostat-Seite.md)** | [![Musik](../img/de/panel-music.png)](Musik.md)<br>**[Musik](Musik.md)** |
 | [![Netzwerk](../img/de/panel-network.png)](Netzwerk.md)<br>**[Netzwerk](Netzwerk.md)** | [![Saugroboter](../img/de/panel-robot.png)](Saugroboter.md)<br>**[Saugroboter](Saugroboter.md)** | [![Alarm-Seite](../img/de/panel-alarm.png)](Alarm-Seite.md)<br>**[Alarm-Seite](Alarm-Seite.md)** |
 | [![Diagramm](../img/de/panel-chart.png)](Diagramm.md)<br>**[Diagramm](Diagramm.md)** | [![Zeitplan](../img/de/panel-schedule.png)](Zeitplan.md)<br>**[Zeitplan](Zeitplan.md)** | [![Service-Seite](../img/de/panel-detail-service.png)](Service-Seite.md)<br>**[Service-Seite](Service-Seite.md)** |
+| [![Auto](../img/de/panel-byd.png)](Auto.md)<br>**[Auto](Auto.md)** | | |
 
 ## Technik
 

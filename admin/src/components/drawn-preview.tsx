@@ -5,6 +5,9 @@ import { rgb565ToHex, type DrawnPage, type Font } from '../../../src/lib/draw';
 import PanelHeader from './panel-header';
 import PanelText from './panel-text';
 
+/** all pictures a page can show have this size: the cars */
+const PICTURE_SIZE = { w: 112, h: 232 } as const;
+
 /**
  * One message of the panel as a picture.
  *
@@ -36,6 +39,19 @@ export function shape(message: string, key: number): React.JSX.Element | null {
 				x2={c}
 				y2={d}
 				stroke={rgb565ToHex(color)}
+			/>
+		);
+	}
+	if (kind === 'p') {
+		// the pictures of the display software, named after their numbers
+		return (
+			<image
+				key={key}
+				x={a}
+				y={b}
+				width={PICTURE_SIZE.w}
+				height={PICTURE_SIZE.h}
+				href={`cars/${c}.png`}
 			/>
 		);
 	}

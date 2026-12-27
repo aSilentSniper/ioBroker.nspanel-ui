@@ -18,6 +18,8 @@ import {
 	symbolPlace,
 	TILE_LABELS,
 	tileHasSettings,
+	CHARGE_RED,
+	chargeBar,
 	pageTileTexts,
 	tileRect,
 	tileTexts,
@@ -34,7 +36,7 @@ import PanelHeader from './panel-header';
 import PanelText from './panel-text';
 import { useChartPoints, useLive, useNow } from './live';
 import { pageTileInfo } from '../../../src/lib/pagestatus';
-import { ALARM_RED, ALIGN, FONT } from '../../../src/lib/draw';
+import { ALARM_RED, ALIGN, FONT, rgb565ToHex } from '../../../src/lib/draw';
 import type { PageConfig } from '../../../src/lib/pages';
 import { pageNeedsPin } from '../../../src/lib/pinpage';
 import { pageTypeLabel } from './page-types';
@@ -397,6 +399,7 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 								const view = shown.find(built => built.slot === i);
 								const texts = view && tileTexts(view);
 								const place = view && symbolPlace(view);
+								const bar = view?.page && chargeBar(view, view.page);
 								const alarm = view?.page?.attention === 'alarm';
 								const fill = alarm ? ALARM_RED : view?.active ? C.accent : C.tile;
 								const ink = view?.active ? 'var(--panel-on-accent)' : C.text;
@@ -451,12 +454,35 @@ export default function RoomPageEditor(props: Props): React.JSX.Element {
 																				text: C.text,
 																				soft: C.muted,
 																				mark: C.accent,
+																				alert: rgb565ToHex(CHARGE_RED),
 																			}[text.ink]
 															}
 														>
 															{text.text}
 														</PanelText>
 													))}
+												{bar && (
+													<>
+														<rect
+															x={bar.x}
+															y={bar.y}
+															width={bar.w}
+															height={bar.h}
+															rx={4}
+															fill={C.tileAlt}
+														/>
+														{bar.filled > 0 && (
+															<rect
+																x={bar.x}
+																y={bar.y}
+																width={bar.filled}
+																height={bar.h}
+																rx={4}
+																fill={bar.low ? rgb565ToHex(CHARGE_RED) : C.ok}
+															/>
+														)}
+													</>
+												)}
 												{!view.page &&
 													[texts.label, texts.sub].map(
 														(text, n) =>

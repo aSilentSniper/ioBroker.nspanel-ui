@@ -51,5 +51,5 @@ alle auf einmal an.
 <!-- next -->
 ---
 
-← [Netzwerk](Netzwerk.md) · [Übersicht](README.md) · [Alarm-Seite](Alarm-Seite.md) →
+← [Netzwerk](Netzwerk.md) · [Übersicht](README.md) · [Auto](Auto.md) →
 <!-- /next -->

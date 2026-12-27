@@ -40,6 +40,7 @@ Seiten zeigen alles, was kein Raum ist: Müll, Energie, Musik und so weiter.
 | [Diagramm](Diagramm.md) | Verlauf eines Datenpunkts |
 | [Zeitplan](Zeitplan.md) | Schaltzeiten |
 | [Saugroboter](Saugroboter.md) | Räume, Status, Pflege |
+| [Auto](Auto.md) | Ladestand, Reichweite, BYD mit Knöpfen |
 
 Die Bilder in dieser Anleitung zeigen Beispiele mit vielen Werten. Was bei dir keinen Datenpunkt hat, fehlt am Panel, deshalb
 kann deine Seite anders aussehen.

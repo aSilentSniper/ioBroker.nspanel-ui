@@ -26,7 +26,7 @@ own display software and Tasmota driver.
 - **Floor plan** with tiles per room and several floors, values like temperature right on the plan
 - **Pages:** room tiles (light, socket, shutter, heating, fan, selection, timer, lock and more), shutters, thermostat,
   energy with solar, storage and wallbox, waste collection, public transport departures, music (Alexa, Spotify), guest Wi-Fi with QR code,
-  robot vacuum (with extra support for Valetudo), alarm, charts, schedules and a service page
+  robot vacuum (with extra support for Valetudo), car (with extra support for BYD), alarm, charts, schedules and a service page
 - **Notices** from any datapoint, with rules
 - **Screensaver** with clock and weather, night mode, accent color of your choice
 - **Seasons:** boot animation and screensaver decorated for Christmas and New Year, fireworks at midnight (can be
@@ -108,6 +108,8 @@ endorsed by Sonoff or ITEAD. Tasmota is an independent open source project.
 	### **WORK IN PROGRESS**
 -->
 ### **WORK IN PROGRESS**
+* (Christian Lerch) New page "Car": charge, range, charging and up to four values of any car with own datapoints; a BYD with the adapter "byd" is shown from above with doors, tyre pressure and buttons for lock, climate, seats, battery, windows and find
+* (Christian Lerch) A tile that opens a car page shows charge, bar, range and lock
 * (Christian Lerch) PIN keypad: the key under the finger lights up
 * (Christian Lerch) The datapoints notify and buzzer are confirmed (ack) once the adapter has taken the command
 * (Christian Lerch) Display software 0.10.0: symbols stand in the middle, PIN keys have round corners, an active relay is green in English too

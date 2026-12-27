@@ -57,6 +57,7 @@ Tap, hold, swipe and the PIN: **[Using the panel](Using-the-panel.md)**.
 | [![Shutters and screen](../img/en/panel-shutters.png)](Shutters-and-screen.md)<br>**[Shutters and screen](Shutters-and-screen.md)** | [![Thermostat page](../img/en/panel-climate.png)](Thermostat-page.md)<br>**[Thermostat page](Thermostat-page.md)** | [![Music](../img/en/panel-music.png)](Music.md)<br>**[Music](Music.md)** |
 | [![Network](../img/en/panel-network.png)](Network.md)<br>**[Network](Network.md)** | [![Robot vacuum](../img/en/panel-robot.png)](Robot-vacuum.md)<br>**[Robot vacuum](Robot-vacuum.md)** | [![Alarm page](../img/en/panel-alarm.png)](Alarm-page.md)<br>**[Alarm page](Alarm-page.md)** |
 | [![Chart](../img/en/panel-chart.png)](Chart.md)<br>**[Chart](Chart.md)** | [![Schedule](../img/en/panel-schedule.png)](Schedule.md)<br>**[Schedule](Schedule.md)** | [![Service page](../img/en/panel-detail-service.png)](Service-page.md)<br>**[Service page](Service-page.md)** |
+| [![Car](../img/en/panel-byd.png)](Car.md)<br>**[Car](Car.md)** | | |
 
 ## Technology
 

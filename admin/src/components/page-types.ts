@@ -157,6 +157,17 @@ export const TYPE_INFO: Record<PageType, { label: string; sub: string; kind: str
 			return t('Saugroboterseite');
 		},
 	},
+	car: {
+		get label(): string {
+			return t('Auto');
+		},
+		get sub(): string {
+			return t('Akku, Reichweite, Laden, auch BYD');
+		},
+		get kind(): string {
+			return t('Autoseite');
+		},
+	},
 	schedule: {
 		get label(): string {
 			return t('Zeitplan');

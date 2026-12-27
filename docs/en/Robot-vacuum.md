@@ -51,5 +51,5 @@ once.
 <!-- next -->
 ---
 
-← [Network](Network.md) · [Overview](README.md) · [Alarm page](Alarm-page.md) →
+← [Network](Network.md) · [Overview](README.md) · [Car](Car.md) →
 <!-- /next -->

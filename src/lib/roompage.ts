@@ -12,7 +12,7 @@ import {
 	type TileType,
 } from './floorplan';
 import { ALIGN, fit, FONT, fontFor, headerTitle, textWidth, wrapWidth, type Font, type Theme } from './draw';
-import { BACK_TAP_WIDTH, clean } from './protocol';
+import { BACK_TAP_WIDTH, clean, hexToRgb565 } from './protocol';
 import { symbolGlyph } from './symbols';
 import { decimal, t } from './i18n';
 
@@ -154,6 +154,15 @@ export interface PageTileInfo {
 	status: string;
 	/** the page wants attention: filled in the accent color, an alarm is red */
 	attention: 'none' | 'accent' | 'alarm';
+	/** a car: the tile shows its charge as number and bar */
+	charge?: {
+		/** percent, undefined without data */
+		level?: number;
+		low: boolean;
+		/** the status is a warning, e.g. an open door */
+		alert: boolean;
+		lock?: 'lock' | 'lock-open';
+	};
 	/** arrow, or a lock if the page asks for the PIN; nothing if the page is gone */
 	mark?: 'chevron-right' | 'lock';
 }
@@ -364,7 +373,7 @@ function power(watts: number): string {
  * @param unit unit after the number
  * @param decimals decimals, automatic if undefined
  */
-function formatValue(value: Value, unit: string | undefined, decimals: number | undefined): string {
+export function formatValue(value: Value, unit: string | undefined, decimals: number | undefined): string {
 	if (typeof value === 'boolean') {
 		return value ? t('AN') : t('AUS');
 	}
@@ -908,7 +917,7 @@ export function tileTexts(tile: PageTile): { label: TileText; value: TileText; s
 /** a text or symbol of a page tile; its color: text, softer text or the mark at the top right */
 export interface PageTileText extends Omit<TileText, 'native'> {
 	align: number;
-	ink: 'text' | 'soft' | 'mark';
+	ink: 'text' | 'soft' | 'mark' | 'alert';
 }
 
 const STATUS_FONTS = [FONT.text, FONT.small] as const;
@@ -943,6 +952,33 @@ function statusLines(text: string): { font: Font; lines: string[] } {
 		font: FONT.small,
 		lines: [first, rest].filter(line => line !== '').map(line => fit(line, TEXT_WIDTH, FONT.small)),
 	};
+}
+
+/** room of the name on the tile of a car, beside its lock */
+const CHARGE_NAME_WIDTH = 92;
+/** red of a low charge and of an open door */
+export const CHARGE_RED = hexToRgb565('#E53528');
+const CHARGE_BAR = { x: 12, y: 77, w: 118, h: 8 } as const;
+
+/**
+ * The bar on the tile of a car, for the panel and the preview in the admin.
+ *
+ * @param tile what the tile shows
+ * @param page what it shows of its page
+ * @returns place and length of the filled part, 0 without data
+ */
+export function chargeBar(
+	tile: PageTile,
+	page: PageTileInfo,
+): { x: number; y: number; w: number; h: number; filled: number; low: boolean } | undefined {
+	if (!page.charge) {
+		return undefined;
+	}
+	const [x, y] = tileRect(tile.slot);
+	const { w, h } = CHARGE_BAR;
+	const { level, low } = page.charge;
+	const filled = level === undefined ? 0 : Math.max(h, Math.round((w * level) / 100));
+	return { x: x + CHARGE_BAR.x, y: y + CHARGE_BAR.y, w, h, filled, low };
 }
 
 /**
@@ -980,6 +1016,18 @@ export function pageTileTexts(tile: PageTile, page: PageTileInfo): PageTileText[
 		align: ALIGN.left,
 		ink,
 	});
+	if (page.charge) {
+		const { level, alert, lock } = page.charge;
+		const room = lock ? CHARGE_NAME_WIDTH : TEXT_WIDTH;
+		const font = fontFor(tile.label, room, STATUS_FONTS);
+		const status = fontFor(page.status, TEXT_WIDTH, STATUS_FONTS);
+		return [
+			{ ...text(9, font, fit(tile.label, room, font), 'soft'), w: room },
+			...symbol(108, lock, lock === 'lock-open' ? 'alert' : 'soft').map(entry => ({ ...entry, y: y + 5 })),
+			{ ...text(29, FONT.num48, level === undefined ? '--' : `${level}%`, 'text'), h: 48 },
+			...(page.status ? [text(88, status, fit(page.status, TEXT_WIDTH, status), alert ? 'alert' : 'soft')] : []),
+		];
+	}
 	const nameFont = fontFor(tile.label, TEXT_WIDTH, TEXT_FONTS);
 	const status = statusLines(page.status);
 	return [
@@ -995,10 +1043,11 @@ function pageTileMessages(tile: PageTile, page: PageTileInfo, theme: Theme): str
 	const alarm = page.attention === 'alarm';
 	const bg = alarm ? theme.alarm : tile.active ? theme.accent : theme.tile;
 	const inks = alarm
-		? { text: theme.text, soft: theme.text, mark: theme.text }
+		? { text: theme.text, soft: theme.text, mark: theme.text, alert: theme.text }
 		: tile.active
-			? { text: theme.onAccent, soft: theme.onAccent, mark: theme.onAccent }
-			: { text: theme.text, soft: theme.muted, mark: theme.accent };
+			? { text: theme.onAccent, soft: theme.onAccent, mark: theme.onAccent, alert: theme.onAccent }
+			: { text: theme.text, soft: theme.muted, mark: theme.accent, alert: CHARGE_RED };
+	const bar = chargeBar(tile, page);
 	return [
 		`rm~t~${tile.slot % TILES_PER_PAGE}~${tile.active ? 1 : 0}~~~~text~0~S`,
 		// the panel itself only knows gray and the accent color
@@ -1007,6 +1056,8 @@ function pageTileMessages(tile: PageTile, page: PageTileInfo, theme: Theme): str
 			entry =>
 				`dr~t~${entry.x}~${entry.y}~${entry.w}~${entry.h}~${inks[entry.ink]}~${bg}~${entry.font}~${entry.align}~${clean(entry.text)}`,
 		),
+		...(bar ? [`dr~b~${bar.x}~${bar.y}~${bar.w}~${bar.h}~${theme.tileAlt}~4`] : []),
+		...(bar?.filled ? [`dr~b~${bar.x}~${bar.y}~${bar.filled}~${bar.h}~${bar.low ? CHARGE_RED : theme.ok}~4`] : []),
 	];
 }
 
