@@ -7,12 +7,20 @@ import {
 	CAR_VALUES,
 	carBase,
 	carModelName,
+	carSlots,
 	hasCarClimate,
 	isByd,
 	newCarMemory,
 } from '../../../src/lib/carpage';
 import { themeOf } from '../../../src/lib/draw';
-import type { CarColor, CarConfig, CarValueConfig, PageConfig } from '../../../src/lib/pages';
+import {
+	CAR_SLOTS,
+	type CarColor,
+	type CarConfig,
+	type CarSlot,
+	type CarValueConfig,
+	type PageConfig,
+} from '../../../src/lib/pages';
 import { HMI_CENTERED } from '../../../src/lib/protocol';
 import { useConfirm } from './confirm';
 import DrawnPreview from './drawn-preview';
@@ -218,6 +226,24 @@ function OwnFields({ config, patch, onPick }: FieldProps): React.JSX.Element {
 	);
 }
 
+/** what the places beside the car can show */
+function slotLabels(): Record<CarSlot, string> {
+	return {
+		lock: t('Knopf: Schloss'),
+		climate: t('Knopf: Klima an/aus'),
+		seat: t('Knopf: Sitz- und Lenkradheizung'),
+		battery: t('Knopf: Akku vorwärmen'),
+		windows: t('Knopf: Fenster schließen'),
+		find: t('Knopf: Auto suchen (blinkt und hupt)'),
+		flash: t('Knopf: nur blinken'),
+		refresh: t('Knopf: Werte neu laden'),
+		inside: t('Wert: Innentemperatur'),
+		outside: t('Wert: Außentemperatur'),
+		consumption: t('Wert: Verbrauch der letzten 50 km'),
+		none: t('leer'),
+	};
+}
+
 function BydFields(
 	props: FieldProps & { socket: Connection; live: ReturnType<typeof useLive>; hasPin: boolean },
 ): React.JSX.Element {
@@ -239,6 +265,8 @@ function BydFields(
 	}, [socket]);
 	const base = config.base ? carBase(config.base) : '';
 	const model = carModelName(config, live);
+	const slots = carSlots(config, live);
+	const labels = slotLabels();
 	const colors: Record<CarColor, string> = {
 		silver: t('Silber'),
 		white: t('Weiß'),
@@ -313,6 +341,39 @@ function BydFields(
 				</label>
 			</div>
 			<p className="ns-hint">{t('Das Bild braucht die Display-Software (TFT) ab %s.', HMI_CENTERED)}</p>
+			<h3>{t('Plätze neben dem Auto')}</h3>
+			<div className="ns-fields">
+				{slots.map((slot, i) => (
+					<label
+						key={i}
+						className="ns-field"
+					>
+						{t('Platz %s', i + 1)}
+						<select
+							value={slot}
+							onChange={e =>
+								patch({ slots: slots.map((old, j) => (j === i ? (e.target.value as CarSlot) : old)) })
+							}
+						>
+							{CAR_SLOTS.map(key => (
+								<option
+									key={key}
+									value={key}
+								>
+									{labels[key]}
+								</option>
+							))}
+						</select>
+					</label>
+				))}
+			</div>
+			{slots.includes('battery') && (
+				<p className="ns-hint">
+					{t(
+						'Akku vorwärmen kann nicht jedes Modell. Der Sealion 7 nimmt den Befehl nach heutigem Stand nicht an.',
+					)}
+				</p>
+			)}
 			<h3>{t('Aufschließen')}</h3>
 			<Switch
 				label={t('Nur mit PIN')}

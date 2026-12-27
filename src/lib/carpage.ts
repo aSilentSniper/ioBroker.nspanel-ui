@@ -17,7 +17,7 @@ import {
 	type Write,
 } from './draw';
 import { decimal, language, t } from './i18n';
-import type { CarColor, CarConfig, CarModel } from './pages';
+import { CAR_SLOTS, type CarColor, type CarConfig, type CarModel, type CarSlot } from './pages';
 import { hexToRgb565, HMI_CENTERED } from './protocol';
 import { formatValue, type PageTileInfo } from './roompage';
 import { symbolGlyph, type SymbolName } from './symbols';
@@ -47,7 +47,8 @@ const COLOR = {
 const FIRST_PICTURE = 44;
 export const CAR_COLORS: readonly CarColor[] = ['silver', 'white', 'black', 'blue'];
 
-type CarKey = 'lock' | 'climate' | 'seat' | 'battery' | 'windows' | 'find';
+type CarValueKey = 'inside' | 'outside' | 'consumption';
+type CarKey = Exclude<CarSlot, CarValueKey | 'none'>;
 
 /** what the page remembers between two taps */
 export interface CarMemory {
@@ -84,6 +85,8 @@ const B = {
 	hoursLeft: 'status.remainingHours',
 	minutesLeft: 'status.remainingMinutes',
 	inside: 'status.tempInCar',
+	outside: 'status.tempOutCar',
+	consumption: 'status.nearestEnergyConsumption',
 	trunk: 'status.trunkLid',
 	tireUnit: 'status.tirePressUnit',
 	// 1 on, 2 off. Not status.status and not remote.climate: the adapter takes 2 for on there
@@ -102,6 +105,8 @@ const REMOTE: Record<CarKey, string> = {
 	battery: 'remote.batteryHeat',
 	windows: 'remote.closeWindows',
 	find: 'remote.findCar',
+	flash: 'remote.flash',
+	refresh: 'remote.refresh',
 };
 
 /**
@@ -145,6 +150,28 @@ export function carModel(config: CarConfig | undefined, get: Getter): CarModel {
 		: /sealion\s*0?7/i.test(carModelName(config, get))
 			? 'sealion7'
 			: 'neutral';
+}
+
+/**
+ * What the six places beside the car show. The Sealion 7 has no battery heating the app could start, so by default
+ * it shows the inside temperature there.
+ *
+ * @param config settings of the page
+ * @param get current value of a datapoint
+ */
+export function carSlots(config: CarConfig | undefined, get: Getter): CarSlot[] {
+	const usual: CarSlot[] = [
+		'lock',
+		'climate',
+		'seat',
+		carModel(config, get) === 'sealion7' ? 'inside' : 'battery',
+		'windows',
+		'find',
+	];
+	return usual.map((slot, i) => {
+		const chosen = config?.slots?.[i];
+		return chosen && CAR_SLOTS.includes(chosen) ? chosen : slot;
+	});
 }
 
 /**
@@ -335,6 +362,9 @@ function remoteOn(config: CarConfig | undefined, get: Getter, key: CarKey): bool
 			// true: they are closed
 			return !WINDOWS.some(pane => numberOf(read(`status.${pane}`)) === 2);
 		case 'find':
+		case 'flash':
+		case 'refresh':
+			// the car does not answer these
 			return true;
 	}
 }
@@ -480,6 +510,8 @@ export function carTap(
 			return send(kind, !remoteOn(config, get, kind));
 		case 'windows':
 		case 'find':
+		case 'flash':
+		case 'refresh':
 			return send(kind, true);
 		case 'colder':
 		case 'warmer':
@@ -567,32 +599,56 @@ const TIRE_PLACES: [number, number][] = [
 ];
 
 interface CarButton {
-	key: CarKey;
 	label: string;
 	symbol: SymbolName;
 	color?: number;
 	ink?: number;
 }
 
-function bydButtons(theme: Theme, config: CarConfig | undefined, get: Getter, asked: boolean): CarButton[] {
+function bydButton(theme: Theme, config: CarConfig | undefined, get: Getter, key: CarKey, asked: boolean): CarButton {
 	const state = carState(config, get);
 	const locked = state.level === undefined ? undefined : state.locked;
-	const on = (key: CarKey): Pick<CarButton, 'color' | 'ink'> =>
-		remoteOn(config, get, key) ? { color: theme.accent, ink: theme.onAccent } : {};
-	return [
-		asked
-			? { key: 'lock', label: t('Nochmal'), symbol: 'lock', color: theme.warn, ink: COLOR.ink }
-			: locked === undefined
-				? { key: 'lock', label: t('Schloss'), symbol: 'lock' }
-				: locked
-					? { key: 'lock', label: t('Zu'), symbol: 'lock' }
-					: { key: 'lock', label: t('Offen'), symbol: 'lock-open', color: COLOR.red, ink: theme.text },
-		{ key: 'climate', label: t('Klima'), symbol: 'fan', ...on('climate') },
-		{ key: 'seat', label: t('Sitze'), symbol: 'fire', ...on('seat') },
-		{ key: 'battery', label: t('Akku'), symbol: 'battery-charging', ...on('battery') },
-		{ key: 'windows', label: t('Fenster'), symbol: 'window-closed' },
-		{ key: 'find', label: t('Suchen'), symbol: 'bell' },
-	];
+	const on = remoteOn(config, get, key) ? { color: theme.accent, ink: theme.onAccent } : {};
+	switch (key) {
+		case 'lock':
+			return asked
+				? { label: t('Nochmal'), symbol: 'lock', color: theme.warn, ink: COLOR.ink }
+				: locked === undefined
+					? { label: t('Schloss'), symbol: 'lock' }
+					: locked
+						? { label: t('Zu'), symbol: 'lock' }
+						: { label: t('Offen'), symbol: 'lock-open', color: COLOR.red, ink: theme.text };
+		case 'climate':
+			return { label: t('Klima'), symbol: 'fan', ...on };
+		case 'seat':
+			return { label: t('Sitze'), symbol: 'fire', ...on };
+		case 'battery':
+			return { label: t('Akku'), symbol: 'battery-charging', ...on };
+		case 'windows':
+			return { label: t('Fenster'), symbol: 'window-closed' };
+		case 'find':
+			return { label: t('Suchen'), symbol: 'bell' };
+		case 'flash':
+			return { label: t('Blinken'), symbol: 'alarm-light' };
+		case 'refresh':
+			return { label: t('Neu laden'), symbol: 'clock-outline' };
+	}
+}
+
+function bydValue(read: (path: string) => StateValue | undefined, key: CarValueKey): { label: string; text: string } {
+	const value = numberOf(read(B[key]));
+	const degrees = value === undefined ? '--' : `${Math.round(value)}°`;
+	switch (key) {
+		case 'inside':
+			return { label: t('Innen'), text: degrees };
+		case 'outside':
+			return { label: t('Außen'), text: degrees };
+		case 'consumption':
+			return {
+				label: 'kWh/100',
+				text: value === undefined || value <= 0 ? '--' : decimal(value.toFixed(1)),
+			};
+	}
 }
 
 function buildByd(
@@ -657,16 +713,37 @@ function buildByd(
 
 	const busy = busyKey(config, memory, get, now);
 	const asked = memory.ask !== undefined && now < memory.ask;
-	for (const [i, button] of bydButtons(theme, config, get, asked).entries()) {
+	for (const [i, slot] of carSlots(config, get).entries()) {
 		const x = 240 + (i % 3) * 76;
 		const y = 144 + Math.floor(i / 3) * 84;
+		if (slot === 'none') {
+			continue;
+		}
+		canvas.part();
+		if (slot === 'inside' || slot === 'outside' || slot === 'consumption') {
+			const { label, text } = bydValue(read, slot);
+			canvas.box(x, y, 68, 76);
+			centered(
+				canvas,
+				x + 34,
+				y + 28,
+				64,
+				off ? '--' : text,
+				FONT.num32,
+				off ? COLOR.gray : theme.text,
+				theme.tile,
+			);
+			centered(canvas, x + 34, y + 58, 64, label, FONT.small, off ? COLOR.gray : theme.muted, theme.tile);
+			continue;
+		}
+		const button = bydButton(theme, config, get, slot, asked);
 		const color = off ? theme.tile : (button.color ?? theme.tile);
 		const ink = off ? COLOR.gray : (button.ink ?? theme.text);
-		canvas.part().box(x, y, 68, 76, color);
+		canvas.box(x, y, 68, 76, color);
 		centered(canvas, x + 34, y + 28, 32, symbolGlyph(button.symbol) ?? '', FONT.mdi, ink, color);
-		centered(canvas, x + 34, y + 58, 64, busy === button.key ? t('sendet') : button.label, FONT.small, ink, color);
+		centered(canvas, x + 34, y + 58, 64, busy === slot ? t('sendet') : button.label, FONT.small, ink, color);
 		if (!off) {
-			canvas.hit(x, y, 68, 76, button.key);
+			canvas.hit(x, y, 68, 76, slot);
 		}
 	}
 	return canvas.build(title, off ? '' : (state.open ?? (state.charging ? t('Lädt') : t('Alles zu'))));

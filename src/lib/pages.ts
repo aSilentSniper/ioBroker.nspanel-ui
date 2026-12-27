@@ -298,6 +298,23 @@ export interface RobotConfig {
 export type CarColor = 'silver' | 'white' | 'black' | 'blue';
 export type CarModel = 'sealion7' | 'neutral';
 
+/** what a place beside the car of a BYD shows: a button, a value or nothing */
+export const CAR_SLOTS = [
+	'lock',
+	'climate',
+	'seat',
+	'battery',
+	'windows',
+	'find',
+	'flash',
+	'refresh',
+	'inside',
+	'outside',
+	'consumption',
+	'none',
+] as const;
+export type CarSlot = (typeof CAR_SLOTS)[number];
+
 /** a value below the car */
 export interface CarValueConfig {
 	name: string;
@@ -319,6 +336,8 @@ export interface CarConfig {
 	/** BYD: picture of the car, default by the model the adapter reports */
 	model?: 'auto' | CarModel;
 	color?: CarColor;
+	/** BYD: the six places beside the car, default by the model */
+	slots?: CarSlot[];
 	/** BYD: unlocking asks for the PIN instead of a second tap */
 	pin?: boolean;
 	/** own datapoints: only the charge is needed */
@@ -966,7 +985,11 @@ export function parsePages(json: string, dev = false): { pages: PageConfig[]; er
 				};
 			}
 			if (page.type === 'car') {
-				parsed.car = { ...page.car, values: Array.isArray(page.car?.values) ? page.car.values : undefined };
+				parsed.car = {
+					...page.car,
+					values: Array.isArray(page.car?.values) ? page.car.values : undefined,
+					slots: Array.isArray(page.car?.slots) ? page.car.slots : undefined,
+				};
 			}
 			if (page.type === 'chart') {
 				parsed.chart = { ...page.chart };

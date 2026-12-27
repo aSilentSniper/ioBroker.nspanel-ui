@@ -173,6 +173,8 @@ const DEMO_CAR_VALUES: Record<string, string | number | boolean> = {
 	'status.enduranceMileage': 312,
 	'status.totalMileage': 13060,
 	'status.tempInCar': 19,
+	'status.tempOutCar': 8,
+	'status.nearestEnergyConsumption': 18.4,
 	'status.chargeState': 0,
 	'status.fullHour': -1,
 	'status.fullMinute': -1,
@@ -196,6 +198,8 @@ const DEMO_CAR_VALUES: Record<string, string | number | boolean> = {
 	'remote.batteryHeat': false,
 	'remote.closeWindows': false,
 	'remote.findCar': false,
+	'remote.flash': false,
+	'remote.refresh': false,
 	'remote.climateTemperature': 21,
 	'remote.climateDuration': 10,
 };
@@ -224,6 +228,8 @@ export function demoCarStep(now: Record<string, unknown>, seconds: number): Reco
 		next['status.batteryHeatState'] = now['remote.batteryHeat'] === true ? 1 : 0;
 		next['remote.closeWindows'] = false;
 		next['remote.findCar'] = false;
+		next['remote.flash'] = false;
+		next['remote.refresh'] = false;
 	}
 	next['status.leftFrontDoor'] = seconds % 180 >= 165 ? 1 : 0;
 	if (seconds % 20 === 0) {

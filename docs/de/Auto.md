@@ -37,6 +37,7 @@ Als Art **BYD (Adapter „byd“)** wählen und das gefundene Auto anklicken. Fa
 
 - **Bild:** Der Sealion 7 hat ein eigenes, alle anderen Modelle zeigen einen neutralen BYD. Die Wagenfarbe ist wählbar. Das Bild braucht die Display-Software (TFT) ab 0.10.0.
 - **Reifendruck:** unter 2,3 bar wird er gelb.
+- **Sechs Plätze:** Jeder zeigt einen Knopf (Schloss, Klima, Sitze, Akku vorwärmen, Fenster schließen, Suchen, Blinken, neu laden), einen Wert (innen, außen, Verbrauch) oder nichts. Akku vorwärmen kann nicht jedes Modell, der Sealion 7 nach heutigem Stand nicht.
 - **Schloss:** Zuschließen geht sofort, Aufschließen erst beim zweiten Tipp innerhalb von 4 Sekunden oder mit der [PIN](Anzeige.md#pin).
 - **„sendet“:** Befehle laufen über die BYD-Cloud, das Auto antwortet nach einigen Sekunden. So lange nimmt die Seite keinen weiteren Befehl an.
 - **Klima:** schaltet ein und aus, der Adapter gibt 21 °C und 10 Minuten vor. Die Ansicht mit Temperatur und Dauer erscheint erst, wenn der Adapter dafür die Datenpunkte `climateTemperature` und `climateDuration` hat.

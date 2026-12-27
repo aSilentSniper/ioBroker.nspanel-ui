@@ -191,6 +191,20 @@ describe('car page with a BYD', () => {
 		]);
 	});
 
+	it('has six places for buttons and values', () => {
+		expect(texts(draw())).to.include.members(['19°', 'Innen']).and.not.include('Akku');
+		expect(texts(draw({ 'general.modelName': 'BYD DOLPHIN' }))).to.include('Akku');
+		const slots = ['outside', 'consumption', 'flash', 'refresh', 'none', 'battery'] as const;
+		const page = draw({}, { ...BYD, slots: [...slots] });
+		expect(texts(page)).to.include.members(['8°', 'Außen', '18,4', 'kWh/100', 'Blinken', 'Neu laden', 'Akku']);
+		expect(page.hits.map(hit => hit.action)).to.deep.equal(['flash', 'refresh', 'battery']);
+		expect(carTap(BYD, newCarMemory(), 'refresh', getter(demo()), NOW).writes).to.deep.equal([
+			{ id: `${BASE}.remote.refresh`, value: true },
+		]);
+		// a kind of a newer version falls back to the usual one
+		expect(texts(draw({}, { ...BYD, slots: ['new' as 'none'] }))).to.include('Zu');
+	});
+
 	it('asks for the PIN instead of the second tap', () => {
 		const get = getter(demo());
 		const memory = newCarMemory();
