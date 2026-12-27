@@ -13,11 +13,13 @@
 Freely configurable user interface for the [Sonoff NSPanel](https://help.sonoff.tech/docs/nspanel) (EU version), with its
 own display software and Tasmota driver.
 
-**Guide:** [English](docs/en/README.md) · [Deutsch](docs/de/README.md)
+**[Guide in the wiki](https://github.com/aSilentSniper/ioBroker.nspanel-ui/wiki/Overview)** · **[Anleitung im Wiki](https://github.com/aSilentSniper/ioBroker.nspanel-ui/wiki/%C3%9Cbersicht)**
 
-| Floor plan | Room page | Energy |
-| --- | --- | --- |
-| ![Floor plan](docs/img/en/panel-plan.png) | ![Room page](docs/img/en/panel-room.png) | ![Energy](docs/img/en/panel-energy-house.png) |
+| [Floor plan](https://github.com/aSilentSniper/ioBroker.nspanel-ui/wiki/Floor-plan) | [Room page](https://github.com/aSilentSniper/ioBroker.nspanel-ui/wiki/Tiles) | [Energy](https://github.com/aSilentSniper/ioBroker.nspanel-ui/wiki/Energy-and-wallbox) |
+| :---: | :---: | :---: |
+| [![Floor plan](docs/img/en/panel-plan.png)](https://github.com/aSilentSniper/ioBroker.nspanel-ui/wiki/Floor-plan) | [![Room page](docs/img/en/panel-room.png)](https://github.com/aSilentSniper/ioBroker.nspanel-ui/wiki/Tiles) | [![Energy](docs/img/en/panel-energy-house.png)](https://github.com/aSilentSniper/ioBroker.nspanel-ui/wiki/Energy-and-wallbox) |
+| **[Screensaver](https://github.com/aSilentSniper/ioBroker.nspanel-ui/wiki/Display)** | **[Music](https://github.com/aSilentSniper/ioBroker.nspanel-ui/wiki/Music)** | **[Robot vacuum](https://github.com/aSilentSniper/ioBroker.nspanel-ui/wiki/Robot-vacuum)** |
+| [![Screensaver](docs/img/en/panel-detail-saver.png)](https://github.com/aSilentSniper/ioBroker.nspanel-ui/wiki/Display) | [![Music](docs/img/en/panel-music.png)](https://github.com/aSilentSniper/ioBroker.nspanel-ui/wiki/Music) | [![Robot vacuum](docs/img/en/panel-robot.png)](https://github.com/aSilentSniper/ioBroker.nspanel-ui/wiki/Robot-vacuum) |
 
 ### Features
 
@@ -40,18 +42,27 @@ own display software and Tasmota driver.
 ## Setup
 
 You need a Sonoff NSPanel (**EU version**), ioBroker with an MQTT broker, and a USB serial adapter for the first Tasmota
-flash. The [setup guide](docs/en/Setup.md) takes you through it in seven steps.
+flash. The [setup guide](https://github.com/aSilentSniper/ioBroker.nspanel-ui/wiki/Setup) takes you through it in seven steps.
 
 ## Migration
 
-Did the panel run nspanel-lovelace-ui or the original firmware before? Read the [migration guide](docs/en/Migration.md)
+Did the panel run nspanel-lovelace-ui or the original firmware before? Read the [migration guide](https://github.com/aSilentSniper/ioBroker.nspanel-ui/wiki/Migration)
 first.
 
 ## Documentation
 
-- [Guide in English](docs/en/README.md): floor plan, tiles, all page types, notices, scripts, updates
-- [Anleitung auf Deutsch](docs/de/README.md)
-- [Troubleshooting](docs/en/Troubleshooting.md)
+The guide is in the [wiki](https://github.com/aSilentSniper/ioBroker.nspanel-ui/wiki), in English and German, with one page per topic.
+
+| | English | Deutsch |
+| --- | --- | --- |
+| Everything at a glance | [Overview](https://github.com/aSilentSniper/ioBroker.nspanel-ui/wiki/Overview) | [Übersicht](https://github.com/aSilentSniper/ioBroker.nspanel-ui/wiki/%C3%9Cbersicht) |
+| Install the panel | [Setup](https://github.com/aSilentSniper/ioBroker.nspanel-ui/wiki/Setup) | [Einrichtung](https://github.com/aSilentSniper/ioBroker.nspanel-ui/wiki/Einrichtung) |
+| Switch from other software | [Migration](https://github.com/aSilentSniper/ioBroker.nspanel-ui/wiki/Migration) | [Umstieg](https://github.com/aSilentSniper/ioBroker.nspanel-ui/wiki/Umstieg) |
+| Use the panel | [Using the panel](https://github.com/aSilentSniper/ioBroker.nspanel-ui/wiki/Using-the-panel) | [Bedienung am Panel](https://github.com/aSilentSniper/ioBroker.nspanel-ui/wiki/Bedienung-am-Panel) |
+| Design the pages | [Pages](https://github.com/aSilentSniper/ioBroker.nspanel-ui/wiki/Pages) | [Seiten](https://github.com/aSilentSniper/ioBroker.nspanel-ui/wiki/Seiten) |
+| Something does not work | [Troubleshooting](https://github.com/aSilentSniper/ioBroker.nspanel-ui/wiki/Troubleshooting) | [Fehlersuche](https://github.com/aSilentSniper/ioBroker.nspanel-ui/wiki/Fehlersuche) |
+
+The wiki is made from [docs/](docs), please suggest changes there.
 
 ## Project structure
 

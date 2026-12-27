@@ -251,7 +251,14 @@ for (const [path, page] of pages) {
 }
 
 // the README links into the documentation as well
-convert('README.md', readFileSync(join(ROOT, 'README.md'), 'utf8').replace(/\r\n/g, '\n'));
+const readme = readFileSync(join(ROOT, 'README.md'), 'utf8').replace(/\r\n/g, '\n');
+convert('README.md', readme);
+const wikiNames = new Set([...pages.values()].map(page => page.name));
+for (const [, name] of readme.matchAll(/\/ioBroker\.nspanel-ui\/wiki\/([^)#\s]+)/g)) {
+	if (!wikiNames.has(decodeURIComponent(name))) {
+		errors.push(`README.md: no wiki page ${decodeURIComponent(name)}`);
+	}
+}
 
 for (const lang of LANGUAGES) {
 	const folder = join(ROOT, 'docs/img', lang);
