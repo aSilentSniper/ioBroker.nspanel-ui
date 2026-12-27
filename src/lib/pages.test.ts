@@ -79,6 +79,10 @@ describe('pages', () => {
 		const { pages } = parsePages('[{"id":"a","name":"1","type":"tiles"},{"id":"a","name":"2","type":"tiles"}]');
 		expect(pages.map(page => page.id)).to.deep.equal(['a', 'a_']);
 		expect(parsePages('[{"name":"x","type":"foo"}]').error).to.match(/page 1/);
+		// a page of a newer version does not take the others with it
+		const mixed = parsePages('[{"id":"a","name":"A","type":"alarm"},{"id":"n","name":"N","type":"new"}]');
+		expect(mixed.pages.map(page => page.id)).to.deep.equal(['a']);
+		expect(mixed.error).to.match(/page 2/);
 		expect(parsePages('{').error).to.be.a('string');
 	});
 

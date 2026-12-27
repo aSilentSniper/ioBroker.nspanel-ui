@@ -902,7 +902,7 @@ export function withSecret(json: string | undefined, id: string, password: strin
  *
  * @param json JSON array of pages; empty text gives the default pages
  * @param dev running in the dev-server: the default pages include the demo page
- * @returns pages, or an error text if the JSON is not usable
+ * @returns pages; with an error text if the JSON or one of the pages is not usable, that page is left out
  */
 export function parsePages(json: string, dev = false): { pages: PageConfig[]; error?: string } {
 	if (!json.trim()) {
@@ -914,10 +914,13 @@ export function parsePages(json: string, dev = false): { pages: PageConfig[]; er
 			throw new Error('expected a list of pages');
 		}
 		const ids = new Set<string>();
-		const pages = data.map((entry: unknown, index): PageConfig => {
-			const page = entry as Partial<PageConfig>;
+		let error: string | undefined;
+		const pages = data.flatMap((entry: unknown, index): PageConfig[] => {
+			const page = (entry ?? {}) as Partial<PageConfig>;
 			if (typeof page.name !== 'string' || !PAGE_TYPES.includes(page.type as PageType)) {
-				throw new Error(`page ${index + 1}: name and a known type are required`);
+				// e.g. a page of a newer version: the others stay
+				error ??= `page ${index + 1}: name and a known type are required`;
+				return [];
 			}
 			let id = typeof page.id === 'string' && page.id !== '' ? page.id : `seite${index + 1}`;
 			while (ids.has(id)) {
@@ -995,9 +998,12 @@ export function parsePages(json: string, dev = false): { pages: PageConfig[]; er
 			if (page.type === 'wallbox') {
 				parsed.wallbox = { ...page.wallbox };
 			}
-			return parsed;
+			return [parsed];
 		});
-		return { pages };
+		if (error && pages.length === 0) {
+			throw new Error(error);
+		}
+		return error ? { pages, error } : { pages };
 	} catch (error) {
 		return { pages: dev ? DEV_PAGES : DEFAULT_PAGES, error: (error as Error).message };
 	}

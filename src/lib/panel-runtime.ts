@@ -357,9 +357,7 @@ export class PanelRuntime {
 		this.rooms = !host.dev && !(settings.rooms ?? '').trim() ? PLAIN_ROOMS : parsed.rooms;
 		const parsedPages = parsePages(settings.pages ?? '', host.dev);
 		if (parsedPages.error) {
-			this.adapter.log.warn(
-				`${entry.name}: page settings invalid, using the default pages: ${parsedPages.error}`,
-			);
+			this.adapter.log.warn(`${entry.name}: page settings are not completely usable: ${parsedPages.error}`);
 		}
 		this.pages = parsedPages.pages.map(page =>
 			page.tiles ? { ...page, tiles: linkScreenTiles(page.tiles, parsedPages.pages) } : page,
