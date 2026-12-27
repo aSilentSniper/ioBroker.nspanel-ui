@@ -229,6 +229,15 @@ describe('car page with a BYD', () => {
 		});
 	});
 
+	it('shows the climate only while the car says it runs', () => {
+		const button = (state: number): string =>
+			draw({ 'status.airRunState': state, 'remote.climate': true })
+				.groups.flat()
+				.find(message => message.startsWith('dr~b~316~144~'))!;
+		expect(button(1)).to.include(`~${THEME.accent}~`);
+		expect(button(2)).to.include(`~${THEME.tile}~`);
+	});
+
 	it('starts, changes and ends the climate', () => {
 		const values = demo();
 		const get = getter(values);
@@ -253,7 +262,7 @@ describe('car page with a BYD', () => {
 		]);
 		carSeen(BYD, memory, get, NOW + 10_000);
 		expect(view(NOW + 10_000).chip).to.equal('sendet …');
-		values.set(`${BASE}.status.status`, 2);
+		values.set(`${BASE}.status.airRunState`, 1);
 		const later = NOW + 5 * 60_000;
 		expect(view(later).chip).to.equal('noch 15 min');
 		expect(texts(view(later))).to.include.members(['Ausschalten', '15° · noch 15 min']);
@@ -392,6 +401,6 @@ describe('car on tiles and in the settings', () => {
 			expect(now['status.elecPercent']).to.be.within(59, 80);
 		}
 		expect(seen).to.deep.equal(new Set([0, 1]));
-		expect(now).to.include({ 'status.status': 2, 'status.leftFrontDoorLock': 1, 'remote.findCar': false });
+		expect(now).to.include({ 'status.airRunState': 1, 'status.leftFrontDoorLock': 1, 'remote.findCar': false });
 	});
 });

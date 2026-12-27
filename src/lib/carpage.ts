@@ -86,7 +86,8 @@ const B = {
 	inside: 'status.tempInCar',
 	trunk: 'status.trunkLid',
 	tireUnit: 'status.tirePressUnit',
-	climate: 'status.status',
+	// 1 on, 2 off. Not status.status and not remote.climate: the adapter takes 2 for on there
+	climate: 'status.airRunState',
 	seat: 'status.mainSeatHeatState',
 	battery: 'status.batteryHeatState',
 	// not in the adapter yet: with them the page has its own view for the climate
@@ -322,7 +323,7 @@ function remoteOn(config: CarConfig | undefined, get: Getter, key: CarKey): bool
 	const read = reader(config, get);
 	switch (key) {
 		case 'climate':
-			return numberOf(read(B.climate)) === 2;
+			return numberOf(read(B.climate)) === 1;
 		case 'seat':
 			// 1 is off
 			return (numberOf(read(B.seat)) ?? 0) >= 2;

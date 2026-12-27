@@ -176,7 +176,7 @@ const DEMO_CAR_VALUES: Record<string, string | number | boolean> = {
 	'status.chargeState': 0,
 	'status.fullHour': -1,
 	'status.fullMinute': -1,
-	'status.status': 0,
+	'status.airRunState': 2,
 	'status.mainSeatHeatState': 1,
 	'status.batteryHeatState': 0,
 	'status.tirePressUnit': 1,
@@ -219,7 +219,7 @@ export function demoCarStep(now: Record<string, unknown>, seconds: number): Reco
 		for (const place of ['leftFront', 'rightFront', 'leftRear', 'rightRear']) {
 			next[`status.${place}DoorLock`] = now['remote.lock'] === false ? 1 : 2;
 		}
-		next['status.status'] = now['remote.climate'] === true ? 2 : 0;
+		next['status.airRunState'] = now['remote.climate'] === true ? 1 : 2;
 		next['status.mainSeatHeatState'] = now['remote.seatHeat'] === true ? 3 : 1;
 		next['status.batteryHeatState'] = now['remote.batteryHeat'] === true ? 1 : 0;
 		next['remote.closeWindows'] = false;
