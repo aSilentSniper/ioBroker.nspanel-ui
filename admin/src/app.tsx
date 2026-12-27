@@ -64,7 +64,8 @@ class App extends GenericApp {
 
 	render(): React.JSX.Element {
 		if (!this.state.loaded) {
-			return super.render();
+			// own loading screen in place of the ioBroker logo
+			return <div className={`ns ns-loading${this.state.themeType === 'dark' ? ' dark' : ''}`}>NSPanel UI</div>;
 		}
 		// texts of the admin and its previews follow the language of ioBroker
 		setLanguage(I18n.getLanguage());

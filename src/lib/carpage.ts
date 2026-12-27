@@ -651,6 +651,28 @@ function bydValue(read: (path: string) => StateValue | undefined, key: CarValueK
 	}
 }
 
+type Rect = [number, number, number, number];
+
+/**
+ * Place beside the car of a BYD: left, top, width, height.
+ *
+ * @param index number of the place, from 0
+ */
+export function carSlotRect(index: number): Rect {
+	return [240 + (index % 3) * 76, 144 + Math.floor(index / 3) * 84, 68, 76];
+}
+
+/**
+ * Tile of a value below the car: left, top, width, height. Fewer values share the room.
+ *
+ * @param index number of the value, from 0
+ * @param count how many values there are
+ */
+export function carValueRect(index: number, count: number): Rect {
+	const width = Math.floor((AREA.width - 8 * (count - 1)) / Math.max(1, count));
+	return [AREA.left + index * (width + 8), 222, width, 82];
+}
+
 function buildByd(
 	theme: Theme,
 	title: string,
@@ -714,8 +736,7 @@ function buildByd(
 	const busy = busyKey(config, memory, get, now);
 	const asked = memory.ask !== undefined && now < memory.ask;
 	for (const [i, slot] of carSlots(config, get).entries()) {
-		const x = 240 + (i % 3) * 76;
-		const y = 144 + Math.floor(i / 3) * 84;
+		const [x, y] = carSlotRect(i);
 		if (slot === 'none') {
 			continue;
 		}
@@ -829,10 +850,8 @@ function buildOwn(theme: Theme, title: string, config: CarConfig | undefined, ge
 	sideCar(canvas, 236, 92, 204, state.level ?? 0, state.charging ? theme.accent : levelColor(theme, state.level));
 
 	const values = (config?.values ?? []).slice(0, CAR_VALUES);
-	// fewer values share the room
-	const width = Math.floor((AREA.width - 8 * (values.length - 1)) / Math.max(1, values.length));
 	for (const [i, entry] of values.entries()) {
-		const x = AREA.left + i * (width + 8);
+		const [x, , width] = carValueRect(i, values.length);
 		const value = entry.id ? (get(entry.id) ?? undefined) : undefined;
 		const on = value === undefined ? undefined : flag(value);
 		const text =
