@@ -23,6 +23,18 @@
 			type="text/css"
 			href="style.css"
 		/>
+		<!--
+			Tells the admin to hide its loader at once, the page has its own. Repeated, because the admin only listens
+			once it knows the settings of this tab, and that can be later.
+		-->
+		<script>
+			if (window.parent !== window) {
+				const tell = () => window.parent.postMessage('iobLoaded', window.location.origin);
+				const timer = setInterval(tell, 200);
+				tell();
+				window.addEventListener('load', () => setTimeout(() => clearInterval(timer), 10000));
+			}
+		</script>
 	</head>
 
 	<body class="ns-in-tab">
