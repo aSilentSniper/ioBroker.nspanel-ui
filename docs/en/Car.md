@@ -55,7 +55,8 @@ You find the adapter at [TA2k/ioBroker.byd](https://github.com/TA2k/ioBroker.byd
 
 ## Car as a tile
 
-A [tile](Tiles.md) of the kind “Page” that opens a car page shows charge, bar, range and lock.
+A [tile](Tiles.md) of the kind “Page” that opens a car page shows charge, bar and range.
+If the car is not locked, a red open lock appears.
 While charging it is in the accent color.
 
 ![Two car tiles](../img/en/panel-car-tiles.png)

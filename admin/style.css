@@ -1916,3 +1916,13 @@ html body {
 	font-size: var(--text-xl);
 	font-weight: 800;
 }
+/* the admin shows its own loader first: the name only comes when it takes long */
+.ns.ns-loading span {
+	opacity: 0;
+	animation: ns-appear 0.4s 1.5s forwards;
+}
+@keyframes ns-appear {
+	to {
+		opacity: 1;
+	}
+}

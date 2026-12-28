@@ -55,7 +55,8 @@ Den Adapter gibt es unter [TA2k/ioBroker.byd](https://github.com/TA2k/ioBroker.b
 
 ## Auto als Kachel
 
-Eine [Kachel](Kacheln.md) der Art „Seite“, die eine Auto-Seite öffnet, zeigt Ladestand, Balken, Reichweite und Schloss.
+Eine [Kachel](Kacheln.md) der Art „Seite“, die eine Auto-Seite öffnet, zeigt Ladestand, Balken und Reichweite.
+Ist das Auto nicht verriegelt, erscheint ein rotes, offenes Schloss.
 Beim Laden ist sie in der Akzentfarbe.
 
 ![Zwei Auto-Kacheln](../img/de/panel-car-tiles.png)

@@ -157,7 +157,7 @@ export function pageTileInfo(
 	}
 	if (page.type === 'car') {
 		const tile = carTile(page.car, get);
-		return { name: page.name, symbol: pageSymbol(page), ...tile };
+		return { name: page.name, symbol: pageSymbol(page), ...tile, mark: pageNeedsPin(page) ? 'lock' : undefined };
 	}
 	const { status, attention } = statusOf(page, get, now, data);
 	return {

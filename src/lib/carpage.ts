@@ -339,7 +339,7 @@ export function carTile(
 			level: state.level,
 			low: known && state.level! <= LOW_LEVEL,
 			alert: known && !!state.open,
-			lock: !known || state.locked === undefined ? undefined : state.locked ? 'lock' : 'lock-open',
+			unlocked: known && state.locked === false,
 		},
 	};
 }
@@ -552,7 +552,7 @@ function centered(
 	color: number,
 	bg: number,
 ): void {
-	const h = font === FONT.mdi ? 32 : font === FONT.small ? 18 : 24;
+	const h = font === FONT.num48 ? 48 : font === FONT.mdi ? 32 : font === FONT.small ? 18 : 24;
 	canvas.text(Math.round(x - w / 2), y - h / 2, w, h, text, { font, color, bg, align: ALIGN.center });
 }
 
@@ -743,14 +743,15 @@ function buildByd(
 		canvas.part();
 		if (slot === 'inside' || slot === 'outside' || slot === 'consumption') {
 			const { label, text } = bydValue(read, slot);
+			const shown = off ? '--' : text;
 			canvas.box(x, y, 68, 76);
 			centered(
 				canvas,
 				x + 34,
-				y + 28,
+				y + 26,
 				64,
-				off ? '--' : text,
-				FONT.num32,
+				shown,
+				fontFor(shown, 64, [FONT.num48, FONT.num32, FONT.num24]),
 				off ? COLOR.gray : theme.text,
 				theme.tile,
 			);

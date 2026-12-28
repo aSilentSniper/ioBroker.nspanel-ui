@@ -23,6 +23,7 @@ import { drawnTapAt, themeOf, type DrawnPage, type Getter, type StateValue } fro
 import { DEMO_BYD_PAGE, DEMO_CAR_PAGE, parsePages, serializePages } from './pages';
 import { pageSymbol, pageTileInfo } from './pagestatus';
 import { buildTilesPage, CHARGE_RED, roomContentMessages } from './roompage';
+import { symbolGlyph } from './symbols';
 
 const THEME = { ...themeOf(), centered: true };
 const BASE = 'nspanel-ui.0.demo.byd';
@@ -378,6 +379,12 @@ describe('car on tiles and in the settings', () => {
 			`dr~b~32~141~118~8~${THEME.tileAlt}~4`,
 			`dr~b~32~141~85~8~${THEME.ok}~4`,
 		]);
+		// a lock only when the car is open, or when the page asks for the PIN
+		const symbols = (entries: string[]): string[] =>
+			['lock', 'lock-open'].filter(name => entries.some(entry => entry.endsWith(`~${symbolGlyph(name)}`)));
+		expect(symbols(closed)).to.deep.equal([]);
+		expect(symbols(messages({ 'status.leftFrontDoorLock': 1 }))).to.deep.equal(['lock-open']);
+		expect(symbols(messages({}, { ...DEMO_BYD_PAGE, pin: true }))).to.deep.equal(['lock']);
 		expect(messages(CHARGING)[0]).to.equal('rm~t~0~1~~~~text~0~S');
 		expect(messages({ 'status.elecPercent': 1 }).pop()).to.equal(`dr~b~32~141~8~8~${CHARGE_RED}~4`);
 		expect(messages({ 'status.leftFrontDoor': 1 }).find(entry => entry.endsWith('Tür offen'))).to.include(
@@ -390,7 +397,7 @@ describe('car on tiles and in the settings', () => {
 			level: 50,
 			low: false,
 			alert: false,
-			lock: undefined,
+			unlocked: false,
 		});
 	});
 

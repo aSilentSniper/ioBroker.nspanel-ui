@@ -161,7 +161,8 @@ export interface PageTileInfo {
 		low: boolean;
 		/** the status is a warning, e.g. an open door */
 		alert: boolean;
-		lock?: 'lock' | 'lock-open';
+		/** the car is not locked */
+		unlocked: boolean;
 	};
 	/** arrow, or a lock if the page asks for the PIN; nothing if the page is gone */
 	mark?: 'chevron-right' | 'lock';
@@ -1017,13 +1018,17 @@ export function pageTileTexts(tile: PageTile, page: PageTileInfo): PageTileText[
 		ink,
 	});
 	if (page.charge) {
-		const { level, alert, lock } = page.charge;
-		const room = lock ? CHARGE_NAME_WIDTH : TEXT_WIDTH;
+		const { level, alert, unlocked } = page.charge;
+		// a closed lock means the same as on every other tile: the page asks for the PIN
+		const pin = page.mark === 'lock';
+		const room = unlocked || pin ? CHARGE_NAME_WIDTH : TEXT_WIDTH;
 		const font = fontFor(tile.label, room, STATUS_FONTS);
 		const status = fontFor(page.status, TEXT_WIDTH, STATUS_FONTS);
 		return [
 			{ ...text(9, font, fit(tile.label, room, font), 'soft'), w: room },
-			...symbol(108, lock, lock === 'lock-open' ? 'alert' : 'soft').map(entry => ({ ...entry, y: y + 5 })),
+			...symbol(108, unlocked ? 'lock-open' : pin ? 'lock' : undefined, unlocked ? 'alert' : 'mark').map(
+				entry => ({ ...entry, y: y + 5 }),
+			),
 			{ ...text(29, FONT.num48, level === undefined ? '--' : `${level}%`, 'text'), h: 48 },
 			...(page.status ? [text(88, status, fit(page.status, TEXT_WIDTH, status), alert ? 'alert' : 'soft')] : []),
 		];
