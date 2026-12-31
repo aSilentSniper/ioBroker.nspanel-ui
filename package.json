@@ -43,7 +43,7 @@
     "@iobroker/eslint-config": "^2.3.4",
     "@iobroker/testing": "^6.3.4",
     "@iobroker/types": "^7.2.5",
-    "@mui/icons-material": "^6.5.0",
+    "@mui/icons-material": "^9.6.0",
     "@mui/material": "^6.5.0",
     "@tsconfig/node22": "^22.0.7",
     "@types/node": "^22.20.7",
