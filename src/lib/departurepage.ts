@@ -4,7 +4,7 @@ import type { DeparturesConfig } from './pages';
 import { clean, DEFAULT_THEME, hexToRgb565 } from './protocol';
 import type { StateValue } from './roompage';
 import { FONT, headerTitle, textWidth } from './draw';
-import { t } from './i18n';
+import { language, t } from './i18n';
 
 export interface DepartureRow {
 	/** line as shown in the badge, e.g. "RE 5" */
@@ -84,6 +84,60 @@ export function departuresId(config: DeparturesConfig | undefined): string {
 	return config?.source === 'public-transport'
 		? `public-transport.${instance}.Stations.${station}.json`
 		: `dbtimetables.${instance}.DepartureTimetable${station}.JSON`;
+}
+
+export type DepartureSource = NonNullable<DeparturesConfig['source']>;
+
+/** letters of the name of the stop that fit in the header */
+export const LABEL_LENGTH = 9;
+
+/** a stop that is set up in one of the adapters */
+export interface DepartureStop {
+	instance: number;
+	station: string;
+	name: string;
+}
+
+/** objects the adapters create for every stop */
+export const DEPARTURE_STOPS: Record<DepartureSource, { pattern: string; type: 'folder' | 'channel'; id: RegExp }> = {
+	dbtimetables: {
+		pattern: 'dbtimetables.*.DepartureTimetable*',
+		type: 'channel',
+		id: /^dbtimetables\.(\d+)\.DepartureTimetable(\d+)$/,
+	},
+	'public-transport': {
+		pattern: 'public-transport.*.Stations.*',
+		type: 'folder',
+		// everything after Stations; the departures of a stop lie one level deeper
+		id: /^public-transport\.(\d+)\.Stations\.([^.]+)$/,
+	},
+};
+
+/**
+ * The stops of an adapter, sorted by name.
+ *
+ * @param source the adapter
+ * @param objects its objects
+ */
+export function departureStops(
+	source: DepartureSource,
+	objects: Record<string, { common?: { name?: unknown } } | null | undefined>,
+): DepartureStop[] {
+	return Object.entries(objects)
+		.flatMap(([id, object]) => {
+			const match = DEPARTURE_STOPS[source].id.exec(id);
+			if (!match) {
+				return [];
+			}
+			const given = object?.common?.name;
+			const names = (typeof given === 'object' && given ? given : {}) as Record<string, unknown>;
+			const name = text(typeof given === 'string' ? given : (names[language()] ?? names.en ?? names.de))
+				// dbtimetables: "Departure Timetable #0 - name of the stop"
+				.replace(/^Departure Timetable #\d+( - )?/, '')
+				.trim();
+			return [{ instance: Number(match[1]), station: match[2], name: name || match[2] }];
+		})
+		.sort((a, b) => a.name.localeCompare(b.name) || a.instance - b.instance);
 }
 
 function text(value: unknown): string {

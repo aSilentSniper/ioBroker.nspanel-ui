@@ -12,6 +12,11 @@ Die nächsten Verbindungen an deiner Haltestelle, mit Verspätung und Ausfällen
 
 ## Datenquelle
 
+Adapter wählen, dann die **Haltestelle** aus der Liste. Dort stehen alle, die im Adapter angelegt und eingeschaltet sind.
+Gibt es nur eine, ist sie beim Wechsel des Adapters gleich gewählt.
+
+Mit **Von Hand eintragen** geht es auch ohne Liste:
+
 | Quelle | Eintragen |
 | --- | --- |
 | dbtimetables (Deutsche Bahn) | Nummer der Abfahrtstafel: die Zahl am Ende von `dbtimetables.0.DepartureTimetable0` |

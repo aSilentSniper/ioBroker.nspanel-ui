@@ -3,6 +3,7 @@ import {
 	buildDeparturesPage,
 	departureChange,
 	departuresId,
+	departureStops,
 	destinationWidth,
 	departuresMessages,
 	departuresStatus,
@@ -190,6 +191,40 @@ describe('departurepage', () => {
 		expect(departuresMessages({ title: 'X', chip: '', rows: [] })).to.deep.equal([
 			'fp~clr',
 			'ab~e~Keine Abfahrten',
+		]);
+	});
+});
+
+describe('stops of the departure adapters', () => {
+	it('finds the stops of public-transport by name, not their departures', () => {
+		const stops = departureStops('public-transport', {
+			'public-transport.0.Stations': { common: { name: 'Stations' } },
+			'public-transport.0.Stations.900350163': { common: { name: { en: 'Market', de: 'Markt' } } },
+			'public-transport.0.Stations.900350163.Departures_00': { common: { name: 'S1' } },
+			'public-transport.1.Stations.de_03241_31': { common: { name: 'Am Rathaus' } },
+			'public-transport.1.Stations.7': {},
+		});
+		expect(stops).to.deep.equal([
+			{ instance: 1, station: '7', name: '7' },
+			{ instance: 1, station: 'de_03241_31', name: 'Am Rathaus' },
+			{ instance: 0, station: '900350163', name: 'Markt' },
+		]);
+		const [, , { instance, station }] = stops;
+		expect(departuresId({ source: 'public-transport', instance, station })).to.equal(
+			'public-transport.0.Stations.900350163.json',
+		);
+	});
+
+	it('finds the boards of dbtimetables', () => {
+		expect(
+			departureStops('dbtimetables', {
+				'dbtimetables.0.DepartureTimetable0': { common: { name: 'Departure Timetable #0 - Hauptbahnhof' } },
+				'dbtimetables.0.DepartureTimetable0.0': { common: { name: 'S5' } },
+				'dbtimetables.0.DepartureTimetable1': { common: { name: 'Departure Timetable #1' } },
+			}),
+		).to.deep.equal([
+			{ instance: 0, station: '1', name: '1' },
+			{ instance: 0, station: '0', name: 'Hauptbahnhof' },
 		]);
 	});
 });

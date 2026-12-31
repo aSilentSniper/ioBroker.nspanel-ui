@@ -39,6 +39,7 @@ import DrawnEditor from './drawn-editor';
 import MusicEditor from './music-editor';
 import NetworkEditor from './network-editor';
 import WallboxEditor from './wallbox-editor';
+import DepartureSourceFields from './departure-source';
 import EnergyEditor from './energy-editor';
 import CarEditor from './car-editor';
 import RobotEditor from './robot-editor';
@@ -62,6 +63,7 @@ import {
 	buildDeparturesPage,
 	DEFAULT_ROWS,
 	departuresId,
+	LABEL_LENGTH,
 	destinationWidth,
 	ROW_STEP as DEP_STEP,
 	ROW_TOP as DEP_TOP,
@@ -885,7 +887,6 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 		const config = page.departures;
 		const shown = buildDeparturesPage(config, live(departuresId(config)), now);
 		const patchDep = (changes: Partial<DeparturesConfig>): void => patch({ departures: { ...config, ...changes } });
-		const source = config?.source ?? 'dbtimetables';
 		return (
 			<div>
 				<EditorHeader
@@ -905,43 +906,16 @@ export default function PagesEditor(props: Props): React.JSX.Element {
 					</div>
 					<div className="ns-props">
 						<h3>{t('Datenquelle')}</h3>
-						<label className="ns-field">
-							{t('Adapter')}
-							<select
-								value={source}
-								onChange={e => patchDep({ source: e.target.value as DeparturesConfig['source'] })}
-							>
-								<option value="dbtimetables">{t('dbtimetables (Deutsche Bahn)')}</option>
-								<option value="public-transport">{t('public-transport (HAFAS, EFA, MOTIS …)')}</option>
-							</select>
-						</label>
-						<label className="ns-field">
-							{t('Instanz')}
-							<NumberField
-								value={config?.instance ?? 0}
-								min={0}
-								integer
-								onCommit={value => patchDep({ instance: value })}
-							/>
-						</label>
-						<label className="ns-field">
-							{source === 'dbtimetables' ? t('Nummer der Abfahrtstafel') : t('ID der Haltestelle')}
-							<input
-								value={config?.station ?? ''}
-								placeholder={source === 'dbtimetables' ? '0' : '900350163'}
-								onChange={e => patchDep({ station: e.target.value.trim() })}
-							/>
-							<small>
-								{source === 'dbtimetables'
-									? t('Aus dem Objektbaum: dbtimetables.0.DepartureTimetable0 → die Zahl am Ende.')
-									: t('Aus dem Objektbaum: public-transport.0.Stations.<ID>.json.')}
-							</small>
-						</label>
+						<DepartureSourceFields
+							config={config}
+							onChange={patchDep}
+							socket={props.socket}
+						/>
 						<h3>{t('Anzeige')}</h3>
 						<TextField
 							label={t('Name der Haltestelle (Kopfzeile)')}
 							value={config?.label}
-							limit={9}
+							limit={LABEL_LENGTH}
 							hard
 							placeholder={t('Hbf')}
 							help={t('Erscheint als „ab Hbf“.')}

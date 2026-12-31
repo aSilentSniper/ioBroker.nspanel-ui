@@ -12,6 +12,11 @@ The next connections at your stop, with delays and cancellations.
 
 ## Data source
 
+Choose the adapter, then the **stop** from the list. It shows all stops that are set up and turned on in the adapter.
+If there is only one, it is chosen as soon as you change the adapter.
+
+With **Enter by hand** it also works without the list:
+
 | Source | Enter |
 | --- | --- |
 | dbtimetables (Deutsche Bahn) | number of the departure board: the number at the end of `dbtimetables.0.DepartureTimetable0` |
