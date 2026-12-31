@@ -87,6 +87,8 @@ const B = {
 	inside: 'status.tempInCar',
 	outside: 'status.tempOutCar',
 	consumption: 'status.nearestEnergyConsumption',
+	// state of the climate unit: 0 when the car sent no data of it
+	climateData: 'status.status',
 	trunk: 'status.trunkLid',
 	tireUnit: 'status.tirePressUnit',
 	// 1 on, 2 off. Not status.status and not remote.climate: the adapter takes 2 for on there
@@ -636,7 +638,10 @@ function bydButton(theme: Theme, config: CarConfig | undefined, get: Getter, key
 }
 
 function bydValue(read: (path: string) => StateValue | undefined, key: CarValueKey): { label: string; text: string } {
-	const value = numberOf(read(B[key]));
+	const reported = numberOf(read(B[key]));
+	// without data of the climate unit the adapter writes 0 as outside temperature; a real 0° comes with a state
+	const missing = key === 'outside' && reported === 0 && numberOf(read(B.climateData)) === 0;
+	const value = missing ? undefined : reported;
 	const degrees = value === undefined ? '--' : `${Math.round(value)}°`;
 	switch (key) {
 		case 'inside':

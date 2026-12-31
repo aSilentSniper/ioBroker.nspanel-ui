@@ -179,6 +179,7 @@ const DEMO_CAR_VALUES: Record<string, string | number | boolean> = {
 	'status.fullHour': -1,
 	'status.fullMinute': -1,
 	'status.airRunState': 2,
+	'status.status': 2,
 	'status.mainSeatHeatState': 1,
 	'status.batteryHeatState': 0,
 	'status.tirePressUnit': 1,

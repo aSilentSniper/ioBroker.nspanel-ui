@@ -39,7 +39,7 @@ Choose the kind **BYD (adapter “byd”)** and click the car that was found. Ve
 
 - **Picture:** The Sealion 7 has its own, all other models show a neutral BYD. The color can be chosen. The picture needs display software (TFT) 0.10.0 or newer.
 - **Tyre pressure:** below 2.3 bar it turns yellow.
-- **Six places:** Each shows a button (lock, climate, seats, preheat battery, close windows, find, flash, reload), a value (inside, outside, consumption) or nothing. Not every model can preheat its battery, as far as known today the Sealion 7 cannot.
+- **Six places:** Each shows a button (lock, climate, seats, preheat battery, close windows, find, flash, reload), a value (inside, outside, consumption) or nothing. Not every model can preheat its battery, as far as known today the Sealion 7 cannot. The car reports the outside temperature only at times, otherwise "--" is shown.
 - **Lock:** Locking works at once, unlocking needs a second tap within 4 seconds or the [PIN](Display.md#pin).
 - **“sending”:** Commands go through the BYD cloud, the car answers after some seconds. Until then the page takes no other command.
 - **Climate:** turns on and off, the adapter sets 21 °C and 10 minutes. The view with temperature and time only appears once the adapter has the datapoints `climateTemperature` and `climateDuration`.

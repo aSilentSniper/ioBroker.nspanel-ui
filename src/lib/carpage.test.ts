@@ -206,6 +206,16 @@ describe('car page with a BYD', () => {
 		expect(texts(draw({}, { ...BYD, slots: ['new' as 'none'] }))).to.include('Zu');
 	});
 
+	it('shows no outside temperature without data of the climate unit', () => {
+		const outside = (values: Record<string, number>): string[] =>
+			texts(draw(values, { ...BYD, slots: ['outside'] }));
+		expect(outside({ 'status.tempOutCar': 0, 'status.status': 0 }))
+			.to.include('--')
+			.and.not.include('0°');
+		expect(outside({ 'status.tempOutCar': 0, 'status.status': 2 })).to.include('0°');
+		expect(outside({ 'status.tempOutCar': -3, 'status.status': 2 })).to.include('-3°');
+	});
+
 	it('asks for the PIN instead of the second tap', () => {
 		const get = getter(demo());
 		const memory = newCarMemory();
