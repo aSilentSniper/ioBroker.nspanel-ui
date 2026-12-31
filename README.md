@@ -113,7 +113,7 @@ endorsed by Sonoff or ITEAD. Tasmota is an independent open source project.
 * (Christian Lerch) Departures: the stops of the adapter can be chosen from a list, long names of stops fit in the header
 * (Christian Lerch) A page of an unknown type is left out; the other pages stay instead of being replaced by the default ones
 * (Christian Lerch) PIN keypad: the key under the finger lights up
-* (Christian Lerch) The datapoints notify and buzzer are confirmed (ack) once the adapter has taken the command
+* (Christian Lerch) The datapoints notify and buzzer are confirmed (ack) once the adapter has taken the command, old unconfirmed ones at the start
 * (Christian Lerch) Display software 0.10.0: symbols stand in the middle, PIN keys have round corners, an active relay is green in English too
 
 ### 0.4.1 (2026-12-27)

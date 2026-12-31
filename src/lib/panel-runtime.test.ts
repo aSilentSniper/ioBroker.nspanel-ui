@@ -133,4 +133,27 @@ describe('command datapoints in the runtime', () => {
 			['panels.p.notify', 'Hallo', true],
 		]);
 	});
+
+	it('confirms commands from before the start without running them', async () => {
+		const written: [string, any, boolean][] = [];
+		const states: Record<string, any> = {
+			'panels.p.notify': { val: 'Alt', ack: false },
+			'panels.p.buzzer': { val: 5, ack: true },
+		};
+		const adapter: any = {
+			getStateAsync: (id: string) => Promise.resolve(states[id]),
+			setStateAsync: (id: string, value: any, ack: boolean) => Promise.resolve(written.push([id, value, ack])),
+		};
+		const sent: string[] = [];
+		const host: any = {
+			shippedTft: () => '',
+			adapter,
+			values: new Map(),
+			publish: (_t: string, p: string) => Promise.resolve(sent.push(p)),
+		};
+		const runtime: any = new PanelRuntime(host, { id: 'p', name: 'P', topic: 'x' } as any, {});
+		await runtime.confirmOldCommands();
+		expect(written).to.deep.equal([['panels.p.notify', 'Alt', true]]);
+		expect(sent).to.deep.equal([]);
+	});
 });

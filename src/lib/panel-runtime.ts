@@ -851,8 +851,21 @@ export class PanelRuntime {
 		});
 		await adapter.subscribeStatesAsync(`${this.path}.notify`);
 		await adapter.subscribeStatesAsync(`${this.path}.buzzer`);
+		await this.confirmOldCommands();
 		this.scheduleChanges = parseScheduleChanges((await adapter.getStateAsync(`${this.path}.schedules`))?.val);
 		await this.loadOptions();
+	}
+
+	/**
+	 * Commands of the time before this start stay without effect, but are confirmed: otherwise they look unanswered forever.
+	 */
+	private async confirmOldCommands(): Promise<void> {
+		for (const name of ['notify', 'buzzer']) {
+			const state = await this.adapter.getStateAsync(`${this.path}.${name}`);
+			if (state && !state.ack) {
+				await this.adapter.setStateAsync(`${this.path}.${name}`, state.val, true);
+			}
+		}
 	}
 
 	/**
