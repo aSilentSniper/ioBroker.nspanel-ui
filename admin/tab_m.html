@@ -24,7 +24,7 @@
 			href="style.css"
 		/>
 		<!--
-			Tells the admin to hide its loader at once, the page has its own. Repeated, because the admin only listens
+			Tells the admin to hide its loader at once, the page shows the logo itself. Repeated, because the admin only listens
 			once it knows the settings of this tab, and that can be later.
 		-->
 		<script>
@@ -42,7 +42,15 @@
 		<div
 			class="m adapter-container"
 			id="root"
-		></div>
+		>
+			<!-- until React takes over -->
+			<div class="ns-loading">
+				<img
+					src="nspanel-ui.svg"
+					alt=""
+				/>
+			</div>
+		</div>
 
 		<!-- load compiled React scripts -->
 		<script

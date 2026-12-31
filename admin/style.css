@@ -1907,22 +1907,18 @@ html body {
 }
 
 /* ---------- Until the settings are loaded ---------- */
-.ns.ns-loading {
+/* same size, place and opacity as the symbol the admin shows first: the change is not visible */
+.ns-loading {
+	position: fixed;
+	inset: 0;
 	display: flex;
 	align-items: center;
 	justify-content: center;
+}
+.ns.ns-loading {
 	padding: 0;
-	color: var(--muted);
-	font-size: var(--text-xl);
-	font-weight: 800;
 }
-/* the admin shows its own loader first: the name only comes when it takes long */
-.ns.ns-loading span {
-	opacity: 0;
-	animation: ns-appear 0.4s 1.5s forwards;
-}
-@keyframes ns-appear {
-	to {
-		opacity: 1;
-	}
+.ns-loading img {
+	width: 200px;
+	opacity: 0.7;
 }

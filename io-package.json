@@ -154,7 +154,7 @@
         "uk": "NSPanel",
         "zh-cn": "NSPanel"
       },
-      "icon": "nspanel-ui-tab.svg",
+      "icon": "nspanel-ui.svg",
       "singleton": true,
       "supportsLoadingMessage": true
     },

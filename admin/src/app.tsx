@@ -64,10 +64,13 @@ class App extends GenericApp {
 
 	render(): React.JSX.Element {
 		if (!this.state.loaded) {
-			// own loading screen in place of the ioBroker logo
+			// the logo stays where the admin and the HTML page showed it
 			return (
 				<div className={`ns ns-loading${this.state.themeType === 'dark' ? ' dark' : ''}`}>
-					<span>NSPanel UI</span>
+					<img
+						src="nspanel-ui.svg"
+						alt=""
+					/>
 				</div>
 			);
 		}
