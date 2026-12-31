@@ -3,7 +3,7 @@
 import type { DeparturesConfig } from './pages';
 import { clean, DEFAULT_THEME, hexToRgb565 } from './protocol';
 import type { StateValue } from './roompage';
-import { FONT, headerTitle, textWidth } from './draw';
+import { ALIGN, Canvas, fit, FONT, fontFor, HEADER_TITLE, headerTitle, textWidth, themeOf, type Font } from './draw';
 import { language, t } from './i18n';
 
 export interface DepartureRow {
@@ -89,7 +89,7 @@ export function departuresId(config: DeparturesConfig | undefined): string {
 export type DepartureSource = NonNullable<DeparturesConfig['source']>;
 
 /** letters of the name of the stop that fit in the header */
-export const LABEL_LENGTH = 9;
+export const LABEL_LENGTH = 24;
 
 /** a stop that is set up in one of the adapters */
 export interface DepartureStop {
@@ -265,7 +265,7 @@ export function buildDeparturesPage(
 	const label = (config?.label ?? '').trim();
 	return {
 		title: t('ABFAHRTEN'),
-		chip: label === '' ? '' : t('ab %s', label).slice(0, 13),
+		chip: label === '' ? '' : t('ab %s', label),
 		rows: parseDepartures(value, now).slice(0, limit),
 	};
 }
@@ -292,13 +292,47 @@ export function departuresStatus(
 	};
 }
 
+/** the chip of the header, right end and usual width */
+const CHIP = { right: 460, y: 16, w: 126, h: 30, padding: 12 } as const;
+
+/**
+ * Place of the name of the stop when it is too long for the usual chip: it grows to the left up to the title.
+ *
+ * @param page what is shown
+ */
+export function wideChip(page: DeparturesPage): { x: number; w: number; font: Font; text: string } | undefined {
+	if (textWidth(page.chip, FONT.body) + 8 <= CHIP.w) {
+		return undefined;
+	}
+	const title = textWidth(headerTitle(page.title), FONT.num32);
+	const room = CHIP.right - (HEADER_TITLE.left + title + CHIP.padding) - 2 * CHIP.padding;
+	const font = fontFor(page.chip, room, [FONT.body, FONT.text, FONT.small]);
+	const text = fit(page.chip, room, font);
+	const w = Math.max(CHIP.w, Math.ceil(textWidth(text, font)) + 2 * CHIP.padding);
+	return { x: CHIP.right - w, w, font, text };
+}
+
+function chipMessages(page: DeparturesPage): string[] {
+	const chip = wideChip(page);
+	if (!chip) {
+		return [];
+	}
+	const { x, w, font, text: label } = chip;
+	return new Canvas(themeOf(DEFAULT_THEME.accent))
+		.box(x, CHIP.y, w, CHIP.h, undefined, 9)
+		.text(x + 4, CHIP.y, w - 8, CHIP.h, label, { font, align: ALIGN.center })
+		.build('')
+		.groups.flat();
+}
+
 /**
  * Header message (same as the other pages).
  *
  * @param page what is shown
  */
 export function departuresHeaderMessage(page: DeparturesPage): string {
-	return `rm~hdr~${clean(headerTitle(page.title))}~${clean(page.chip)}`;
+	// a wide chip is part of the content, the panel only draws the usual one
+	return `rm~hdr~${clean(headerTitle(page.title))}~${wideChip(page) ? '' : clean(page.chip)}`;
 }
 
 /** place of the minutes in a row message, everything else stays when only the time runs on */
@@ -346,12 +380,12 @@ function strikeMessage(direction: string, y: number): string {
  */
 export function departuresMessages(page: DeparturesPage): string[] {
 	if (page.rows.length === 0) {
-		return ['fp~clr', `ab~e~${t('Keine Abfahrten')}`];
+		return ['fp~clr', ...chipMessages(page), `ab~e~${t('Keine Abfahrten')}`];
 	}
 	const rows = page.rows.flatMap((row, i) => {
 		const y = ROW_TOP + i * ROW_STEP;
 		const message = `ab~r~${y}~${row.color}~${clean(row.line)}~${clean(row.direction)}~${clean(row.sub)}~${row.delay > 0 ? `+${row.delay}` : ''}~${clean(row.when)}~${row.cancelled ? 1 : 0}`;
 		return row.cancelled ? [message, strikeMessage(row.direction, y)] : [message];
 	});
-	return ['fp~clr', ...rows];
+	return ['fp~clr', ...chipMessages(page), ...rows];
 }

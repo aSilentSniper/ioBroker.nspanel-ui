@@ -1,6 +1,6 @@
 import React from 'react';
 import { DEFAULT_THEME } from '../../../src/lib/protocol';
-import { ALIGN, FONT, fontFor, headerTitle } from '../../../src/lib/draw';
+import { ALIGN, FONT, fontFor, headerTitle, type Font } from '../../../src/lib/draw';
 import { MAX_FLOORS, tabLeft } from '../../../src/lib/floorplan';
 import PanelText from './panel-text';
 
@@ -73,13 +73,20 @@ export function PlanHeader(props: { title: string; floors: string[]; active: num
  * @param props content
  * @param props.title title of the page
  * @param props.chip text right in the head (date, temperature, page count), empty = none
+ * @param props.wide place and text of a chip that is wider than usual
  * @param props.turn page of a room with several pages, e.g. 1/2: a second chip that turns the page
  */
-export default function PanelHeader(props: { title: string; chip?: string; turn?: string }): React.JSX.Element {
-	const { chip, turn } = props;
+export default function PanelHeader(props: {
+	title: string;
+	chip?: string;
+	turn?: string;
+	wide?: { x: number; w: number; font: Font; text: string };
+}): React.JSX.Element {
+	const { turn, wide } = props;
+	const chip = wide?.text ?? props.chip;
 	// like the panel: a long title is shortened, with two chips even more
 	const title = headerTitle(props.title, turn ? (chip ? 260 : 386) : undefined);
-	const [chipX, chipWidth] = turn ? [266, 120] : [334, 126];
+	const [chipX, chipWidth] = turn ? [266, 120] : wide ? [wide.x, wide.w] : [334, 126];
 	return (
 		<g aria-hidden="true">
 			<rect
@@ -123,7 +130,7 @@ export default function PanelHeader(props: { title: string; chip?: string; turn?
 						y={16}
 						w={turn ? chipWidth - 6 : chipWidth}
 						h={30}
-						font={turn ? fontFor(chip, chipWidth - 6, [FONT.text, FONT.small]) : FONT.body}
+						font={turn ? fontFor(chip, chipWidth - 6, [FONT.text, FONT.small]) : (wide?.font ?? FONT.body)}
 						fill={DEFAULT_THEME.text}
 						align={ALIGN.center}
 					>

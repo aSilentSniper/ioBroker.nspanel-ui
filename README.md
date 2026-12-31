@@ -110,7 +110,7 @@ endorsed by Sonoff or ITEAD. Tasmota is an independent open source project.
 ### **WORK IN PROGRESS**
 * (Christian Lerch) New page "Car": charge, range, charging and up to four values of any car with own datapoints; a BYD with the adapter "byd" is shown from above with doors, tyre pressure and six places for buttons (lock, climate, seats, windows, find and more) or values
 * (Christian Lerch) A tile that opens a car page shows charge, bar and range, and an open lock when the car is not locked
-* (Christian Lerch) Departures: the stops of the adapter can be chosen from a list
+* (Christian Lerch) Departures: the stops of the adapter can be chosen from a list, long names of stops fit in the header
 * (Christian Lerch) A page of an unknown type is left out; the other pages stay instead of being replaced by the default ones
 * (Christian Lerch) PIN keypad: the key under the finger lights up
 * (Christian Lerch) The datapoints notify and buzzer are confirmed (ack) once the adapter has taken the command

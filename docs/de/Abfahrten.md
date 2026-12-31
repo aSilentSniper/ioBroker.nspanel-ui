@@ -26,7 +26,7 @@ Bei public-transport muss die Haltestelle dort „Raw data of all departures“ 
 
 ## Anzeige
 
-- **Name der Haltestelle:** höchstens 9 Zeichen, steht oben rechts.
+- **Name der Haltestelle:** bis etwa 24 Zeichen, steht oben rechts. Das Feld wächst mit dem Namen.
 - **Zeilen:** 3 oder 4.
 
 <!-- next -->

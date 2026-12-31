@@ -26,7 +26,7 @@ With public-transport, the stop has to deliver “Raw data of all departures” 
 
 ## Display
 
-- **Name of the stop:** at most 9 characters, shown at the top right.
+- **Name of the stop:** up to about 24 characters, shown at the top right. The field grows with the name.
 - **Rows:** 3 or 4.
 
 <!-- next -->

@@ -64,6 +64,7 @@ import {
 	DEFAULT_ROWS,
 	departuresId,
 	LABEL_LENGTH,
+	wideChip,
 	destinationWidth,
 	ROW_STEP as DEP_STEP,
 	ROW_TOP as DEP_TOP,
@@ -198,6 +199,7 @@ function DeparturesPreview(props: { page: DeparturesPage }): React.JSX.Element {
 			<PanelHeader
 				title={page.title}
 				chip={page.chip}
+				wide={wideChip(page)}
 			/>
 			{page.rows.map((row, i) => {
 				const y = DEP_TOP + i * DEP_STEP;

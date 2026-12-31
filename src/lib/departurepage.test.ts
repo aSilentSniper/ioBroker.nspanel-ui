@@ -2,6 +2,7 @@ import { expect } from 'chai';
 import {
 	buildDeparturesPage,
 	departureChange,
+	departuresHeaderMessage,
 	departuresId,
 	departureStops,
 	destinationWidth,
@@ -9,7 +10,9 @@ import {
 	departuresStatus,
 	parseDepartures,
 	productColor,
+	wideChip,
 } from './departurepage';
+import { FONT, textWidth } from './draw';
 
 const NOW = new Date(2026, 9, 27, 17, 0, 0);
 const at = (minutes: number): string => new Date(NOW.getTime() + minutes * 60_000).toISOString();
@@ -163,7 +166,7 @@ describe('departurepage', () => {
 	it('builds page and status', () => {
 		const page = buildDeparturesPage({ label: 'Hauptbahnhof', rows: 2 }, DB, NOW);
 		expect(page.title).to.equal('ABFAHRTEN');
-		expect(page.chip).to.equal('ab Hauptbahnh');
+		expect(page.chip).to.equal('ab Hauptbahnhof');
 		expect(page.rows).to.have.length(3);
 		expect(buildDeparturesPage(undefined, DB, NOW).rows).to.have.length(3);
 		expect(departuresStatus(undefined, DB, NOW).status).to.equal('RE 5 in 6 min');
@@ -226,5 +229,29 @@ describe('stops of the departure adapters', () => {
 			{ instance: 0, station: '1', name: '1' },
 			{ instance: 0, station: '0', name: 'Hauptbahnhof' },
 		]);
+	});
+});
+
+describe('name of the stop in the header', () => {
+	const page = (label: string): ReturnType<typeof buildDeparturesPage> => buildDeparturesPage({ label }, DB, NOW);
+
+	it('uses the chip of the panel for a short name', () => {
+		expect(wideChip(page('Markt'))).to.equal(undefined);
+		expect(departuresHeaderMessage(page('Markt'))).to.equal('rm~hdr~ABFAHRTEN~ab Markt');
+		expect(departuresMessages(page('Markt'))[1]).to.match(/^ab~r~/);
+	});
+
+	it('grows to the left for a long one and never covers the title', () => {
+		const long = page('Langenhagen Pferdemarkt');
+		const chip = wideChip(long)!;
+		expect(chip.text).to.equal('ab Langenhagen Pferdemarkt');
+		expect(chip.x + chip.w).to.equal(460);
+		expect(departuresHeaderMessage(long)).to.equal('rm~hdr~ABFAHRTEN~');
+		const [, box, name] = departuresMessages(long);
+		expect(box).to.match(new RegExp(`^dr~b~${chip.x}~16~${chip.w}~30~`));
+		expect(name).to.include('ab Langenhagen Pferdemarkt');
+		const endless = wideChip(page('W'.repeat(60)))!;
+		expect(endless.x).to.be.greaterThan(74 + textWidth('ABFAHRTEN', FONT.num32));
+		expect(endless.text.length).to.be.lessThan(60);
 	});
 });
