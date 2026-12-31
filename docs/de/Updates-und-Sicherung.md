@@ -7,7 +7,8 @@
 ## Updates
 
 Im Admin unter **Panels → Status und Update** steht, was installiert ist und ob es etwas Neues gibt. Steht ein Update an,
-zeigt der Kopf des Admins das auch.
+zeigt der Kopf des Admins das auch, und ioBroker meldet es einmal über die Glocke. Nach dem Update verschwindet die
+Meldung von selbst.
 
 | Teil | Dauer | Woher |
 | --- | --- | --- |

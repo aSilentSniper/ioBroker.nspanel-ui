@@ -3,6 +3,7 @@ import { setLanguage } from './i18n';
 import {
 	adapterStatus,
 	availableUpdates,
+	updatesToReport,
 	latestTasmota,
 	tasmotaUpgradeCommand,
 	tasmotaVersion,
@@ -363,6 +364,24 @@ describe('device', () => {
 			expect(availableUpdates([{ id: 'a', name: 'Flur', tasmota: '14.0.0', online: true }], {})).to.deep.equal(
 				[],
 			);
+		});
+		it('reports each update once and takes it back when it is installed', () => {
+			const old = { id: 'a', name: 'Flur', tft: '0.3.0', driver: '0.1.2', tasmota: '15.0.1', online: true };
+			const reported = updatesToReport({}, [old], shipped);
+			expect(reported).to.deep.equal({ 'a:tft': '0.4.0' });
+			expect(updatesToReport(reported, [old], shipped)).to.deep.equal(reported);
+			// nothing known at the start, or offline: as before
+			expect(updatesToReport(reported, [{ id: 'a', name: 'Flur', online: true }], shipped)).to.deep.equal(
+				reported,
+			);
+			expect(updatesToReport(reported, [{ ...old, online: false }], shipped)).to.deep.equal(reported);
+			expect(updatesToReport({ 'a:tasmota': '15.0.1' }, [old], { tft: '0.3.0' })).to.deep.equal({
+				'a:tasmota': '15.0.1',
+			});
+			expect(updatesToReport(reported, [{ ...old, tft: '0.4.0' }], shipped)).to.deep.equal({});
+			expect(updatesToReport(reported, [old], { ...shipped, tft: '0.5.0' })).to.deep.equal({ 'a:tft': '0.5.0' });
+			// panel deleted
+			expect(updatesToReport(reported, [], shipped)).to.deep.equal({});
 		});
 	});
 });

@@ -107,6 +107,9 @@ endorsed by Sonoff or ITEAD. Tasmota is an independent open source project.
 	Placeholder for the next version (at the beginning of the line):
 	### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+* (Christian Lerch) New display software, drivers and Tasmota versions are reported as a notification of ioBroker (bell in the admin), once per version
+
 ### 0.5.0 (2026-12-31)
 * (Christian Lerch) New page "Car": charge, range, charging and up to four values of any car with own datapoints; a BYD with the adapter "byd" is shown from above with doors, tyre pressure and six places for buttons (lock, climate, seats, windows, find and more) or values
 * (Christian Lerch) A tile that opens a car page shows charge, bar and range, and an open lock when the car is not locked

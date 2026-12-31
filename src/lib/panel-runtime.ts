@@ -606,6 +606,12 @@ export class PanelRuntime {
 		return !!page && pageNeedsPin(page);
 	}
 
+	/** what the panel says about itself, to compare with the newest versions */
+	public get versions(): { id: string; name: string } & Pick<PanelStatus, 'online' | 'tft' | 'driver' | 'tasmota'> {
+		const { online, tft, driver, tasmota } = this.known;
+		return { id: this.entry.id, name: this.entry.name || this.entry.id, online, tft, driver, tasmota };
+	}
+
 	/** Runs with the heartbeat of the adapter. */
 	public tick(): void {
 		const night = this.panel.isNight;

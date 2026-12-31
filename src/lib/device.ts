@@ -90,6 +90,45 @@ export function availableUpdates(
 	return found;
 }
 
+/** name of what can be updated */
+export function updateName(what: UpdateKind): string {
+	return what === 'tft' ? t('Display-Software') : what === 'driver' ? t('Treiber') : 'Tasmota';
+}
+
+/**
+ * Updates to report in ioBroker, as "panel id:kind" with the new version. What cannot be judged now (panel offline,
+ * version not known yet) stays as it was, so that nothing is reported twice.
+ *
+ * @param before what was reported last
+ * @param panels what each panel reports
+ * @param shipped versions the adapter brings and the newest Tasmota
+ * @param shipped.tft display software in the adapter
+ * @param shipped.driver driver in the adapter
+ * @param shipped.tasmota newest Tasmota release
+ */
+export function updatesToReport(
+	before: Record<string, string>,
+	panels: Parameters<typeof availableUpdates>[0],
+	shipped: Parameters<typeof availableUpdates>[1],
+): Record<string, string> {
+	const found = new Set(availableUpdates(panels, shipped).map(update => `${update.id}:${update.what}`));
+	const next: Record<string, string> = {};
+	for (const panel of panels) {
+		for (const what of ['tft', 'driver', 'tasmota'] as const) {
+			const key = `${panel.id}:${what}`;
+			const wanted = shipped[what];
+			if (!panel.online || !panel[what] || !wanted) {
+				if (before[key]) {
+					next[key] = before[key];
+				}
+			} else if (found.has(key)) {
+				next[key] = wanted;
+			}
+		}
+	}
+	return next;
+}
+
 /** what the admin shows about an update; percent is missing while nobody knows how far it is */
 export interface UpdateProgress {
 	state: 'running' | 'done' | 'error';

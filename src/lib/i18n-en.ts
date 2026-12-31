@@ -1513,6 +1513,7 @@ export const EN: Record<string, string> = {
 	'Knopf: Laden erlauben': 'Button: allow charging',
 	Haltestelle: 'Stop',
 	'Von Hand eintragen': 'Enter by hand',
+	'„%s“: %s %s ist verfügbar': '“%s”: %s %s is available',
 	'Alle Haltestellen, die im Adapter angelegt sind.': 'All stops that are set up in the adapter.',
 	'⚠ Keine Haltestelle gefunden. Lege sie im Adapter „%s“ an und schalte sie ein, dann erscheint sie hier.':
 		'⚠ No stop found. Add it in the adapter “%s” and turn it on, then it appears here.',

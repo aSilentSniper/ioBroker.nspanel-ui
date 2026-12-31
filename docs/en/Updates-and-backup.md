@@ -7,7 +7,8 @@
 ## Updates
 
 In the admin, **Panels → Status and update** shows what is installed and whether there is something new. The header of the
-admin also tells you when an update is available.
+admin also tells you when an update is available, and ioBroker reports it once with its bell. The notification disappears
+by itself after the update.
 
 | Part | Duration | Source |
 | --- | --- | --- |

@@ -37,7 +37,7 @@ import {
 	setupGuideUrl,
 	setupSteps,
 	stillConfirmed,
-	type UpdateKind,
+	updateName,
 } from '../../../src/lib/device';
 import {
 	contrastRatio,
@@ -94,13 +94,6 @@ interface SettingsProps {
 }
 
 const CUSTOM = 'custom';
-
-/** names of what can be updated, in the language of the admin */
-const UPDATE_NAMES: Record<UpdateKind, () => string> = {
-	tft: () => t('Display-Software'),
-	driver: () => t('Treiber'),
-	tasmota: () => 'Tasmota',
-};
 
 const SECTIONS = [
 	{
@@ -1406,7 +1399,7 @@ export default function Settings(props: SettingsProps): React.JSX.Element {
 							}}
 						>
 							{updates.length === 1
-								? t('Update verfügbar: %s auf „%s“', UPDATE_NAMES[updates[0].what](), updates[0].name)
+								? t('Update verfügbar: %s auf „%s“', updateName(updates[0].what), updates[0].name)
 								: t('%s Updates verfügbar', updates.length)}
 						</button>
 					)}

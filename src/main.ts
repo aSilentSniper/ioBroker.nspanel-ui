@@ -27,15 +27,25 @@ import {
 	demoValues,
 	isDevServer,
 } from './lib/demo';
-import { DEVICE_COUNT, latestTasmota, tasmotaUpgradeCommand, type UpdateKind } from './lib/device';
+import {
+	DEVICE_COUNT,
+	latestTasmota,
+	tasmotaUpgradeCommand,
+	updateName,
+	updatesToReport,
+	type UpdateKind,
+} from './lib/device';
 import { PanelRuntime } from './lib/panel-runtime';
 import { panelPath, panelProblems, panelsOf, settingsFor } from './lib/panelconfig';
-import { setLanguage, t } from './lib/i18n';
+import { language, setLanguage, t } from './lib/i18n';
 import { HMI_VERSION } from './lib/protocol';
 import { addressFor, DRIVER_FILE, driverCommand, TFT_FILE, tftCommand, UpdateServer } from './lib/updates';
 import { adapterTimers } from './lib/timers';
 
 const HEARTBEAT_MS = 30_000;
+/** updates that were reported as a notification of ioBroker, so that each one is reported once */
+const REPORTED_UPDATES = 'info.reportedUpdates';
+const NOTIFICATION = { scope: 'nspanel-ui', category: 'updateAvailable' } as const;
 /** the newest Tasmota release is looked up once a day */
 const TASMOTA_CHECK_MS = 24 * 60 * 60 * 1000;
 const TASMOTA_RELEASES = 'https://api.github.com/repos/arendst/Tasmota/releases/latest';
@@ -75,6 +85,8 @@ class NspanelUi extends utils.Adapter {
 	/** newest Tasmota release, empty until it was read */
 	private tasmotaLatest = '';
 	private updates: UpdateServer | undefined;
+	/** language of ioBroker, for its notifications; the panel can have another one */
+	private systemLanguage: string | undefined;
 	private readonly values = new Map<string, ioBroker.StateValue>();
 	/** object of the chosen MQTT adapter instance, and what of it this connection was built from */
 	private brokerObject = '';
@@ -110,7 +122,8 @@ class NspanelUi extends utils.Adapter {
 		this.log.info(`${this.dev ? 'Dev-Server: demo data and demo page on' : 'Real installation: no demo data'}`);
 		// texts on the panel: the chosen language, else the one of ioBroker
 		const system = await this.getForeignObjectAsync('system.config');
-		setLanguage(this.config.panelLanguage || (system?.common as { language?: string } | undefined)?.language);
+		this.systemLanguage = (system?.common as { language?: string } | undefined)?.language;
+		setLanguage(this.config.panelLanguage || this.systemLanguage);
 
 		const root = join(__dirname, '..');
 		this.updates = new UpdateServer(
@@ -301,10 +314,60 @@ class NspanelUi extends utils.Adapter {
 			for (const runtime of this.runtimes) {
 				runtime.tick();
 			}
+			void this.reportUpdates();
 		}, HEARTBEAT_MS);
 
 		void this.checkTasmota();
 		this.tasmotaCheck = this.setInterval(() => void this.checkTasmota(), TASMOTA_CHECK_MS);
+	}
+
+	/** Versions the adapter brings and the newest Tasmota, empty when unknown. */
+	private newestVersions(): { tft: string; driver: string; tasmota: string } {
+		return {
+			tft: this.updates?.fileOf(TFT_FILE) ? HMI_VERSION : '',
+			driver: this.updates?.shippedDriver ?? '',
+			tasmota: this.tasmotaLatest,
+		};
+	}
+
+	/** Reports new updates of the panels as a notification of ioBroker, and takes it back once they are installed. */
+	private async reportUpdates(): Promise<void> {
+		try {
+			const stored = (await this.getStateAsync(REPORTED_UPDATES))?.val;
+			const before = JSON.parse(String(stored || '{}')) as Record<string, string>;
+			const panels = this.runtimes.map(runtime => runtime.versions);
+			const next = updatesToReport(before, panels, this.newestVersions());
+			const value = JSON.stringify(next);
+			if (value === JSON.stringify(before)) {
+				return;
+			}
+			if (this.host && Object.keys(before).length) {
+				const instance = `system.adapter.${this.namespace}`;
+				// without a filter all notifications of ioBroker would go: both spellings, whatever the controller reads
+				await this.sendToHostAsync(this.host, 'clearNotifications', {
+					scope: NOTIFICATION.scope,
+					category: NOTIFICATION.category,
+					instance,
+					scopeFilter: NOTIFICATION.scope,
+					categoryFilter: NOTIFICATION.category,
+					instanceFilter: instance,
+				});
+			}
+			const panelLanguage = language();
+			setLanguage(this.systemLanguage);
+			const messages = panels.flatMap(({ id, name }) =>
+				(['tft', 'driver', 'tasmota'] as const)
+					.filter(what => next[`${id}:${what}`])
+					.map(what => t('„%s“: %s %s ist verfügbar', name, updateName(what), next[`${id}:${what}`])),
+			);
+			setLanguage(panelLanguage);
+			for (const message of messages) {
+				await this.registerNotification(NOTIFICATION.scope, NOTIFICATION.category, message);
+			}
+			await this.setStateAsync(REPORTED_UPDATES, value, true);
+		} catch (error) {
+			this.log.warn(`Updates not reported: ${(error as Error).message}`);
+		}
 	}
 
 	/** Looks up the newest Tasmota release; without internet there is simply no offer. */
@@ -417,11 +480,7 @@ class NspanelUi extends utils.Adapter {
 			}
 		};
 		if (message.command === 'versions') {
-			reply({
-				tft: this.updates?.fileOf(TFT_FILE) ? HMI_VERSION : '',
-				driver: this.updates?.shippedDriver ?? '',
-				tasmota: this.tasmotaLatest,
-			});
+			reply(this.newestVersions());
 		} else if (message.command === 'touchTest') {
 			const { panel } = message.message as { panel: string };
 			const runtime = this.runtimes.find(entry => entry.entry.id === panel);

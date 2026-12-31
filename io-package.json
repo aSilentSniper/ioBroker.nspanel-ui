@@ -247,6 +247,71 @@
     "pinCode"
   ],
   "objects": [],
+  "notifications": [
+    {
+      "scope": "nspanel-ui",
+      "name": {
+        "en": "NSPanel UI",
+        "de": "NSPanel UI",
+        "ru": "NSPanel UI",
+        "pt": "NSPanel UI",
+        "nl": "NSPanel UI",
+        "fr": "NSPanel UI",
+        "it": "NSPanel UI",
+        "es": "NSPanel UI",
+        "pl": "NSPanel UI",
+        "uk": "NSPanel UI",
+        "zh-cn": "NSPanel UI"
+      },
+      "description": {
+        "en": "Notifications about your NSPanels",
+        "de": "Meldungen zu deinen NSPanels",
+        "ru": "Уведомления о ваших NSPanel",
+        "pt": "Notificações sobre os seus NSPanels",
+        "nl": "Meldingen over je NSPanels",
+        "fr": "Notifications concernant vos NSPanels",
+        "it": "Notifiche sui tuoi NSPanel",
+        "es": "Notificaciones sobre tus NSPanels",
+        "pl": "Powiadomienia o Twoich NSPanelach",
+        "uk": "Сповіщення про ваші NSPanel",
+        "zh-cn": "关于您的 NSPanel 的通知"
+      },
+      "categories": [
+        {
+          "category": "updateAvailable",
+          "name": {
+            "en": "Updates for panels",
+            "de": "Updates für Panels",
+            "ru": "Обновления для панелей",
+            "pt": "Atualizações para painéis",
+            "nl": "Updates voor panelen",
+            "fr": "Mises à jour pour les panneaux",
+            "it": "Aggiornamenti per i pannelli",
+            "es": "Actualizaciones para paneles",
+            "pl": "Aktualizacje dla paneli",
+            "uk": "Оновлення для панелей",
+            "zh-cn": "面板更新"
+          },
+          "severity": "notify",
+          "description": {
+            "en": "New software is available for a panel. Install it in the NSPanel tab under \"Panels\".",
+            "de": "Für ein Panel gibt es neue Software. Aufspielen im Reiter NSPanel unter „Panels“.",
+            "ru": "Для панели доступно новое ПО. Установите его на вкладке NSPanel в разделе «Panels».",
+            "pt": "Há novo software para um painel. Instale-o na aba NSPanel em “Panels”.",
+            "nl": "Er is nieuwe software voor een paneel. Installeer deze op het tabblad NSPanel onder „Panels”.",
+            "fr": "Un nouveau logiciel est disponible pour un panneau. Installez-le dans l'onglet NSPanel sous « Panels ».",
+            "it": "È disponibile un nuovo software per un pannello. Installalo nella scheda NSPanel in «Panels».",
+            "es": "Hay nuevo software para un panel. Instálalo en la pestaña NSPanel en «Panels».",
+            "pl": "Dostępne jest nowe oprogramowanie dla panelu. Zainstaluj je na karcie NSPanel w sekcji „Panels”.",
+            "uk": "Для панелі доступне нове ПЗ. Встановіть його на вкладці NSPanel у розділі «Panels».",
+            "zh-cn": "面板有新软件可用。请在 NSPanel 选项卡的 “Panels” 下安装。"
+          },
+          "regex": [],
+          "limit": 30
+        }
+      ]
+    }
+  ],
   "instanceObjects": [
     {
       "_id": "info",
@@ -266,6 +331,19 @@
         "read": true,
         "write": false,
         "def": false
+      },
+      "native": {}
+    },
+    {
+      "_id": "info.reportedUpdates",
+      "type": "state",
+      "common": {
+        "role": "json",
+        "name": "Updates reported as notification",
+        "type": "string",
+        "read": true,
+        "write": false,
+        "def": "{}"
       },
       "native": {}
     }
