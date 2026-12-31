@@ -20,6 +20,6 @@
   "devDependencies": {
     "@serialport/binding-mock": "^10.2.2",
     "@serialport/stream": "^13.0.0",
-    "aedes": "^1.2.0"
+    "aedes": "^2.2.1"
   }
 }
