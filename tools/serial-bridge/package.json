@@ -14,7 +14,7 @@
     "test": "node --test test/*.test.mjs"
   },
   "dependencies": {
-    "mqtt": "^5.16.1",
+    "mqtt": "^5.18.1",
     "serialport": "^13.0.0"
   },
   "devDependencies": {
