@@ -18,6 +18,20 @@ updates:
       # @types/node follows the oldest supported Node.js, not the newest
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
+      # @iobroker/adapter-react-v5 8 needs React 18 and MUI 6; remove these once it takes newer ones
+      - dependency-name: "react"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "react-dom"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@types/react"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@types/react-dom"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@mui/*"
+        update-types: ["version-update:semver-major"]
+      # typescript-eslint does not support TypeScript 7 yet
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: "/"

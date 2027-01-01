@@ -14,12 +14,12 @@
     "test": "node --test test/*.test.mjs"
   },
   "dependencies": {
-    "mqtt": "^5.16.1",
+    "mqtt": "^5.18.1",
     "serialport": "^13.0.0"
   },
   "devDependencies": {
     "@serialport/binding-mock": "^10.2.2",
     "@serialport/stream": "^13.0.0",
-    "aedes": "^1.2.0"
+    "aedes": "^2.2.1"
   }
 }
