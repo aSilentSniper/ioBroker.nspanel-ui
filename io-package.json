@@ -1,8 +1,21 @@
 {
   "common": {
     "name": "nspanel-ui",
-    "version": "0.5.0",
+    "version": "0.6.0",
     "news": {
+      "0.6.0": {
+        "en": "New display software, drivers and Tasmota versions are reported as a notification of ioBroker (bell in the admin), once per version\nDependencies updated",
+        "de": "Neue Display-Software, Treiber und Tasmota-Versionen erscheinen als Meldung in ioBroker (Glocke im Admin), einmal je Version\nAbhängigkeiten aktualisiert",
+        "ru": "О новом ПО дисплея, драйверах и версиях Tasmota сообщает уведомление ioBroker (колокольчик в админке), один раз для каждой версии\nОбновлены зависимости",
+        "pt": "Novo software do display, drivers e versões do Tasmota aparecem como notificação do ioBroker (sino no admin), uma vez por versão\nDependências atualizadas",
+        "nl": "Nieuwe displaysoftware, drivers en Tasmota-versies verschijnen als melding van ioBroker (bel in de admin), één keer per versie\nAfhankelijkheden bijgewerkt",
+        "fr": "Les nouvelles versions du logiciel d'affichage, du pilote et de Tasmota apparaissent comme notification d'ioBroker (cloche dans l'admin), une fois par version\nDépendances mises à jour",
+        "it": "Nuove versioni del software del display, del driver e di Tasmota appaiono come notifica di ioBroker (campanella nell'admin), una volta per versione\nDipendenze aggiornate",
+        "es": "El nuevo software de la pantalla, los controladores y las versiones de Tasmota aparecen como notificación de ioBroker (campana en el admin), una vez por versión\nDependencias actualizadas",
+        "pl": "Nowe oprogramowanie wyświetlacza, sterowniki i wersje Tasmota pojawiają się jako powiadomienie ioBroker (dzwonek w adminie), raz na wersję\nZaktualizowano zależności",
+        "uk": "Про нове ПЗ дисплея, драйвери та версії Tasmota повідомляє сповіщення ioBroker (дзвіночок в адмінці), один раз для кожної версії\nЗалежності оновлені",
+        "zh-cn": "新的显示软件、驱动程序和 Tasmota 版本会作为 ioBroker 通知显示（管理界面中的铃铛），每个版本一次\n依赖关系已更新"
+      },
       "0.5.0": {
         "en": "New page \"Car\": charge, range, charging and up to four values of any car with own datapoints; a BYD with the adapter \"byd\" is shown from above with doors, tyre pressure and six places for buttons (lock, climate, seats, windows, find and more) or values\nA tile that opens a car page shows charge, bar and range, and an open lock when the car is not locked\nDepartures: the stops of the adapter can be chosen from a list, long names of stops fit in the header\nA page of an unknown type is left out; the other pages stay instead of being replaced by the default ones\nPIN keypad: the key under the finger lights up\nThe datapoints notify and buzzer are confirmed (ack) once the adapter has taken the command, old unconfirmed ones at the start\nDisplay software 0.10.0: symbols stand in the middle, PIN keys have round corners, an active relay is green in English too",
         "de": "Neue Seite „Auto“: Ladestand, Reichweite, Laden und bis zu vier Werte für jedes Auto mit eigenen Datenpunkten; ein BYD mit dem Adapter „byd“ erscheint von oben mit Türen, Reifendruck und sechs Plätzen für Knöpfe (Schloss, Klima, Sitze, Fenster, Suchen und mehr) oder Werte\nEine Kachel, die eine Auto-Seite öffnet, zeigt Ladestand, Balken und Reichweite und ein offenes Schloss, wenn das Auto nicht abgeschlossen ist\nAbfahrten: Die Haltestellen des Adapters lassen sich aus einer Liste wählen, lange Namen passen in die Kopfzeile\nEine Seite mit unbekannter Art wird ausgelassen; die anderen Seiten bleiben, statt durch die Standardseiten ersetzt zu werden\nPIN-Tastatur: Die Taste unter dem Finger leuchtet\nDie Datenpunkte notify und buzzer werden bestätigt (ack), sobald der Adapter den Befehl übernommen hat, alte unbestätigte beim Start\nDisplay-Software 0.10.0: Symbole stehen in der Mitte, PIN-Tasten haben runde Ecken, ein aktives Relais ist auch auf Englisch grün",
@@ -80,19 +93,6 @@
         "pl": "Pierwsze wydanie\nPlan piętra z płytkami pokojowymi i kilkoma piętrami, strony własne (kafelki pokoju, okiennice, termostat, skrzynka energetyczna i ścienna, zbiórka odpadów, odjazdy, muzyka, Wi-Fi dla gości, alarm, mapy, harmonogramy, serwis)\nPowiadomienia z zasadami, wygaszacz ekranu z zegarem i pogodą, tryb nocny, kolor akcentujący\nKilka paneli na instancję, przyciski sprzętowe i przekaźniki używane oddzielnie\nAktualizacje oprogramowania wyświetlającego (wznawiane po upadku Wi-Fi), sterownika i Tasmoty od administratora\nPomiar dotykowy i korekta na panel\nStrona usługi wymaga kodu PIN\nPory roku: ozdobiona animacja startowa i wygaszacz ekranu na Boże Narodzenie i Nowy Rok, fajerwerki o północy",
         "uk": "Початковий випуск\nПлан поверху з плиткою кімнати та декількома поверхами, власні сторінки (плитка кімнати, жалюзі, термостат, енергія та настінна коробка, збір відходів, виїзди, музика, гостьовий Wi-Fi, сигналізація, графіки, графіки, сервіс)\nПовідомлення з правилами, заставка з годинником і погодою, нічний режим, колір акценту\nКілька панелей на екземпляр, апаратні кнопки та реле, які можна використовувати окремо\nОновлення програмного забезпечення дисплея (відновлюється після перепаду Wi-Fi), драйвера і Tasmota від адміністратора\nСенсорне вимірювання та корекція на панелі\nСторінка сервісу потребує PIN-коду\nПори року: прикрашена завантажувальна анімація і заставка на Різдво і Новий рік, феєрверк опівночі",
         "zh-cn": "初始版本\n带有房间瓷砖和几层楼的平面图、自己的页面（房间瓷砖、百叶窗、恒温器、能源和墙箱、废物收集、出发、音乐、访客 Wi-Fi、闹钟、图表、时间表、服务）\n带有规则的通知、带有时钟和天气的屏幕保护程序、夜间模式、口音色\n每个实例有多个面板，硬件按钮和继电器可单独使用\n管理员更新显示软件（Wi-Fi 掉线后恢复）、驱动程序和 Tasmota\n每个面板的触控测量和校正\n服务页面需要 PIN\n四季：圣诞节和新年装饰过的启动动画和屏幕保护程序，午夜的烟花"
-      },
-      "0.0.1": {
-        "en": "initial release",
-        "de": "Erstveröffentlichung",
-        "ru": "Начальная версия",
-        "pt": "lançamento inicial",
-        "nl": "Eerste uitgave",
-        "fr": "Première version",
-        "it": "Versione iniziale",
-        "es": "Versión inicial",
-        "pl": "Pierwsze wydanie",
-        "uk": "Початкова версія",
-        "zh-cn": "首次出版"
       }
     },
     "titleLang": {

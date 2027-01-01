@@ -107,7 +107,7 @@ endorsed by Sonoff or ITEAD. Tasmota is an independent open source project.
 	Placeholder for the next version (at the beginning of the line):
 	### **WORK IN PROGRESS**
 -->
-### **WORK IN PROGRESS**
+### 0.6.0 (2027-01-01)
 * (Christian Lerch) New display software, drivers and Tasmota versions are reported as a notification of ioBroker (bell in the admin), once per version
 * (Christian Lerch) Dependencies updated
 
